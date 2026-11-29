@@ -120,6 +120,7 @@ class AdditionalChargeService
                 'actor_user_id' => $actor->id,
             ]);
             activity()->causedBy($actor)->performedOn($booking)->event('booking_return_charges_finalized')->log('Booking return charges finalized.');
+            app(BookingChargeEmailService::class)->recordFinalized($booking);
 
             return $booking->fresh();
         });

@@ -53,6 +53,10 @@ Both PDFs are retained privately under `booking-documents/<booking-id>/<payment-
 
 ## Sending, retrying, and resending
 
+Finalized charge summaries and Driver payment confirmations use a separate
+operational email outbox; see [finalized charge emails](late-return-workflow.md#finalized-charge-emails--2026-11-29).
+They do not issue, replace, regenerate or attach Customer payment documents.
+
 Initial booking payments, successful Customer PayPal capture (including balance/additional-charge settlement), and subsequent recorded Customer payments create the context within their transaction. Sending begins only after commit. Rollback removes issuance and the after-commit callback.
 
 Each payment sends a **new email with exactly two attachments**. Its subject identifies the booking and receipt, and its body distinguishes this payment's amount from total paid and remaining balance as of issue. Earlier emails are unchanged. The destination is the Customer's current account email, rechecked at delivery, even if the saved document includes their earlier contact details.
@@ -64,6 +68,31 @@ Delivery status and an attempt token are stored per document. A row lock suppres
 The existing Admin resend endpoint selects the latest completed Customer payment and sends its original document pair again. It rejects bookings without a completed payment and retains the existing role and terminal-booking restrictions. It never fabricates receipts from a `paid` flag. Existing `confirmationEmailStatus`/`confirmationEmailSentAt` fields remain a latest-document summary for established clients. Older queued deliveries cannot replace a newer document's summary.
 
 The `booking-documents:retry` command processes up to 50 pending records in ID order. Laravel schedules it every five minutes to recover interrupted after-commit dispatch. It skips queued/sent records and sends nothing for payments without an issued record. After fixing a rendering, storage, recipient, or final transport failure, use `php artisan booking-documents:retry --include-failed` to retry up to 50 pending/failed records with the same document references. Queued transport failures use Laravel's normal queue retries (three attempts); final failure updates the document state. Inspect and reconcile lost/uncertain queued jobs before retrying them; do not blindly clear delivery state.
+
+## Driver charge payment email — 2026-11-29
+
+A successfully captured `driver_outstanding` PayPal payment now records a
+Driver-only confirmation email in the payment transaction and sends after commit.
+`BookingChargeEmailService::recordDriverPayment` requires a positive completed
+PHP payment and allocations entirely belonging to that Driver and booking, with
+allocation cents exactly matching the captured amount. The email lists those
+allocated amounts, payment reference/time, and the remaining balance for the
+listed charges. It contains no Customer charge, pricing or contact data and no
+PDF attachments. The existing Driver balance-paid in-app notice remains unchanged.
+
+The outbox has one unique payment event key. Duplicate capture callbacks and
+retries cannot ordinarily issue another confirmation. Delivery failure preserves
+the captured payment and inbox notice; pending/failed delivery uses the shared
+charge-email scheduler. A refunded or otherwise invalidated payment is skipped
+on retry. Driver reassignment or booking completion does not redirect this
+historical confirmation to another account: its recipient is the payment's user.
+Customer initial/balance/additional-charge PDF emails are unchanged. No historical
+Driver payments are backfilled. The dedicated PayPal capture regression verifies
+one Driver email for repeated callbacks and unchanged Customer balances; see the
+[charge email checks and deployment requirements](late-return-workflow.md#finalized-charge-emails--2026-11-29).
+
+Sources: `PayPalCheckoutService`, `BookingChargeEmailService`, `BookingChargeMail`,
+`BookingChargeEmailTest.php`, and `BookingRentalLifecycleTest.php`.
 
 ## Deployment and verification
 

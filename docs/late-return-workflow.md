@@ -36,6 +36,64 @@ All display and staff time-entry labels use Asia/Manila. Offset timestamps are n
 
 Combined return — 2026-10-18: management submits `POST /admin/bookings/{booking}/finalize-return` with an empty body through the existing `BookingStatusRequest` authorization and optional status-note rules. This replaces the web-only `/finalize-return-charges` and `/returned` action endpoints. `BookingService::finalizeReturn` locks the booking and reuses the existing review/return services under one outer transaction; a failed return rolls back charge finalization, status, vehicle effects, audit records and notifications. Existing ongoing bookings with a finalized review can finish without re-finalizing it. Identical retries after a recorded Returned/Completed result do not duplicate events or notifications. The existing Resource shape, Customer balance and Driver responsibility contracts are unchanged. Mobile has no management return mutation and continues to read the same Returned/Completed states.
 
+### Finalized charge emails — 2026-11-29
+
+Finalizing the return-charge review now records one email summary for each
+responsible recipient, then attempts delivery after the enclosing transaction
+commits. Customer and Driver summaries contain only their own positive charges,
+with type, reason, amount, total, remaining charge balance and instructions to
+review/pay in Rentals or Services. Empty reviews produce no email. In-app notices
+for adding, editing, removing or reassigning charges remain unchanged; those
+intermediate changes do not send email. Existing Customer payment emails still
+deliver the original Rental Information/Payment Receipt pair.
+
+`BookingChargeEmailService` uses the existing Laravel mail/cache/database
+facilities and JamJade's solid-blue HTML email layout with a plain-text alternative.
+The new `booking_charge_emails` outbox stores encrypted charge snapshots and
+recipient IDs, delivery state, attempts and retry/sent timestamps. A unique event
+key prevents duplicate issuance per booking/recipient/responsibility. A shared
+cache lock and sent-state check suppress concurrent/repeated delivery. The
+summary refreshes listed-charge balances and the recipient's current email on
+each attempt, so a delayed summary does not demand an already-settled amount.
+Its balance timestamp is shown in Manila time without a visible timezone suffix.
+Missing/deleted recipients or removed/reassigned listed charges suppress delivery.
+Completed rentals do not suppress financial summaries that remain relevant.
+
+Mail failure does not reverse finalization, payment or in-app notices.
+`booking-charges:retry-emails` checks up to 50 pending/failed records every five
+minutes; failure backoff increases by five minutes per attempt up to one hour.
+SMTP acceptance followed by a sent-state persistence failure can still require
+reconciliation; this is not an exactly-once delivery guarantee. No old returns,
+payments or notifications are backfilled or resent.
+
+Apply `2026_11_29_000001_create_booking_charge_emails_table.php` before deploying
+the code and retain the existing scheduler and shared atomic-lock cache. The
+migration only adds the outbox; rollback drops its delivery history, so archive
+that history before rolling it back after use. No new provider, dependency,
+environment setting, frontend request, API Resource or native build is required.
+
+Sources: `AdditionalChargeService::finalizeReview`, `BookingChargeEmailService`,
+`BookingChargeEmail`, `BookingChargeMail`, `emails/bookings/charges*.blade.php`,
+`routes/console.php`, and `BookingChargeEmailTest.php`. The same outbox handles
+[Driver payment confirmation](booking-financial-documents.md#driver-charge-payment-email--2026-11-29).
+
+Verification: 187 focused charge/return/lifecycle/payment-document tests passed
+(1,151 assertions), including recipient separation, transactional rollback,
+retry/current email/current balance, duplicate suppression, encrypted snapshots,
+payment allocation validation, escaped HTML and existing Customer document
+behavior. Desktop browser previews checked Customer and Driver summaries, and
+the Driver payment template was reviewed at 390px width with synthetic data.
+Changed PHP files pass Pint; full Pint still reports the unrelated existing
+invitation migration formatting issue. Live email inbox delivery and email-client
+rendering remain separate acceptance checks.
+The final full backend suite passed 1,592 tests (12,215 assertions), and
+`git diff --check` passed. No web/mobile application code or frontend contract
+changed, so frontend lint/build and Android checks were not required.
+The new migration was applied alone to the guarded local development database;
+no hosted migration or live mail send was performed. The final balance label is
+“Balance for these charges” so a payment confirmation for an earlier subset
+cannot imply that later, separately assigned charges are settled.
+
 Return-charge editing — 2026-10-17: authorized management users may edit or delete an individual ordinary charge after Incoming Inspection while the return-charge review remains open. `PUT /admin/bookings/{booking}/additional-charges/{charge}` accepts the existing `charges` payload with exactly one entry; `DELETE` removes that scoped charge. Laravel rejects charges belonging to another booking, reviewed late-return charges, finalized/non-ongoing returns, any charge with payment-allocation history, and changes while an outstanding-balance checkout is open. Changes recalculate Customer totals/balances in the booking transaction, preserve Driver responsibility, record audit events, and create in-app notices for affected users. Checkout reservation uses the same booking lock and rechecks the current amount/charge set before contacting the provider. Existing payment documents and completed settlements remain unchanged. Mobile remains read-only for these management mutations and continues to consume the existing charge resource.
 
 The web review presents one card per charge with type, amount, and eligible Edit/Delete actions, followed by Total Charges across both responsibilities. Deletion requires confirmation. Empty reviews show “No return charge.” Descriptions, responsibility, and payment state remain stored and available to the payment/customer flows. Inspection comments span the row above matching personnel/operator signature cards; private signature assets remain private.

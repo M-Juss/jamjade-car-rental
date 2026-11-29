@@ -2,6 +2,7 @@
 
 use App\Models\MobilePasswordReset;
 use App\Models\PendingMobileRegistration;
+use App\Services\BookingChargeEmailService;
 use App\Services\BookingDriverUpdateService;
 use App\Services\BookingEmailService;
 use App\Services\DeliveryQuoteService;
@@ -74,3 +75,9 @@ Artisan::command('booking-drivers:retry-emails', function (BookingDriverUpdateSe
 })->purpose('Retry pending customer driver updates without resending financial documents');
 
 Schedule::command('booking-drivers:retry-emails')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('booking-charges:retry-emails', function (BookingChargeEmailService $service) {
+    $this->info('Charge emails sent: '.$service->retryPending().'.');
+})->purpose('Retry pending finalized-charge summaries and Driver payment confirmations');
+
+Schedule::command('booking-charges:retry-emails')->everyFiveMinutes()->withoutOverlapping();

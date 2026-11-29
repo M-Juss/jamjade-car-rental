@@ -431,6 +431,7 @@ class PayPalCheckoutService
                     "Your Driver-responsible balance for booking {$booking->booking_code} was paid.", [
                         'booking_id' => $booking->id, 'priority' => 'success', 'action' => 'view_service', 'action_label' => 'View Service',
                     ]);
+                app(BookingChargeEmailService::class)->recordDriverPayment($lockedCheckout);
                 activity()->causedBy($user)->performedOn($booking)->event('driver_additional_charge_payment_captured')
                     ->withProperties(['paypal_capture_id' => $captureId, 'amount' => (float) $lockedCheckout->amount])->log('Driver additional-charge balance paid.');
 

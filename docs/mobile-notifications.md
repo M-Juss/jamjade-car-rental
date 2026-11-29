@@ -1,5 +1,12 @@
 # Mobile notifications
 
+Charge email follow-up — 2026-11-29: existing charge added/assigned, edited,
+removed/reassigned and Driver balance-paid notices are unchanged. Finalized
+charge summaries and Driver payment confirmations now also send separate emails
+through a durable outbox after commit. Email failures/retries create no extra
+in-app notices and do not reset read state. Customer and Driver financial details
+remain separated. See [charge email triggers and verification](late-return-workflow.md#finalized-charge-emails--2026-11-29).
+
 Booking Activity — 2026-10-19: [the Telematics drawer](telematics-master-plan.md#existing-released-gps-and-mobile-activity) reuses these notifications with optional `booking_code` filtering and cursor-response `meta.booking_unread_count`. Booking-linked trip notices appear only in the matching rental’s Activity tab. Booking, payment and account notices appear in main Notifications. GPS lifecycle transitions and enabled, server-confirmed zone crossings create in-app records; no phone push delivery or per-point notifications are added. Since 2026-10-19, named zone alerts use category `trip` and `view_telematics_activity`, with the same ownership, booking filter, unread counts and read endpoints. Disabled directions remain website activity only. See [geofence monitoring](geofence-monitoring.md). GPS/release shortcuts open the selected rental's Activity tab, including read-only ended-rental history.
 
 Customer and assigned-Driver Notifications use the same feed and pagination behavior. Entering the tab or refreshing fetches the latest 10 records. If older records exist, **View all notifications** appends five and enables loading five older records when the user scrolls near the bottom. The current cards remain visible during older-page loading or an error; an inline Retry repeats the failed continuation. Reaching the end stops further requests. Refresh resets the preview and scroll position.

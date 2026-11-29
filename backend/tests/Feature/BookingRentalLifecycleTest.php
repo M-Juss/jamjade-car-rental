@@ -8,6 +8,7 @@ use App\Enums\TelematicsSetupStatus;
 use App\Enums\TelematicsSetupStepStatus;
 use App\Enums\VehicleInspectionSignerType;
 use App\Enums\VehicleStatus;
+use App\Mail\BookingChargeMail;
 use App\Models\Booking;
 use App\Models\Notification;
 use App\Models\Payment;
@@ -33,6 +34,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -480,6 +482,7 @@ it('rejects additional charge amounts with unsafe decimal precision', function (
 });
 
 it('captures only the outstanding portion of a Driver charge without changing the customer balance', function () {
+    Mail::fake();
     config([
         'services.paypal.base_url' => 'https://api-m.sandbox.paypal.com',
         'services.paypal.client_id' => 'sandbox-client-id',
@@ -525,6 +528,9 @@ it('captures only the outstanding portion of a Driver charge without changing th
         ->and((float) $charge->payments()->where('payments.provider_transaction_id', 'DRIVER-CAPTURE-1')->firstOrFail()->pivot->amount)->toBe(1500.0)
         ->and($booking->fresh()->remaining_balance)->toBe('0.00')
         ->and($booking->fresh()->payment_status)->toBe(PaymentStatus::Paid);
+    Mail::assertSent(BookingChargeMail::class, 1);
+    Mail::assertSent(BookingChargeMail::class,
+        fn ($mail) => $mail->hasTo($booking->assignedDriver->email) && $mail->notice['paid_cents'] === 150000);
 });
 
 it('captures a customer return-charge balance idempotently while the booking is ongoing', function () {

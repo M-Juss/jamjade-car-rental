@@ -233,6 +233,13 @@ Laravel owns automatic assignment at booking confirmation, assignment locking at
 
 `booking_driver_updates` is an encrypted operational email outbox separate from immutable payment documents. Existing Laravel mail/cache/database facilities and the scheduler provide after-commit dispatch, retry and stale-update suppression; no dependency or native configuration is added. Mobile form/schema/API modules own pickup and release actions; Next.js reuses Prepare Rental and personnel forms. Customer Driver details cross the Resource/DTO/mapping boundary explicitly. Staff/Driver phone validation is required at the Laravel and web form boundaries. See the [lifecycle](booking-rental-lifecycle.md#assigned-driver-pickup-and-release--2026-11-21), [notifications](mobile-notifications.md#driver-assignment-and-pickup-updates--2026-11-21), and [PDF contract](booking-financial-documents.md#driver-contacts-and-two-page-rental-information--2026-11-21).
 
+Charge emails — 2026-11-29: Laravel's `BookingChargeEmailService` owns the new
+encrypted `booking_charge_emails` outbox for recipient-separated finalized-charge
+summaries and Driver PayPal payment confirmations. Existing database transactions,
+cache locks, mail and scheduler provide after-commit delivery and bounded retries;
+Customer payment-document issuance and both frontend contracts remain unchanged.
+See [charge email implementation, migration and checks](late-return-workflow.md#finalized-charge-emails--2026-11-29).
+
 ## Management access separation — 2026-11-23
 
 Owner handles business operations, technical Admin handles research/monitoring, and Staff handles daily rental work with Owner email verification for permitted sensitive writes. Existing `/admin` and `/staff` routes compose shared modules; Owner does not require Admin membership. Laravel fixed permission ceilings, the reversible permission snapshot migration, Form Requests and restricted Resources enforce access independently of the sidebar. Staff report sections omit financial analytics; technical Driving Analysis uses a separate nonfinancial booking projection. No new package, identity table, native permission, approval queue or external provider was added. See [roles, sources and verification](user-roles-and-access.md#owner-technical-admin-and-staff-separation--2026-11-23).
