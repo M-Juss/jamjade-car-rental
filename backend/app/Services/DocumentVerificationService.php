@@ -12,10 +12,10 @@ use Illuminate\Validation\ValidationException;
 
 class DocumentVerificationService
 {
-    public function __construct(private readonly NotificationService $notificationService) {}
+    public function __construct(private readonly NotificationService $notificationService, private readonly LicenseOcrService $licenseOcr) {}
 
     /**
-     * @param  array{document_type: string, document_number?: string|null, expires_at?: string|null}  $data
+     * @param  array{document_type: string, full_name?: string, address?: string, document_number?: string|null, expires_at?: string|null}  $data
      * @param  array{file?: UploadedFile|null, front_file?: UploadedFile|null, back_file?: UploadedFile|null}  $files
      */
     public function upload(User $user, array $data, array $files): CustomerDocument
@@ -30,6 +30,12 @@ class DocumentVerificationService
             throw ValidationException::withMessages([
                 'document_type' => ['This document is pending review. Wait for the review before submitting changes.'],
             ]);
+        }
+
+        if ($documentType === CustomerDocument::DRIVERS_LICENSE) {
+            // Recheck the actual submitted bytes; client results and edited fields are not proof of readability.
+            $fields = $this->licenseOcr->extract($files['front_file'], deleteAfter: false);
+            $this->licenseOcr->assertComplete($fields, 'front_file');
         }
 
         $storedPaths = [
@@ -75,6 +81,8 @@ class DocumentVerificationService
 
                 $document->fill([
                     'document_number' => $data['document_number'] ?? null,
+                    'full_name' => $data['full_name'] ?? null,
+                    'address' => $data['address'] ?? null,
                     'expires_at' => $data['expires_at'] ?? null,
                     'file_path' => $storedPaths['file_path'],
                     'front_file_path' => $storedPaths['front_file_path'],

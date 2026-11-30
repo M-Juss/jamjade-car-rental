@@ -1,5 +1,7 @@
 # JamJade canonical database ERD
 
+> License metadata update (2026-11-30): migration `2026_11_30_000001_add_license_holder_details_to_customer_documents_table` adds nullable encrypted `full_name` and `address` TEXT columns to `customer_documents`. These are submitted document facts, separate from the current customer profile; historical values remain null. See [the active license contract](user-roles-and-access.md#guided-license-submission-and-saved-details--2026-11-30). Historical table/column totals below have not been recounted.
+
 > Geofence update (2026-10-01): the historical single-boundary audit has been superseded in the current migration-defined reference by multiple default/custom monitoring zones, release-time freezing, and `telematics_geofence_states`. Setup now has six readiness checks and no geofence gate. See [current monitoring architecture](geofence-monitoring.md).
 
 The dated live audit below is the **2026-09-26/28 baseline**: 45 tables, 455 columns, and 59 foreign keys (30 business tables, 6 authorization/audit tables, and 9 Laravel infrastructure tables). It remains historical evidence, not a current live-database claim. The diagrams incorporate the source-reviewed migration delta described next and show persisted relationships, not merely model conveniences or planned capabilities.
@@ -75,6 +77,10 @@ erDiagram
         int id PK
         int user_id FK
         string document_type
+        string document_number
+        date expires_at
+        text full_name "nullable, encrypted"
+        text address "nullable, encrypted"
         string status
         int reviewed_by FK
         datetime deleted_at

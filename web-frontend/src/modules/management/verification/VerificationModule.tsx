@@ -276,6 +276,8 @@ export default function SelfDriveVerificationModule() {
                         {document ? (
                           <dl className="grid grid-cols-1 gap-x-5 gap-y-2 text-xs sm:grid-cols-3">
                             <div><dt className="text-muted-foreground">Submitted</dt><dd className="mt-1 text-foreground">{formatDate(document.submittedAt)}</dd></div>
+                            {document.licenseName && <div><dt className="text-muted-foreground">Name on license</dt><dd className="mt-1 break-words text-foreground">{document.licenseName}</dd></div>}
+                            {document.licenseAddress && <div className="sm:col-span-2"><dt className="text-muted-foreground">Address on license</dt><dd className="mt-1 break-words text-foreground">{document.licenseAddress}</dd></div>}
                             {document.documentNumber && <div><dt className="text-muted-foreground">Document number</dt><dd className="mt-1 break-words text-foreground">{document.documentNumber}</dd></div>}
                             {document.expiresAt && <div><dt className="text-muted-foreground">Expires</dt><dd className="mt-1 text-foreground">{formatDate(document.expiresAt)}</dd></div>}
                             {document.reviewedBy && <><div><dt className="text-muted-foreground">Reviewed by</dt><dd className="mt-1 break-words text-foreground">{document.reviewedBy}</dd></div><div><dt className="text-muted-foreground">Reviewed</dt><dd className="mt-1 text-foreground">{formatDate(document.reviewedAt)}</dd></div></>}

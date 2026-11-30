@@ -1,0 +1,6 @@
+// Install an isolated local camera test app without replacing the existing signed app.
+gradle.beforeProject { project ->
+    project.pluginManager.withPlugin('com.android.application') {
+        project.android.buildTypes.getByName('debug').applicationIdSuffix = '.camerapreview'
+    }
+}

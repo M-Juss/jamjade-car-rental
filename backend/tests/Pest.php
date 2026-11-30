@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -237,4 +238,11 @@ function verifiedOwnerWrite($test, string $method, string $url, array $data = []
     $code = Mail::sent(OwnerVerificationMail::class)->last()->code;
 
     return $test->json($method, $url, $data, ['X-Owner-Verification-Id' => $issued->json('data.verificationId'), 'X-Owner-Code' => $code]);
+}
+
+function fakeReadableLicenseOcr(): void
+{
+    Process::fake(['*' => Process::result(
+        output: "FULL NAME: CUSTOMER SAMPLE\nADDRESS: 123 EXAMPLE ROAD\nNATIONALITY: PHL\nLICENSE NO. X99-11-123456\nEXPIRATION DATE: 2035-12-31"
+    )]);
 }

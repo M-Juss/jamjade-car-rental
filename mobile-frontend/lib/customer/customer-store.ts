@@ -42,6 +42,8 @@ export const emptyCustomerAddress: CustomerAddress = {
 };
 
 const emptyDocuments = {
+  driverLicenseFullName: '',
+  driverLicenseAddress: '',
   driverLicenseNumber: '',
   driverLicenseExpirationDate: '',
   driverLicenseFront: '',
@@ -79,6 +81,7 @@ export const emptyCustomer: Customer = {
   selfDriveStatus: 'not-verified',
   documentVerificationStatus: 'not-submitted',
   documents: emptyDocuments,
+  submittedLicense: null,
   documentStatuses: emptyDocumentStatuses,
   documentRejectionReasons: emptyDocumentRejectionReasons,
   bookingStatus: 'none',
@@ -239,6 +242,8 @@ function getDocumentUploadValues(document: MobileDocument): Partial<DocumentVeri
 
   if (document.documentType === 'drivers_license') {
     return {
+      driverLicenseFullName: document.fullName ?? '',
+      driverLicenseAddress: document.address ?? '',
       driverLicenseNumber: document.documentNumber ?? '',
       driverLicenseExpirationDate: document.expiresAt ?? '',
       driverLicenseFront: needsReplacement ? '' : frontUrl,
@@ -331,6 +336,7 @@ export function hydrateCustomerFromProfile(overview: MobileProfileOverview) {
           }
         : { ...emptyEmergencyContact },
       documents,
+      submittedLicense: overview.documents.find(document => document.documentType === 'drivers_license') ?? null,
       documentStatuses,
       documentRejectionReasons,
       bookingStatus: overview.bookingSummary.status,
@@ -484,8 +490,10 @@ export function submitCustomerDocument(
   documentId: CustomerDocumentId,
   documents: DocumentVerificationInput,
   submittedDocument?: MobileDocument,
+  expectedCustomerId?: string,
 ) {
   updateCustomer((currentCustomer) => {
+    if (expectedCustomerId !== undefined && currentCustomer.id !== expectedCustomerId) return currentCustomer;
     const documentStatuses = {
       ...currentCustomer.documentStatuses,
       [documentId]: submittedDocument
@@ -500,6 +508,7 @@ export function submitCustomerDocument(
         ...documents,
         ...(submittedDocument ? getDocumentUploadValues(submittedDocument) : {}),
       },
+      submittedLicense: documentId === 'driver-license' && submittedDocument ? submittedDocument : currentCustomer.submittedLicense,
       documentStatuses,
       documentRejectionReasons: {
         ...currentCustomer.documentRejectionReasons,

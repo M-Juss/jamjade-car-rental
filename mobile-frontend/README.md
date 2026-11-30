@@ -70,6 +70,12 @@ the Mac too. Keep the cable connected and Metro running; the phone and Mac do
 not need to share Wi-Fi for these forwarded ports. This requires an installed
 development build, and JavaScript-only fixes can be loaded without rebuilding it.
 
+For the local USB API, set `EXPO_PUBLIC_BACKEND_API=http://127.0.0.1:8000/api`
+in the gitignored `.env.development.local`, then restart Metro. The installed SDK
+54 development virtual environment merges `.env` files over shell values, so a
+shell-only override can still leave the app using another configured API. This
+development-only file does not select the API for production/preview builds.
+
 ## Defense Tunnel
 
 1. Keep Laravel running with `composer run serve-mobile`.

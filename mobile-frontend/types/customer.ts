@@ -1,3 +1,5 @@
+import type { MobileDocument } from '@/services/api/types';
+
 export type DrivingIntent = 'self-drive' | 'owner-driver' | 'not-sure' | null;
 
 export type SelfDriveStatus = 'not-eligible' | 'not-verified' | 'pending' | 'verified' | 'emergency-contact-required';
@@ -42,6 +44,8 @@ export type CustomerAddress = {
 };
 
 export type CustomerDocumentUploads = {
+  driverLicenseFullName: string;
+  driverLicenseAddress: string;
   driverLicenseNumber: string;
   driverLicenseExpirationDate: string;
   driverLicenseFront: string;
@@ -69,6 +73,7 @@ export type Customer = {
   selfDriveStatus: SelfDriveStatus;
   documentVerificationStatus: DocumentVerificationStatus;
   documents: CustomerDocumentUploads;
+  submittedLicense: MobileDocument | null;
   documentStatuses: CustomerDocumentStatuses;
   documentRejectionReasons: CustomerDocumentRejectionReasons;
   bookingStatus: 'none' | 'pending' | 'active' | 'ongoing' | 'returned' | 'completed';

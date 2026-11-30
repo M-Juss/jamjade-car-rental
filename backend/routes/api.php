@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Mobile\DeliveryQuoteController;
 use App\Http\Controllers\Api\Mobile\DocumentController;
 use App\Http\Controllers\Api\Mobile\DriveMonitoringSessionController;
 use App\Http\Controllers\Api\Mobile\DriverBookingController;
+use App\Http\Controllers\Api\Mobile\LicenseOcrController;
 use App\Http\Controllers\Api\Mobile\LocationMonitoringController;
 use App\Http\Controllers\Api\Mobile\NotificationController;
 use App\Http\Controllers\Api\Mobile\PaymentController;
@@ -126,6 +127,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
 
         Route::get('/documents', [DocumentController::class, 'index'])->middleware('role:customer')->name('documents.index');
         Route::get('/documents/privacy-notice', [DocumentController::class, 'privacyNotice'])->middleware('role:customer')->name('documents.privacy-notice');
+        Route::post('/documents/license-extraction', LicenseOcrController::class)->middleware(['role:customer', 'throttle:5,1'])->name('documents.license-extraction');
         Route::post('/documents/upload', [DocumentController::class, 'upload'])->middleware('role:customer')->name('documents.upload');
 
         Route::post('/payments', [PaymentController::class, 'store'])->middleware('role:customer')->name('payments.store');

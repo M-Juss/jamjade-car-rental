@@ -62,6 +62,8 @@ function toVerificationRecord(record: BackendVerificationRecord): VerificationRe
     address: record.customer?.address ?? undefined,
     documentType: getDocumentType(record),
     documentNumber: record.documentNumber ?? undefined,
+    licenseName: record.fullName ?? undefined,
+    licenseAddress: record.address ?? undefined,
     expiresAt: record.expiresAt ?? undefined,
     documentUrl,
     documentFrontUrl: documentFrontUrl || undefined,

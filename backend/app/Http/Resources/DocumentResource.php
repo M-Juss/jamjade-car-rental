@@ -23,6 +23,8 @@ class DocumentResource extends JsonResource
             'documentType' => $this->document_type,
             'name' => CustomerDocument::labelFor($this->document_type),
             'documentNumber' => $this->document_number,
+            'fullName' => $this->full_name,
+            'address' => $this->address,
             'expiresAt' => $this->expires_at?->toDateString(),
             'status' => $this->status->profileLabel(),
             'statusKey' => $this->status->value,

@@ -46,6 +46,8 @@ export type VerificationRecord = {
   address?: string;
   documentType: DocumentType;
   documentNumber?: string;
+  licenseName?: string;
+  licenseAddress?: string;
   expiresAt?: string;
   documentUrl: string;
   documentFrontUrl?: string;
@@ -64,6 +66,8 @@ export type BackendVerificationRecord = {
   documentType?: string;
   name?: string;
   documentNumber?: string | null;
+  fullName?: string | null;
+  address?: string | null;
   expiresAt?: string | null;
   statusKey?: string;
   fileUrl?: string | null;

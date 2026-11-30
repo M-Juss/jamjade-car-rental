@@ -697,9 +697,9 @@ The scheduled `documents:archive-expired` job soft-deletes document records afte
 
 Mobile notice presentation (2026-11-14): `DocumentPrivacyNotice` groups the existing policy into six numbered sections without changing its version or retention rules. Documents and document submission use one bottom agreement row; the inline “document privacy notice” link opens the existing `ProfileFormSheet`. The separate Terms link and duplicate checkbox inside the popup are removed. `BottomActionFooter`, extracted from the existing button footer, preserves its border, spacing and Android safe-area handling for both screen types. Contact metadata loads through the document service; unavailable or mismatched notices cannot establish a new agreement. In-flight responses are ignored after unmount/account changes. The bottom placement and inline-link popup were verified in Android Studio; no agreement was accepted or document submitted during this check. Mobile lint, TypeScript, Android export and `git diff --check` passed.
 
-The Documents list also requires the current in-app agreement before opening either document and uses the shared warning toast when it is missing. The detail route redirects to Documents if opened directly without that agreement. This applies equally to verified, pending, rejected and unsubmitted documents; existing approvals do not pre-check consent. It does not change booking eligibility, revoke approval or manufacture historical acceptance. This gate uses the existing runtime agreement state; persisted per-document acceptance is still recorded only on upload, so existing customers are not marked as having agreed in the database by viewing this screen.
+The Documents list also requires the current in-app agreement before opening either document and uses the shared warning toast when it is missing. The detail route redirects to Documents if opened directly without that agreement. This applies equally to verified, pending, rejected and unsubmitted documents; existing approvals do not pre-check consent. It does not change booking eligibility, revoke approval or manufacture historical acceptance. The gate now restores a per-customer, versioned SecureStore choice on this Android installation (updated 2026-11-30). Persisted per-document acceptance is still recorded only on upload, so existing customers are not marked as having agreed in the database by viewing this screen.
 
-When an agreed customer with submitted documents unchecks the box, the existing profile-sheet pattern asks for confirmation and explains that submission/resubmission requires agreement again. Keep agreement cancels; Uncheck changes only the current runtime choice. `DocumentVerificationService` continues to append the notice version and acceptance timestamp in the submission transaction, leaving earlier records intact. No acceptance is written by checkbox changes, and earlier submissions are not retroactively marked agreed. Regression verification: 22 document-contract tests / 107 assertions and scoped Pint passed, including rejection of an unconsented resubmission, preservation of its prior approval/acceptance, and a separate acceptance for a later consented resubmission. Both document-tap warning paths were verified on an existing verified account in Android Studio without accepting the notice.
+When an agreed customer with submitted documents unchecks the box, the existing profile-sheet pattern asks for confirmation and explains that submission/resubmission requires agreement again. Keep agreement cancels; Uncheck clears the remembered choice for this customer on this Android installation (updated 2026-11-30). `DocumentVerificationService` continues to append the notice version and acceptance timestamp in the submission transaction, leaving earlier records intact. No acceptance is written by checkbox changes, and earlier submissions are not retroactively marked agreed. Regression verification: 22 document-contract tests / 107 assertions and scoped Pint passed, including rejection of an unconsented resubmission, preservation of its prior approval/acceptance, and a separate acceptance for a later consented resubmission. Both document-tap warning paths were verified on an existing verified account in Android Studio without accepting the notice.
 
 ### Personnel photos and Owner account profile
 
@@ -727,3 +727,435 @@ Driver role permissions remain limited; no `manage bookings` permission is grant
 ### Local permission migration applied — 2026-11-24
 
 The local MySQL database still had the new management migration pending and an empty Owner-role permission set. Applied only `2026_11_23_000001_separate_management_role_permissions.php` (batch 40) and ran `php artisan permission:cache-reset`. A fresh `UserResource` projection for the one active local Owner confirmed Fee Pricing, Personnel read/write and financial-report permissions, with Owner-only membership. No account identity, booking, payment or research data was rewritten, and no email was sent. Existing permission/membership snapshots are retained by the migration. The web session provider reads permissions when mounted, so an open browser must reload to display the updated navigation. This verifies local database/API projection state; interactive browser and deployed-host acceptance remain separate.
+
+
+## Driver's license OCR assistance — 2026-11-26
+
+The [guided submission flow added on 2026-11-30](#guided-license-submission-and-saved-details--2026-11-30)
+supersedes the earlier Read/Apply actions and temporary name/address previews
+described in the dated implementation history below.
+
+The mobile license editor offers **Read license details** and **Use number and
+date** actions. The mandatory completeness policy added on 2026-11-29 below
+supersedes the original optional/manual-fallback behavior. This reduces manual typing while preserving customer
+confirmation and Staff document review. Reading never submits documents, edits
+profile identity fields, changes document status, or grants self-drive eligibility.
+Both images, the confirmed license number/date, and the existing privacy agreement
+remain required. New license submissions also require a complete server OCR check.
+
+### Implemented contract
+
+`POST /api/mobile/documents/license-extraction` uses the existing active Customer
+Sanctum authentication boundary and a five-requests-per-minute throttle. It accepts
+`document` (JPEG/PNG image, at most 5120 KiB and 6000 pixels per dimension),
+`privacy_notice_version=document-privacy-v1`, and `ocr_consent=1`. The existing
+privacy agreement must be checked in mobile; copy above the image chooser
+discloses automatic text checking for camera and gallery images. Extraction consent is request-scoped;
+only final submissions append the existing saved document privacy acceptance.
+
+The ordinary API envelope contains `data.fields.document_number` and
+`data.fields.expires_at`, `data.fields.full_name` and `data.fields.address`, all
+nonempty on success. No full OCR text is returned. Any missing or ambiguous
+candidate rejects the image with 422 and a field-specific replacement message.
+Unauthorized access retains 401/403, throttle is 429, and unavailable or failed
+OCR is a safe 503 with retry guidance. Successful/503 extraction responses are
+private/no-store.
+
+Laravel's installed Process component invokes the host Tesseract executable with
+an argument array, English data, PSM 6, a 15-second timeout and one OpenMP thread.
+It reads PHP's private request-upload temporary file. Extraction previews remove
+that input in `finally`. Final submission preserves the temporary source until
+normal document storage can use it; PHP request cleanup owns remaining upload
+temporaries. Failed scans create no persistent/public copy or OCR records. Process diagnostics,
+paths and extracted text are not logged or included in failure responses.
+The initial parser recognizes one unambiguous canonical letter/two-digit,
+two-digit, six-digit license number and explicitly labelled valid year-first
+expiration dates (`YYYY-MM-DD` or `YYYY/MM/DD`). This extraction pattern is narrower than editable metadata validation. Under the
+mandatory completeness rule, unsupported layouts, ambiguous dates and uncertain
+characters require a replacement/retake rather than manual-only acceptance. PSM/layout and preprocessing improvements require real-image
+accuracy testing before adoption.
+
+The mobile service uses existing bearer injection and FormData handling, a
+25-second response timeout, and no automatic fallback retry for this POST. The
+editor previews suggestions before applying them; fields remain editable after
+application. Image changes, consent withdrawal and unmount cancel/discard pending
+results. Reading disables competing edits/submission. Offline/server failures
+block acceptance until checking succeeds; successfully detected values remain
+editable. Existing gallery selection remains available alongside the guided license camera
+described below. Automated quality thresholds, OCR preprocessing and web
+comparison UI remain future work, not implemented features.
+
+### Server setup and acceptance
+
+Install Tesseract and English trained data on the Laravel host/container. For
+Debian/Ubuntu: `apt-get install tesseract-ocr tesseract-ocr-eng`; for a macOS dev
+host: `brew install tesseract`. Provision through the host's normal deployment
+process. `TESSERACT_BINARY` in `backend/.env.example` defaults to `tesseract`; use
+an absolute executable path if PHP's PATH differs from the interactive shell.
+Verify `tesseract --version` and `tesseract --list-langs` as the PHP worker user,
+then refresh Laravel configuration normally. No new Composer dependency or queue
+worker is needed for this bounded synchronous version. Confirm host execution,
+request/upload limits and timeouts, and restrict host capacity before public use.
+
+At initial implementation, the inspected development host had no Tesseract executable;
+see the subsequent local installation check below. Automated service
+checks fake process output; they do not establish OCR accuracy. Physical Android
+capture/upload, real Philippine license layouts, dark/glare/blur images, slow
+networks, cancellation and customer correction still need acceptance testing.
+Existing final-upload public storage remains unchanged; extraction uses only
+private temporary input. Public document-link protection is a separate unresolved
+storage concern, described in the current privacy notice.
+
+Sources: `backend/app/Http/Requests/Document/ExtractLicenseRequest.php`,
+`backend/app/Http/Controllers/Api/Mobile/LicenseOcrController.php`,
+`backend/app/Services/LicenseOcrService.php`, `backend/config/ocr.php`,
+`backend/routes/api.php`,
+`mobile-frontend/forms/profile/ProfileDocumentVerificationForm.tsx`,
+`mobile-frontend/services/api/document.service.ts`, and
+`mobile-frontend/validation/profile/license-ocr.ts`.
+
+Verification: targeted extraction/parser/existing document-contract Pest checks
+passed (41 tests, 155 assertions); mobile service/schema/profile checks passed
+(9 tests), mobile TypeScript, lint and Android Expo export passed using available Node 24. System Node
+25 cannot start because its simdjson dynamic library is missing. Global Pint has
+an existing failure in `database/migrations/2026_11_11_210000_add_owner_and_admin_invitations.php`;
+the scoped OCR PHP formatting check passed. Full `composer test` passed (1570 tests, 12106 assertions). `git diff --check`
+passed. Android UI and real Tesseract checks remain pending.
+
+### Name and address suggestions — 2026-11-26
+
+The extraction response and mobile preview now include nullable `full_name` and
+`address`. The parser recognizes explicit Name/Full Name and combined Last Name,
+First Name, Middle Name/Initial headings, preserving printed name order rather
+than guessing which words belong in profile fields. Address capture accepts up
+to three nonempty lines and stops at recognized subsequent license-field labels.
+Conflicting candidates, unlabelled text and oversized values remain null.
+The preview shows these fields for customer review only; Use number and date
+applies only those existing document fields. Profile identity/address and Staff
+approval are unchanged. No extracted name/address is persisted or sent in final
+document submission. This avoids replacing the structured current profile address
+with a possibly older printed license address. These bounded parsing heuristics
+still require real license accuracy acceptance; they cannot authenticate a card.
+
+
+Name/address verification: focused OCR parser/API checks passed (21 tests, 58
+assertions); mobile OCR service/schema checks passed (4 tests), together with
+TypeScript, lint, scoped PHP formatting and Android Expo export. Device UI and
+real-image Tesseract accuracy remain unverified. Full `composer test` passed
+(1572 tests, 12116 assertions), and `git diff --check` passed.
+
+
+Manual correction follow-up — 2026-11-26: Name on license and Address on license
+are now editable preview controls, including when extraction returns empty fields.
+Applying number/date suggestions leaves these corrections visible. Number and
+expiration date retain their existing editable validated submission controls;
+failed extraction never blocks manual document submission. Name/address preview
+corrections remain temporary and are not saved to the profile or document record.
+
+Manual correction checks: mobile TypeScript, lint, four OCR service/schema tests
+and `git diff --check` passed. Physical Android UI verification remains pending.
+
+
+### Local Tesseract installation check — 2026-11-26
+
+The developer installed Homebrew Tesseract 5.5.4. Direct executable/version and
+language checks passed (`eng`, `osd`), and bootstrapped Laravel CLI invoked the
+real configured executable through `LicenseOcrService` without configuration
+changes. A clean synthetic Arial image returned all four expected fields in
+approximately 0.30 seconds and the request image was removed. An earlier bitmap
+font synthetic image returned the correct name, address and expiration date but
+no license-number candidate; no uncertain character was silently corrected.
+These are local synthetic service checks, not representative license accuracy,
+HTTP-worker deployment, Android integration or production-host acceptance.
+Real consented Philippine license photos and physical Android checks remain next.
+
+
+### Guided license camera — 2026-11-26
+
+The front/back upload cards now offer **Take photo** alongside the existing
+gallery picker. Each opens an Android camera modal with JamJade colors, a
+license-shaped 1.586:1 guide, shaded surroundings, explicit capture, torch toggle
+(default off), and Retake/Use photo preview. The selected side is in the title
+and placement prompt. It does not automatically submit or invoke OCR; the
+existing Read license details action and editable confirmation flow remain.
+
+`expo-camera` ~17.0.10 and `expo-image-manipulator` ~14.0.8 are the Expo SDK 54
+bundled dependency versions. `app.json` adds the camera plugin, explicitly enables
+Android CAMERA, removes the earlier image-picker camera block, and disables
+camera audio recording. Generated Android permissions confirm CAMERA is enabled
+and RECORD_AUDIO stays blocked. Android remains the only mobile platform.
+Expo prebuild can recreate an iOS script; it was removed after Android generation.
+A fresh native build is required for installed development/preview APKs. Older
+binaries without the native modules retain gallery uploads and show Update the
+app when camera capture is selected; camera imports are lazy and capability-gated.
+
+Camera access is requested only after the customer chooses camera capture and
+presses Allow camera. Denied access offers retry; permanently denied access offers
+Open settings. App foreground return refreshes permission state. The camera
+unmounts while previewing a photo, backgrounded, closed or leaving the form;
+the torch resets when backgrounded. Capture is guarded against duplicate taps,
+unready cameras and closed-screen results. Mount/capture failures have retry or
+gallery recovery. Insets are applied at the modal boundary for Android system UI.
+
+The preview uses a bounded portrait 3:4 camera viewport and Android 4:3 aspect-fit
+camera ratio. `getLicenseCrop` maps the visible guide through the corresponding
+centered aspect-fit transform to upright image coordinates. An incompatible
+capture whose visible guide would exceed the photo is rejected rather than
+silently substituting a whole-image crop. This is guided framing, not card-edge
+detection or perspective correction. Physical alignment across rear cameras
+still needs verification. Images are orientation-processed, cropped, downscaled
+to at most 1600 pixels wide, JPEG-compressed at 0.85 and checked against 5 MiB.
+The full-size original is removed in `finally`. Rejected/retaken/closed previews
+are deleted; Use photo transfers the cropped URI to the existing form/draft
+flow. Captures stay in app cache, are not saved to the public photo library and
+are not uploaded until the existing explicit OCR/submission action. Cache OS
+eviction is the cleanup fallback when temporary deletion fails.
+
+Sources: `mobile-frontend/components/profile/LicenseCamera.tsx`,
+`components/onboarding/UploadDocumentCard.tsx`,
+`forms/profile/ProfileDocumentVerificationForm.tsx`,
+`lib/customer/license-camera.ts`, `services/documents/license-camera.ts`,
+`app.json`, `package.json`, and the lockfile (paths relative to mobile frontend).
+
+Checks: geometry/crop, native-resource/file cleanup failure paths and OCR
+service/schema checks passed (9 tests). Mobile TypeScript, lint, Android prebuild,
+Android bundle export and Expo Doctor (18/18) passed. Offline Expo dependency
+comparison also passed with its offline reliability warning. No Android device
+was connected (`adb devices` empty). Native Gradle assembly could not start
+because this session cannot create the wrapper lock under the user's Gradle
+cache. A fresh APK build, installation and physical front/back capture, crop
+alignment, low-light/torch, denial/settings, retake/cancel/background, small-phone
+and tablet acceptance remain pending. Brightness/glare/blur/readability gates
+and automatic card detection are not part of this change.
+
+
+Guided camera device launch — 2026-11-29: the developer built an isolated debug
+APK using `scripts/android-camera-preview.init.gradle` (mobile-relative path).
+Its package is `com.anonymous.jamjadecarrental.camerapreview`; it installs alongside
+the differently signed existing app. After the user approved MIUI USB installation,
+ADB installation succeeded and the development app loaded its welcome screen on
+the Redmi Note 8 Pro. Metro runs on local port 8091 in CI mode (file watching off
+because of the Mac watcher limit), and the local Laravel API on port 8000 is
+forwarded over USB. Preview manifest and public vehicles API both returned 200.
+Expo Go 58 was incompatible with SDK 54, so this check uses the native development
+build. Original-app data was not cleared or uninstalled. Customer sign-in and
+front/back camera/permission/crop/retake/OCR acceptance are left for the user's
+interactive test; successful installation/launch does not verify those flows.
+
+
+### Mandatory license-front completeness — 2026-11-29
+
+The user requires both gallery and captured license fronts to be rejected unless
+OCR returns name, address, license number and expiration date. This supersedes
+the earlier optional OCR/manual-entry fallback. `LicenseOcrService::assertComplete`
+now supplies one shared completeness rule. The extraction endpoint rejects any
+missing field as `422 errors.document`; the final upload workflow re-runs OCR on
+the actual `front_file` bytes and rejects incomplete reads as `422 errors.front_file`
+before writing files or updating records. Client flags, typed metadata and prior
+preview results cannot bypass this recheck. A failed replacement preserves the
+previous document/approval/files and adds no submission privacy acceptance.
+`LicenseOcrUnavailableException` yields a safe 503 rather than allowing a manual
+bypass or returning raw process diagnostics.
+
+New license uploads require `ocr_consent=1` and front JPEG/PNG image data, at most
+5120 KiB and 6000 pixels per dimension, matching extraction input. Back uploads
+and proof-of-address contracts are unchanged; these files do not contain the same
+four front-side fields and are not subject to this completeness gate. Staff still
+review the documents. The check establishes that the parser found fields, not
+identity authenticity or guaranteed OCR correctness. The conservative supported
+layout/date parser can reject readable documents it does not recognize; actual
+license-format/lighting acceptance remains necessary.
+
+`UploadDocumentCard` runs the same asynchronous validator before accepting gallery
+selection and passes it to the camera confirmation. An incomplete gallery image
+does not replace the selected image. Camera Use photo keeps the preview open with
+the rejection message so the customer can Retake. Native preview ownership is
+transferred only after a successful check; cancel/unmount aborts pending checks,
+and interrupted/unaccepted captures remain under temporary cleanup. A successful
+check is tied to the exact selected URI in the form, separate from the editable
+suggestion state. Changing/removing the image or withdrawing consent invalidates
+that check; restored drafts must be checked again. Submission is disabled and
+explicitly guarded until the current front has passed. Name/address remain
+editable preview values; number/date remain editable submission fields. Manually
+filling missing values cannot make an incomplete OCR response pass. The existing
+Read license details action can recheck a restored image. Save later retains only
+the ordinary draft, never a trusted OCR-passed flag.
+
+Both extraction and final upload use the existing authenticated mobile service,
+FormData, 25-second response timeout and disabled automatic write retries. No
+migration, web review contract, role change or new native build is required for
+this update. Older license-upload clients must update to send the new explicit
+OCR consent and satisfy the server scan; accepted historical documents are not
+retroactively rescanned.
+
+Checks: 102 focused backend tests/734 assertions passed; full `composer test`
+passed (1580 tests, 12148 assertions). Mobile TypeScript, lint, nine focused
+camera/OCR tests and Android bundle export passed. Real local Tesseract accepted
+a complete synthetic four-field image and rejected an otherwise readable image
+missing its address; both submission-mode checks preserved the input until normal
+request cleanup/storage. The rebuilt development preview was cold-reloaded on
+the connected Redmi. Physical gallery/camera rejection and real license accuracy
+remain for interactive acceptance. `git diff --check` and scoped PHP formatting passed.
+
+Additional sources: `backend/app/Exceptions/LicenseOcrUnavailableException.php`,
+`backend/app/Services/DocumentVerificationService.php`,
+`backend/app/Http/Requests/Document/UploadDocumentRequest.php`,
+`backend/app/Http/Controllers/Api/Mobile/DocumentController.php`,
+`mobile-frontend/validation/profile/license-ocr.ts`, and the previously listed
+camera/form/service sources. Tests cover each missing field, incomplete direct
+uploads despite manually populated fields, consent/image-only input, unavailable
+OCR and preservation of approved replacements.
+
+### License rejection and retry follow-up — 2026-11-29
+
+The customer must retry when the front scan cannot read all four required fields.
+Gallery rejection leaves the image unselected (or retains a previously accepted
+image); camera rejection keeps the captured preview open with the error and
+**Retake** available. A failed recheck of the selected image or a final-upload
+`front_file` rejection now clears its previous acceptance and disables submission
+until another scan succeeds. Final-upload service failures show Laravel's safe
+retry message instead of hiding it behind a generic upload failure.
+
+The form reads current consent, document lock and navigation focus before
+starting extraction, so a delayed gallery callback cannot use earlier permission.
+Leaving the screen aborts extraction and closes camera/image previews. Camera
+backgrounding cancels pending confirmation and discards late raw/cropped captures;
+an interrupted scan never transfers photo ownership to the form. These changes
+use the existing modules and request contracts; no native rebuild is required
+for an APK that already includes the guided camera dependencies.
+
+Sources: `mobile-frontend/forms/profile/ProfileDocumentVerificationForm.tsx`,
+`mobile-frontend/components/onboarding/UploadDocumentCard.tsx`,
+`mobile-frontend/components/profile/LicenseCamera.tsx`, and the new adjacent
+form/camera `*.test.mjs` regression checks.
+
+Checks: mobile lint (no warnings), TypeScript, 35 focused form/camera/OCR/profile
+checks, Expo Doctor (18/18), Android bundle export, and 51 focused backend
+OCR/document tests (197 assertions) passed. Full `composer test` passed (1592
+tests, 12215 assertions), as did scoped OCR/document PHP formatting and
+`git diff --check`. Global Pint still reports the existing formatting issue in
+`backend/database/migrations/2026_11_11_210000_add_owner_and_admin_invitations.php`.
+The broader mobile run passed 425/426 checks; the unrelated vehicle-image fixture
+still expects seven images where the repository now has 42. Real license readability, camera framing and physical
+Android gallery/capture/upload acceptance remain pending; mocked event-handler
+and process tests do not establish those outcomes.
+
+### Remembered document agreement and USB test API — 2026-11-30
+
+Explicitly checking the document privacy notice now saves its current version in
+Expo SecureStore under an account-specific key. Reopening Documents, restarting
+the app and signing back into the same account on the same Android installation
+restore that choice. Other accounts and older notice versions remain unchecked.
+The existing Uncheck confirmation removes the saved choice; app uninstall/data
+clearing also removes it. A temporary notice/contact fetch failure no longer
+forgets an already saved choice, while an unsupported returned notice version
+invalidates it. This is a device preference, not a new server acceptance record;
+Laravel still records the version and timestamp for each successful submission.
+
+Document navigation waits for secure restoration/saving before deciding whether
+to open or redirect. The checkbox is disabled during storage operations, and
+storage failures display retry guidance without silently accepting the notice.
+No new package, native configuration or backend contract was added.
+
+Sources: `mobile-frontend/lib/customer/document-privacy-agreement.ts` and its
+adjacent regression tests, `components/profile/DocumentPrivacyNotice.tsx`,
+`screens/profile/DocumentVerificationListScreen.tsx` and
+`app/profile/documents/[documentId].tsx` (remaining paths mobile-relative).
+
+The connected Redmi's camera-preview app uses USB forwards for Metro 8091 and
+Laravel 8000. The installed Expo development environment merges `.env` modules
+over shell values in its virtual client environment, so a shell-only API override
+left the phone reaching an older server without `license-extraction`. The local,
+gitignored `.env.development.local` now selects the USB loopback API; the existing
+production environment is unchanged. Verify the served development bundle after
+Metro cache reset, rather than relying on its startup environment log. The local
+extraction route is registered and rejects unauthenticated requests with 401
+(not 404); authenticated physical extraction still requires customer testing.
+
+Checks: mobile lint, TypeScript, 28 focused agreement/form/camera/OCR tests,
+Android bundle export and `git diff --check` passed. Agreement tests cover new
+runtimes, account isolation, explicit unchecking, old versions, concurrent reads,
+late account-specific reads, storage failure/retry and invalid-notice blocking. Phone checkbox persistence
+and actual license-image acceptance/rejection remain interactive checks.
+
+### Guided license submission and saved details — 2026-11-30
+
+The Customer license route now separates viewing the submitted document from
+editing it. Submitted licenses show four saved fields, front/back image viewers
+and one status badge. Verified/rejected documents offer **Edit & resubmit** at the
+bottom; Pending remains read-only until Staff reviews it. Historical documents
+without saved name/address show empty-value markers rather than copying profile
+identity. The submitted snapshot is kept separately from the editing draft.
+
+New submissions and Edit & resubmit open **License front**, followed by
+**License back**, then **Review license**. Camera capture and Choose image share
+the same automatic front OCR check. All four fields must be read before advancing
+to the back; back acceptance uses the existing image selection/capture file checks,
+not a fabricated rear-side OCR result. Capture/selection immediately checks and
+advances on success. A rejected candidate stays on its step with one Android
+dialog offering Retake, Choose image or Retry. The capture header and Android Back
+return from back to front; review also offers Change front/back. Reusing unchanged
+accepted images preserves manual corrections. Replacing the front scans again
+and fills a fresh set of details. There are no Read license details, Use number
+and date, duplicate field summaries or upload controls in the submitted viewer.
+
+Review contains editable Name, Address, License number and Expiration date, plus
+front/back previews and Submit/Cancel. Corrected name/address are document facts,
+not edits to account/profile identity. Laravel `UploadDocumentRequest` now requires
+`full_name` (trimmed string, maximum 200 characters) and `address` (trimmed string,
+maximum 500) for new license uploads; non-license uploads exclude these fields.
+The mobile `getCustomerDocumentSchema('driver-license')` mirrors both fields,
+existing number/future-date validation, and required image presence. Picker/camera
+limits remain in their existing native helpers; Laravel validates actual file
+bytes and repeats the mandatory front scan before persistence.
+
+`2026_11_30_000001_add_license_holder_details_to_customer_documents_table` adds
+nullable TEXT columns `full_name` and `address` to `customer_documents`, using
+Laravel encrypted casts. Nullable columns preserve historical records; no data
+backfill or inferred identity is performed. `DocumentResource` exposes `fullName`
+and `address` separately from its nested customer/profile facts. Mobile services,
+types, the customer store and Staff verification mapping/readout consume the
+updated response. Staff can compare submitted license identity with the existing
+profile and images within the same verification dialog.
+
+Only a successful final upload replaces the stored document and changes it to
+Pending. Cancel, capture failure or failed final scan preserves the previous
+submission, approval and privacy-acceptance records. A server front-image failure
+returns to front and invalidates the scan; a rear-file failure returns to back.
+Review field errors appear on their inputs once; other action failures use a
+single dialog. Duplicate submission is guarded. Closing/leaving cancels scans;
+captured temporary ownership is transferred only on acceptance and cleaned when
+the form ends. Gallery originals are never deleted. A late upload response is
+account-scoped before updating the shared customer store.
+
+Ownership: `screens/profile/LicenseDocumentScreen.tsx` composes submitted viewing
+and `forms/profile/LicenseDocumentForm.tsx`; `hooks/profile/use-license-document-form.ts`
+owns requests/RHF behavior, `lib/customer/license-document-flow.ts` owns guarded
+stage transitions, and `components/profile/LicenseCamera.tsx` owns native capture
+and chooser interaction. `DocumentImagePreview` and `DocumentScreenHeader` reuse
+the existing document card, modal, typography and navigation treatments. The
+existing generic upload card/form continues to serve Proof of Address.
+
+Checks: full backend suite passed (1603 tests, 12277 assertions), including 11 new
+submission-detail tests; scoped PHP formatting passed. Mobile lint, TypeScript,
+38 focused flow/camera/viewer/service/profile tests and Android export passed.
+The broad mobile run passed 449/450 checks; the existing vehicle-image fixture
+still expects seven assets where the source map has 42. Web lint, TypeScript,
+the verification mapping regression and production build passed. The targeted
+migration was applied to the local development database. No new native package
+or APK rebuild is required. The phone disconnected before the refreshed flow
+could be checked; real-license OCR, camera framing and interactive Android
+front/back/review/submit acceptance remain pending.
+
+Global Pint continues to report the pre-existing formatting issue in
+`backend/database/migrations/2026_11_11_210000_add_owner_and_admin_invitations.php`;
+the changed PHP files pass their scoped check.
+
+Later device check (2026-11-30): the Redmi reconnected and the camera-preview app
+was cold-launched with the updated development bundle over USB. The served
+bundle includes Review license/Change front and excludes Read license details.
+The customer subsequently reported an unreadable scan; no exact missing-field
+message or consented image was supplied for diagnosis. Real-license layout and
+OCR accuracy acceptance remain pending. The current strict parser can reject
+clear images when Tesseract's text layout does not match its field patterns;
+no parser accuracy improvement is claimed by the UI change.

@@ -24,7 +24,7 @@ function loadModule(path, imports = {}) {
   return exports;
 }
 
-const { createBasicInfoSchema, createEmergencyContactSchema } = loadModule('./schemas.ts', {
+const { createBasicInfoSchema, createEmergencyContactSchema, getCustomerDocumentSchema } = loadModule('./schemas.ts', {
   '@/validation/shared': loadModule('../shared.ts'),
   '@/utils/calculateAge': loadModule('../../utils/calculateAge.ts'),
   '@/lib/customer/driver-license': loadModule('../../lib/customer/driver-license.ts'),
@@ -85,4 +85,24 @@ test('both schemas preserve required and Philippine mobile number validation', (
     assert.equal(createBasicInfoSchema('').safeParse({ ...basicInfo, contactNumber: value }).success, false);
     assert.equal(createEmergencyContactSchema('').safeParse({ ...contact, contactNumber: value }).success, false);
   }
+});
+
+test('license review mirrors the Laravel name/address requirements and length limits', () => {
+  const valid = {
+    driverLicenseFullName: 'SAMPLE CUSTOMER', driverLicenseAddress: '123 EXAMPLE ROAD',
+    driverLicenseNumber: 'X99-11-123456', driverLicenseExpirationDate: '2035-12-31',
+    driverLicenseFront: 'file:///front.jpg', driverLicenseBack: 'file:///back.jpg', proofOfAddress: '', proofOfAddressBack: '',
+  };
+  const schema = getCustomerDocumentSchema('driver-license');
+  assert.equal(schema.safeParse(valid).success, true);
+  for (const [key, max] of [['driverLicenseFullName', 200], ['driverLicenseAddress', 500]]) {
+    assert.equal(schema.safeParse({ ...valid, [key]: 'A'.repeat(max) }).success, true);
+    assert.equal(schema.safeParse({ ...valid, [key]: '𠜎'.repeat(max) }).success, true);
+    for (const value of ['', '   ', 'A'.repeat(max + 1), null, []]) {
+      const result = schema.safeParse({ ...valid, [key]: value });
+      assert.equal(result.success, false);
+      assert.ok(result.error.issues.some(issue => issue.path[0] === key));
+    }
+  }
+  assert.equal(getCustomerDocumentSchema('proof-of-address').safeParse({ ...valid, driverLicenseFullName: '', driverLicenseAddress: '', proofOfAddress: 'file:///address.jpg' }).success, true);
 });

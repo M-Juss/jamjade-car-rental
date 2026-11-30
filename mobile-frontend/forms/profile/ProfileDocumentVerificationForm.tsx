@@ -4,7 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useRouter, type Href } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { Pressable, Text, View } from 'react-native';
 
 import { OnboardingScreenFrame } from '@/components/onboarding/OnboardingScreenFrame';
@@ -12,12 +12,9 @@ import { UploadDocumentCard } from '@/components/onboarding/UploadDocumentCard';
 import { DocumentReviewBadge } from '@/components/profile';
 import { DocumentPrivacyNotice, useDocumentPrivacyAgreement, DOCUMENT_PRIVACY_VERSION } from '@/components/profile/DocumentPrivacyNotice';
 import { BottomActionButton } from '@/components/ui/BottomActionButton';
-import { DatePickerInput, getRelativeDateKey } from '@/components/ui/DatePickerInput';
-import { FormInput } from '@/components/ui/FormInput';
 import { FormToast, useFormToast } from '@/forms/shared/FormToast';
 import { getCustomerDocumentSchema } from '@/validation';
 import { getCustomerDocumentDefinition } from '@/lib/customer/document-verification';
-import { formatDriverLicenseNumber } from '@/lib/customer/driver-license';
 import {
   saveCustomerDocumentDraft,
   submitCustomerDocument,
@@ -26,20 +23,11 @@ import {
 import { uploadCustomerDocument } from '@/services/api';
 import { ApiError } from '@/services/http';
 import type { DocumentImagePickError } from '@/lib/customer/image-picker';
-import type { CustomerDocumentId, CustomerDocumentUploads } from '@/types/customer';
+import type { CustomerDocumentUploads } from '@/types/customer';
 import { useAuth } from '@/providers/AuthProvider';
 
-function clearPreviousDocumentImages(documentId: CustomerDocumentId, documents: CustomerDocumentUploads) {
+function clearPreviousDocumentImages(documents: CustomerDocumentUploads) {
   const clearServerImage = (value: string) => (/^https?:\/\//i.test(value) ? '' : value);
-
-  if (documentId === 'driver-license') {
-    return {
-      ...documents,
-      driverLicenseFront: clearServerImage(documents.driverLicenseFront),
-      driverLicenseBack: clearServerImage(documents.driverLicenseBack),
-    };
-  }
-
   return {
     ...documents,
     proofOfAddress: clearServerImage(documents.proofOfAddress),
@@ -51,7 +39,7 @@ export function ProfileDocumentVerificationForm({
   documentId,
   isOnboardingFlow = false,
 }: {
-  documentId: CustomerDocumentId;
+  documentId: 'proof-of-address';
   isOnboardingFlow?: boolean;
 }) {
   const router = useRouter();
@@ -66,7 +54,6 @@ export function ProfileDocumentVerificationForm({
   const toast = useFormToast();
   const documentSchema = useMemo(() => getCustomerDocumentSchema(documentId), [documentId]);
   const {
-    control,
     formState: { errors, isDirty, isSubmitting },
     getValues,
     handleSubmit,
@@ -79,7 +66,6 @@ export function ProfileDocumentVerificationForm({
     resolver: zodResolver(documentSchema),
   });
   const form = watch();
-
   useFocusEffect(
     useCallback(() => {
       void refreshProfile().catch(() => undefined);
@@ -89,7 +75,7 @@ export function ProfileDocumentVerificationForm({
   useEffect(() => {
     if (!isDirty && !isEditingVerified) {
       reset(status === 'rejected'
-        ? clearPreviousDocumentImages(documentId, customer.documents)
+        ? clearPreviousDocumentImages(customer.documents)
         : customer.documents);
     }
   }, [customer.documents, documentId, isDirty, isEditingVerified, reset, status]);
@@ -121,11 +107,8 @@ export function ProfileDocumentVerificationForm({
     } catch (error) {
       if (error instanceof ApiError && error.errors) {
         const fieldMap: Record<string, keyof CustomerDocumentUploads> = {
-          back_file: documentId === 'driver-license' ? 'driverLicenseBack' : 'proofOfAddressBack',
-          document_number: 'driverLicenseNumber',
-          expires_at: 'driverLicenseExpirationDate',
+          back_file: 'proofOfAddressBack',
           file: 'proofOfAddress',
-          front_file: 'driverLicenseFront',
         };
 
         Object.entries(error.errors).forEach(([serverField, messages]) => {
@@ -138,7 +121,7 @@ export function ProfileDocumentVerificationForm({
         });
       }
 
-      toast.showToast('The document could not be submitted. Please try again.');
+      toast.showToast(error instanceof ApiError ? error.message : 'The document could not be submitted. Please try again.');
     }
   };
 
@@ -148,7 +131,7 @@ export function ProfileDocumentVerificationForm({
   };
 
   const beginVerifiedEdit = () => {
-    reset(clearPreviousDocumentImages(documentId, customer.documents));
+    reset(clearPreviousDocumentImages(customer.documents));
     setIsEditingVerified(true);
   };
 
@@ -160,7 +143,7 @@ export function ProfileDocumentVerificationForm({
   const renderUploadCard = (key: keyof CustomerDocumentUploads, label: string, required = true) => (
     <UploadDocumentCard
       allowPreview
-      disabled={isLocked || isSubmitting}
+      disabled={isLocked || isSubmitting || !accepted}
       error={errors[key]?.message}
       helperText={key === 'proofOfAddress'
         ? 'Use a clear, recent bill or official document showing your name and current address. Maximum 5 MB.'
@@ -224,51 +207,6 @@ export function ProfileDocumentVerificationForm({
           {rejectionReason ? (
             <Text className="font-sans text-caption text-destructive">{rejectionReason}</Text>
           ) : null}
-          {documentId === 'driver-license' ? (
-            <>
-              <View className="rounded-card border border-border bg-surface p-4">
-                <Controller
-                  control={control}
-                  name="driverLicenseNumber"
-                  render={({ field, fieldState }) => (
-                    <FormInput
-                      autoCapitalize="characters"
-                      editable={!isLocked && !isSubmitting}
-                      error={fieldState.error?.message}
-                      icon="credit-card"
-                      label="Driver's License Number"
-                      maxLength={13}
-                      onBlur={field.onBlur}
-                      onChangeText={(value) => field.onChange(formatDriverLicenseNumber(value))}
-                      placeholder="N03-12-123456"
-                      required
-                      value={field.value}
-                    />
-                  )}
-                />
-                <Controller
-                  control={control}
-                  name="driverLicenseExpirationDate"
-                  render={({ field, fieldState }) => (
-                    <DatePickerInput
-                      disabled={isLocked || isSubmitting}
-                      error={fieldState.error?.message}
-                      initialVisibleDate={getRelativeDateKey(365)}
-                      label="Driver's License Expiration Date"
-                      minimumDate={getRelativeDateKey(1)}
-                      onChange={field.onChange}
-                      placeholder="Select expiration date"
-                      required
-                      value={field.value}
-                    />
-                  )}
-                />
-              </View>
-              {renderUploadCard('driverLicenseFront', "Driver's License Front")}
-              {renderUploadCard('driverLicenseBack', "Driver's License Back")}
-            </>
-          ) : null}
-
           {documentId === 'proof-of-address' ? (
             <>
               {renderUploadCard('proofOfAddress', 'Proof of Address Front')}

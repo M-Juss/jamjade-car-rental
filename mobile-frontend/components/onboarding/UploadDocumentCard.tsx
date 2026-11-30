@@ -1,7 +1,8 @@
 import { themeColors } from '@/constants/theme';
 import { Eye, FileCheck2, ImagePlus, Trash2, Upload, X } from 'lucide-react-native';
 import { ActivityIndicator, Image, Modal, Pressable, Text, View } from 'react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pickImageFromDevice, type DocumentImagePickError } from '@/lib/customer/image-picker';
@@ -33,28 +34,44 @@ export function UploadDocumentCard({
   disabled?: boolean;
   onPickError?: (error: DocumentImagePickError) => void;
 }) {
+  const [isPicking, setIsPicking] = useState(false);
+  const checkRequest = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
+  const isFocused = useIsFocused();
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; checkRequest.current?.abort(); };
+  }, []);
   const hasPreview = Boolean(value);
   const insets = useSafeAreaInsets();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [largeImageError, setLargeImageError] = useState(false);
   const [failedValue, setFailedValue] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const cardDisabled = disabled || isPicking || !isFocused;
   const imageFailed = hasPreview && failedValue === value;
 
+  useEffect(() => {
+    if (!isFocused) {
+      checkRequest.current?.abort();
+      setPreviewOpen(false);
+    }
+  }, [isFocused]);
+
   const handlePickImage = async () => {
-    if (disabled) {
-      return;
-    }
-
-    const result = await pickImageFromDevice();
-
-    if (result.error) {
-      onPickError?.(result.error);
-      return;
-    }
-
-    if (result.uri) {
-      onChange(result.uri);
+    if (cardDisabled || checkRequest.current) return;
+    const controller = new AbortController();
+    checkRequest.current = controller;
+    setIsPicking(true);
+    try {
+      const result = await pickImageFromDevice();
+      if (controller.signal.aborted || !mounted.current) return;
+      if (result.error) { onPickError?.(result.error); return; }
+      if (!result.uri) return;
+      if (!controller.signal.aborted && mounted.current) onChange(result.uri);
+    } finally {
+      checkRequest.current = null;
+      if (mounted.current) setIsPicking(false);
     }
   };
 
@@ -94,8 +111,8 @@ export function UploadDocumentCard({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ disabled }}
-        disabled={disabled}
+        accessibilityState={{ disabled: cardDisabled }}
+        disabled={cardDisabled}
         onPress={handlePickImage}
         className={cx(
           'mt-3 overflow-hidden rounded-field border border-dashed',
@@ -153,7 +170,9 @@ export function UploadDocumentCard({
           <Pressable
             accessibilityLabel={`Remove ${label}`}
             accessibilityRole="button"
-            onPress={() => onChange('')}
+            accessibilityState={{ disabled: cardDisabled }}
+            disabled={cardDisabled}
+            onPress={() => { if (!cardDisabled) { onChange(''); } }}
             className="h-11 w-11 items-center justify-center rounded-field border border-destructive-border bg-destructive-surface">
             <Trash2 size={15} color={themeColors.destructive} strokeWidth={2.45} />
           </Pressable>

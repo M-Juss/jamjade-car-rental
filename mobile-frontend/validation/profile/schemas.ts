@@ -156,6 +156,8 @@ export const createEmergencyContactSchema = (customerPhoneNumber: string) => z
 
 export const documentVerificationSchema = z
   .object({
+    driverLicenseFullName: requiredString('Name is required.').refine(value => Array.from(value).length <= 200, 'Use at most 200 characters.'),
+    driverLicenseAddress: requiredString('Address is required.').refine(value => Array.from(value).length <= 500, 'Use at most 500 characters.'),
     driverLicenseBack: requiredString(
       "Upload the driver's license back image.",
     ),
@@ -180,6 +182,8 @@ export const documentVerificationSchema = z
   });
 
 const customerDocumentUploadsSchema = z.object({
+  driverLicenseFullName: z.string(),
+  driverLicenseAddress: z.string(),
   driverLicenseBack: z.string(),
   driverLicenseExpirationDate: z.string(),
   driverLicenseFront: z.string(),
@@ -191,6 +195,14 @@ const customerDocumentUploadsSchema = z.object({
 export function getCustomerDocumentSchema(documentId: CustomerDocumentId) {
   return customerDocumentUploadsSchema.superRefine((form, context) => {
     if (documentId === 'driver-license') {
+      for (const [key, label, max] of [
+        ['driverLicenseFullName', 'Name', 200],
+        ['driverLicenseAddress', 'Address', 500],
+      ] as const) {
+        if (!form[key].trim() || Array.from(form[key].trim()).length > max) {
+          context.addIssue({ code: 'custom', message: !form[key].trim() ? `${label} is required.` : `Use at most ${max} characters.`, path: [key] });
+        }
+      }
       if (!form.driverLicenseNumber.trim()) {
         context.addIssue({
           code: 'custom',

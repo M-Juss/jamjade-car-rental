@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+import ts from 'typescript';
+
+test('Staff review keeps submitted license identity separate from customer profile identity', async () => {
+  const exports = {};
+  const module = ts.transpileModule(readFileSync(new URL('./verification.service.ts', import.meta.url), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const record = {
+    id: 1, documentType: 'drivers_license', statusKey: 'pending',
+    fullName: 'LICENSE NAME', address: '123 LICENSE ROAD',
+    customer: { name: 'PROFILE NAME', address: '456 PROFILE ROAD' },
+    fileUrl: '/front.jpg', backFileUrl: '/back.jpg',
+  };
+  const imports = {
+    '@/services/management/navigation.service': {}, '@/lib/table-pagination': { TABLE_PAGE_SIZE: 10 },
+    '@/services/http': { resolveAssetUrl: value => value, apiGet: async () => ({ data: { documents: [{ type: 'drivers_license', document: record }] } }) },
+  };
+  vm.runInNewContext(module, { exports, URLSearchParams, require: name => imports[name] });
+  const customer = await exports.getSelfDriveCustomer(1);
+  const document = customer.documents[0].document;
+  assert.equal(document.licenseName, 'LICENSE NAME');
+  assert.equal(document.licenseAddress, '123 LICENSE ROAD');
+  assert.equal(document.customerName, 'PROFILE NAME');
+  assert.equal(document.address, '456 PROFILE ROAD');
+});

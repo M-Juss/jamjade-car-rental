@@ -15,6 +15,13 @@ class UploadDocumentRequest extends BaseFormRequest
 
     protected function prepareForValidation(): void
     {
+        if ($this->input('document_type') === CustomerDocument::DRIVERS_LICENSE) {
+            foreach (['full_name', 'address'] as $field) {
+                if (is_string($this->input($field))) {
+                    $this->merge([$field => trim($this->input($field))]);
+                }
+            }
+        }
         if ($this->input('document_type') !== CustomerDocument::DRIVERS_LICENSE || ! is_string($this->input('document_number'))) {
             return;
         }
@@ -46,7 +53,10 @@ class UploadDocumentRequest extends BaseFormRequest
 
         return [
             'privacy_notice_version' => ['required', Rule::in(['document-privacy-v1'])],
+            'ocr_consent' => [Rule::requiredIf($isDriversLicense), 'nullable', 'accepted'],
             'document_type' => ['required', Rule::in(CustomerDocument::ALLOWED_DOCUMENT_TYPES)],
+            'full_name' => [Rule::excludeIf(! $isDriversLicense), 'required', 'string', 'max:200'],
+            'address' => [Rule::excludeIf(! $isDriversLicense), 'required', 'string', 'max:500'],
             'document_number' => [
                 Rule::requiredIf($isDriversLicense),
                 'nullable',
@@ -68,7 +78,9 @@ class UploadDocumentRequest extends BaseFormRequest
             'front_file' => [
                 Rule::requiredIf($hasTwoSides),
                 'nullable',
-                ...$fileRules,
+                ...($isDriversLicense
+                    ? ['image', 'mimes:jpg,jpeg,png', 'max:5120', 'dimensions:max_width=6000,max_height=6000']
+                    : $fileRules),
             ],
             'back_file' => [
                 Rule::requiredIf($hasTwoSides),

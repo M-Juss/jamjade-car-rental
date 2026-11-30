@@ -43,6 +43,8 @@ class CustomerDocument extends Model
         'user_id',
         'document_type',
         'document_number',
+        'full_name',
+        'address',
         'expires_at',
         'file_path',
         'front_file_path',
@@ -63,6 +65,8 @@ class CustomerDocument extends Model
     {
         return [
             'status' => DocumentStatus::class,
+            'full_name' => 'encrypted',
+            'address' => 'encrypted',
             'expires_at' => 'date',
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',

@@ -85,6 +85,7 @@ it('approves a pending document and notifies the customer', function () {
 });
 
 it('rejects a pending document with a reason and allows resubmission', function () {
+    fakeReadableLicenseOcr();
     Storage::fake('public');
     $document = pendingCustomerDocument();
     $customer = $document->user;
@@ -131,7 +132,7 @@ it('rejects a pending document with a reason and allows resubmission', function 
         ->assertJsonPath('data.0.data.rejectionReason', 'The back image is blurry.');
 
     $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
         'document_type' => CustomerDocument::DRIVERS_LICENSE,
         'document_number' => 'N01-23-456789',
         'expires_at' => now()->addYear()->toDateString(),

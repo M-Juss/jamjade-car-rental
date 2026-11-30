@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Mobile;
 
+use App\Exceptions\LicenseOcrUnavailableException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Document\UploadDocumentRequest;
 use App\Http\Resources\DocumentResource;
@@ -41,15 +42,20 @@ class DocumentController extends Controller
 
     public function upload(UploadDocumentRequest $request): JsonResponse
     {
-        $document = $this->documentService->upload(
-            $request->user(),
-            $request->validated(),
-            [
-                'file' => $request->file('file'),
-                'front_file' => $request->file('front_file'),
-                'back_file' => $request->file('back_file'),
-            ]
-        );
+        try {
+            $document = $this->documentService->upload(
+                $request->user(),
+                $request->validated(),
+                [
+                    'file' => $request->file('file'),
+                    'front_file' => $request->file('front_file'),
+                    'back_file' => $request->file('back_file'),
+                ]
+            );
+
+        } catch (LicenseOcrUnavailableException) {
+            return $this->error('License reading is unavailable. Please try again later.', status: 503);
+        }
 
         return $this->created('Document uploaded successfully.', new DocumentResource($document));
     }

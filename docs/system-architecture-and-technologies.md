@@ -150,7 +150,7 @@ Public deployment and Android acceptance remain pending.
 | Web interface and forms | Tailwind CSS **4.3.0**, shadcn/ui primitives with Radix UI, React Hook Form **7.76.0**, Zod **4.4.3**, Recharts **3.8.1** for charts. | [Web dependencies](../web-frontend/package.json), [resolved versions](../web-frontend/package-lock.json), [UI primitives](../web-frontend/src/components/ui) |
 | Web maps and fleet updates | Shared Google Maps JavaScript loader; Laravel Echo and the Pusher-compatible client connect to Reverb. Fleet updates invalidate data and trigger authorized rereads. | [Map loader](../web-frontend/src/lib/google-maps.ts), [fleet subscription](../web-frontend/src/services/fleet/fleet-realtime.ts) |
 | Android application | Expo SDK **54.0.37**, React Native **0.81.5**, Expo Router **6.0.24**, TypeScript **5.9.3**, NativeWind **4.2.4**; React Hook Form and Zod for forms. | [Manifest](../mobile-frontend/package.json), [lockfile](../mobile-frontend/package-lock.json) |
-| Device services | Expo SecureStore **15.0.8** for persisted auth tokens; Expo Location **19.0.8** and TaskManager for location flows; Expo Sensors **15.0.8** for existing sensor-related flows. Original RC v2 recording uses the custom Kotlin module. | [Mobile dependencies](../mobile-frontend/package.json), [telematics services](../mobile-frontend/services/telematics), [native recorder](../mobile-frontend/modules/rc-recorder) |
+| Device services | Expo SecureStore **15.0.8** for persisted auth tokens and versioned per-customer document-agreement choices on the same installation; Expo Location **19.0.8** and TaskManager for location flows; Expo Sensors **15.0.8** for existing sensor-related flows. Original RC v2 recording uses the custom Kotlin module. | [Mobile dependencies](../mobile-frontend/package.json), [document agreement](../mobile-frontend/lib/customer/document-privacy-agreement.ts), [telematics services](../mobile-frontend/services/telematics), [native recorder](../mobile-frontend/modules/rc-recorder) |
 | Native recording protection | Android Keystore-backed AES-GCM encryption for local research storage. | [RecorderStore.kt](../mobile-frontend/modules/rc-recorder/android/src/main/java/com/jamjade/rcrecorder/RecorderStore.kt), [EncryptedFrames.kt](../mobile-frontend/modules/rc-recorder/android/src/main/java/com/jamjade/rcrecorder/EncryptedFrames.kt) |
 | Current research processing | PHP services perform bounded server synchronization, filtering, and fixed vehicle-frame projection; TypeScript provides inspection/preview behavior. These are experimental signal-processing implementations. | [RcMotionProcessing.php](../backend/app/Services/RcMotionProcessing.php), [RcProcessingRunService.php](../backend/app/Services/RcProcessingRunService.php), [web research module](../web-frontend/src/modules/management/research) |
 | Offline pilot preparation | Local Laravel commands create encrypted frozen interval exports and versioned development-only statistics (30 numeric features per selected interval). No Python dependency or trained model is added by this step. | [RcPilotDatasetExportService.php](../backend/app/Services/RcPilotDatasetExportService.php), [RcPilotFeatureService.php](../backend/app/Services/RcPilotFeatureService.php), [feature contract](telematics-master-plan.md#development-interval-features--2026-11-08) |
@@ -245,3 +245,60 @@ See [charge email implementation, migration and checks](late-return-workflow.md#
 Owner handles business operations, technical Admin handles research/monitoring, and Staff handles daily rental work with Owner email verification for permitted sensitive writes. Existing `/admin` and `/staff` routes compose shared modules; Owner does not require Admin membership. Laravel fixed permission ceilings, the reversible permission snapshot migration, Form Requests and restricted Resources enforce access independently of the sidebar. Staff report sections omit financial analytics; technical Driving Analysis uses a separate nonfinancial booking projection. No new package, identity table, native permission, approval queue or external provider was added. See [roles, sources and verification](user-roles-and-access.md#owner-technical-admin-and-staff-separation--2026-11-23).
 
 Verification: the management-access change passed the full backend suite (1,521 tests / 9,793 assertions), scoped PHP formatting, web lint, TypeScript and production build. See the role guide for the existing broader-check failures and pending browser/live-mail acceptance.
+
+
+## License OCR assistance — 2026-11-26
+
+Laravel now has a Customer-only license extraction endpoint backed by
+the host Tesseract CLI through Laravel's installed Process support. The mobile
+license form previews and explicitly applies suggested license number/expiration
+date values, with additional name/address previews that do not change the profile through the existing API service and Zod boundary. Final document
+submission, manual review and self-drive eligibility remain authoritative in
+Laravel. OCR itself adds no web upload flow, queue or Composer wrapper. The separate
+guided capture feature below adds mobile native camera/image-processing dependencies. Local Homebrew Tesseract 5.5.4/English data and a synthetic Laravel service
+check are verified; production-host installation and physical accuracy acceptance
+remain pending. See [license OCR contract, setup and verification](user-roles-and-access.md#drivers-license-ocr-assistance--2026-11-26).
+
+
+### Guided mobile license capture — 2026-11-26
+
+Driver's license cards now offer an Expo Camera 17 capture modal with guide,
+torch and confirmation. Expo Image Manipulator 14 crops/compresses the explicit
+capture; a dedicated document service owns processing and temporary cleanup.
+Both are Expo SDK 54 native dependencies requiring a rebuilt Android binary;
+previous APKs keep the gallery fallback. Permission/configuration, coordinate
+mapping, tests and physical acceptance limits are recorded in the
+[guided camera contract](user-roles-and-access.md#guided-license-camera--2026-11-26).
+
+
+### Mandatory OCR completeness — 2026-11-29
+
+Both gallery selection and camera confirmation now check all four license-front
+fields before accepting the image. Laravel repeats OCR on final upload before
+storing files or changing document state. Missing fields return 422; OCR downtime
+returns 503 and blocks submission. Manual corrections remain available after a
+complete scan; missing OCR fields cannot be supplied manually to bypass the gate.
+Back images, proof of address and Staff approval are unchanged. See the
+[mandatory completeness contract and checks](user-roles-and-access.md#mandatory-license-front-completeness--2026-11-29).
+
+Failed selected-image rechecks and final-upload front-image rejections invalidate
+mobile acceptance until a successful retry. Navigation and consent changes cancel
+pending scans; interrupted camera captures retain temporary-file ownership and
+cleanup. See [rejection/retry behavior and verification](user-roles-and-access.md#license-rejection-and-retry-follow-up--2026-11-29).
+
+### Guided document submission — 2026-11-30
+
+The mobile license route composes a read-only submitted-document screen and a
+separate Front → Back → Review form. Its profile hook owns RHF/API behavior and a
+domain reducer guards capture transitions; existing camera, image-processing,
+form, footer and preview treatments are reused. Scanning is automatic and the
+four confirmed fields are submitted together. The customer store retains the
+submitted license separately from draft form values, and Pending stays read-only.
+
+Laravel now stores corrected license name/address in nullable encrypted TEXT
+columns on `customer_documents`, alongside the existing number/date. Profile
+identity is unchanged. The Resource and both clients carry the added fields;
+Staff review displays them within its existing document metadata section.
+Apply `2026_11_30_000001_add_license_holder_details_to_customer_documents_table`
+before deploying the updated application code. See the
+[guided flow, source ownership, checks and physical limits](user-roles-and-access.md#guided-license-submission-and-saved-details--2026-11-30).

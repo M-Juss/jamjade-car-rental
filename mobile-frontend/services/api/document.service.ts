@@ -5,6 +5,7 @@ import type {
 import { apiGet, apiPost } from '@/services/http';
 import { formatDriverLicenseNumber, isValidDriverLicenseNumber } from '@/lib/customer/driver-license';
 import { z } from 'zod';
+import { licenseOcrRequestSchema, licenseOcrResponseSchema } from '@/validation/profile/license-ocr';
 
 const privacyNoticeVersionSchema = z.literal('document-privacy-v1');
 
@@ -74,6 +75,9 @@ function buildDocumentBody(
     if (!isValidDriverLicenseNumber(documents.driverLicenseNumber)) {
       throw new Error('Enter a license number with at most 11 letters or digits.');
     }
+    formData.append('ocr_consent', '1');
+    formData.append('full_name', documents.driverLicenseFullName.trim());
+    formData.append('address', documents.driverLicenseAddress.trim());
     formData.append('document_number', formatDriverLicenseNumber(documents.driverLicenseNumber));
     formData.append('expires_at', documents.driverLicenseExpirationDate);
     appendUpload(formData, 'front_file', documents.driverLicenseFront);
@@ -96,7 +100,24 @@ export async function uploadCustomerDocument(
   const response = await apiPost<MobileDocument>(
     '/mobile/documents/upload',
     buildDocumentBody(documentId, documents, privacyNoticeVersion),
+    { responseTimeoutMs: 25000, allowNetworkFallback: false },
   );
 
   return mapCustomerDocument(response.data);
+}
+
+export async function extractLicenseDetails(uri: string, signal?: AbortSignal) {
+  const input = licenseOcrRequestSchema.parse({
+    document: uri,
+    privacy_notice_version: 'document-privacy-v1',
+    ocr_consent: true,
+  });
+  const body = new FormData();
+  appendUpload(body, 'document', input.document);
+  body.append('privacy_notice_version', input.privacy_notice_version);
+  body.append('ocr_consent', '1');
+  const response = await apiPost<unknown>('/mobile/documents/license-extraction', body, {
+    signal, responseTimeoutMs: 25000, allowNetworkFallback: false,
+  });
+  return licenseOcrResponseSchema.parse(response.data).fields;
 }

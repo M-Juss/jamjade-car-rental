@@ -8,8 +8,16 @@ import { themeColors } from '@/constants/theme';
 import { useCustomer } from '@/lib/customer/customer-store';
 import { useAuth } from '@/providers/AuthProvider';
 import { getDocumentPrivacyNotice } from '@/services/api/document.service';
+import {
+  DOCUMENT_PRIVACY_VERSION,
+  getDocumentPrivacyAgreement,
+  invalidateDocumentPrivacyAgreement,
+  restoreDocumentPrivacyAgreement,
+  saveDocumentPrivacyAgreement,
+  subscribeDocumentPrivacyAgreement,
+} from '@/lib/customer/document-privacy-agreement';
 
-export const DOCUMENT_PRIVACY_VERSION = 'document-privacy-v1';
+export { DOCUMENT_PRIVACY_VERSION } from '@/lib/customer/document-privacy-agreement';
 const noticeSections = [
   {
     title: '1. Collection and purpose',
@@ -33,27 +41,28 @@ const noticeSections = [
   },
 ];
 
-let acceptedUser: number | null = null;
-const listeners = new Set<() => void>();
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
-
-function setAccepted(userId: number | null) {
-  acceptedUser = userId;
-  listeners.forEach((listener) => listener());
-}
-
 export function useDocumentPrivacyAgreement() {
   const { user } = useAuth();
-  const accepted = useSyncExternalStore(subscribe, () => acceptedUser === user?.id && user != null);
-  const toggle = useCallback(() => setAccepted(accepted ? null : user?.id ?? null), [accepted, user?.id]);
-  return { accepted, toggle };
+  const userId = user?.id ?? null;
+  const agreement = useSyncExternalStore(subscribeDocumentPrivacyAgreement, () => getDocumentPrivacyAgreement(userId));
+  useEffect(() => {
+    if (userId !== null) void restoreDocumentPrivacyAgreement(userId);
+  }, [userId]);
+  const toggle = useCallback(() => {
+    if (userId !== null && !agreement.isLoading && !agreement.isSaving) {
+      void saveDocumentPrivacyAgreement(userId, !agreement.accepted);
+    }
+  }, [agreement, userId]);
+  return {
+    accepted: agreement.accepted && !agreement.isSaving,
+    isLoading: agreement.isLoading || agreement.isSaving,
+    error: agreement.error,
+    toggle,
+  };
 }
 
 export function DocumentPrivacyNotice() {
-  const { accepted, toggle } = useDocumentPrivacyAgreement();
+  const { accepted, isLoading, error: agreementError, toggle } = useDocumentPrivacyAgreement();
   const customer = useCustomer();
   const { user } = useAuth();
   const [visible, setVisible] = useState(false);
@@ -70,17 +79,19 @@ export function DocumentPrivacyNotice() {
     getDocumentPrivacyNotice()
       .then((data) => {
         if (!active) return;
-        if (data.version !== DOCUMENT_PRIVACY_VERSION) throw new Error('Notice version changed');
+        if (data.version !== DOCUMENT_PRIVACY_VERSION) {
+          if (user) void invalidateDocumentPrivacyAgreement(user.id);
+          throw new Error('Notice version changed');
+        }
         setContact(data.contact_email);
       })
       .catch(() => {
         if (!active) return;
-        setAccepted(null);
         setError(true);
       });
 
     return () => { active = false; };
-  }, [retryKey, user?.id]);
+  }, [retryKey, user]);
 
   return (
     <View>
@@ -88,7 +99,8 @@ export function DocumentPrivacyNotice() {
         <Pressable
           accessibilityRole="checkbox"
           accessibilityLabel="I agree to the document privacy notice"
-          accessibilityState={{ checked: accepted }}
+          accessibilityState={{ checked: accepted, disabled: isLoading, busy: isLoading }}
+          disabled={isLoading}
           onPress={() => {
             if (accepted && hasSubmittedDocuments) {
               setConfirmUncheck(true);
@@ -109,6 +121,7 @@ export function DocumentPrivacyNotice() {
           </Text>.
         </Text>
       </View>
+      {agreementError ? <Text accessibilityRole="alert" className="font-sans text-caption text-destructive">{agreementError}</Text> : null}
       <ProfileFormSheet visible={visible} onClose={() => setVisible(false)} title="Document Privacy Notice">
         <ScrollView className="shrink" showsVerticalScrollIndicator={false}>
           <View className="gap-4 pb-3">

@@ -23,7 +23,7 @@ export function DocumentVerificationListScreen({
   const router = useRouter();
   const customer = useCustomer();
   const { refreshProfile } = useAuth();
-  const { accepted } = useDocumentPrivacyAgreement();
+  const { accepted, isLoading: agreementLoading } = useDocumentPrivacyAgreement();
   const toast = useFormToast();
 
   useFocusEffect(
@@ -59,6 +59,7 @@ export function DocumentVerificationListScreen({
               isLast={index === CUSTOMER_DOCUMENT_DEFINITIONS.length - 1}
               key={document.id}
               onPress={() => {
+                if (agreementLoading) return;
                 if (!accepted) {
                   toast.showToast('Agree to the document privacy notice before opening your documents.', 'warning', 'Agreement required');
                   return;
