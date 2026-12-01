@@ -37,17 +37,19 @@ import {
 } from "@/services/vehicle";
 import { linkMaintenanceCondition } from "@/services/maintenance";
 import {
-  createVehicleConditionDefaults,
   createVehicleConditionUpdateSchema,
   VEHICLE_CONDITION_UPDATE_REASONS,
-  type VehicleConditionFormValues,
   type VehicleConditionUpdateFormValues,
 } from "@/validations/vehicle/schemas";
+
+import { conditionFromSnapshot } from "./update-condition-defaults";
+import { bodyDiagramForSeats, type VehicleBodyDiagram } from "@/modules/management/vehicles/inspection/body-diagram";
 
 type UpdateConditionDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   vehicleId: string;
+  seats: number;
   currentCondition: VehicleInspectionRecord;
   personnelName?: string;
   onSaved: () => void | Promise<void>;
@@ -58,41 +60,15 @@ type UpdateConditionDialogProps = {
   successMessage?: string;
 };
 
-function conditionFromSnapshot(inspection: VehicleInspectionRecord): VehicleConditionFormValues {
-  const empty = createVehicleConditionDefaults();
-  const checklist = Object.fromEntries(Object.keys(empty.checklist).map((category) => [
-    category, Object.fromEntries((inspection.checklist?.[category as keyof typeof empty.checklist] ?? []).map((item) => [item.key, item.value])),
-  ])) as VehicleConditionFormValues["checklist"];
-
-  return {
-    checklist_definition: Object.fromEntries(Object.keys(empty.checklist).map((category) => [
-      category, Object.fromEntries((inspection.checklist?.[category as keyof typeof empty.checklist] ?? []).map((item) => [item.key, item.label])),
-    ])) as VehicleConditionFormValues["checklist_definition"], checklist_version: "",
-    odometer: String(inspection.odometer),
-    fuel_level: inspection.fuelLevel,
-    comments: inspection.comments ?? "",
-    checklist,
-    markers: (inspection.markers ?? []).map((marker) => ({
-      id: marker.id,
-      sequenceNumber: marker.sequenceNumber,
-      panel: marker.panel,
-      xPosition: marker.xPosition,
-      yPosition: marker.yPosition,
-      issueType: marker.issueType,
-      description: marker.description,
-    })),
-    signature_data: "",
-  };
-}
-
 function formDefaults(
   inspection: VehicleInspectionRecord,
-  defaultReason: VehicleConditionUpdateReason | "" = "",
+  defaultReason: VehicleConditionUpdateReason | "",
+  bodyDiagram: VehicleBodyDiagram,
 ): VehicleConditionUpdateFormValues {
   return {
     reason: defaultReason,
     notes: "",
-    condition: conditionFromSnapshot(inspection),
+    condition: conditionFromSnapshot(inspection, bodyDiagram),
   };
 }
 
@@ -108,6 +84,7 @@ export function UpdateConditionDialog({
   open,
   onOpenChange,
   vehicleId,
+  seats,
   currentCondition,
   personnelName,
   onSaved,
@@ -117,6 +94,8 @@ export function UpdateConditionDialog({
   finalizeCondition,
   successMessage = "Current vehicle condition updated and finalized successfully.",
 }: UpdateConditionDialogProps) {
+  const bodyDiagram = bodyDiagramForSeats(seats);
+  const bodyChanged = bodyDiagram !== currentCondition.bodyDiagram;
   const schema = useMemo(
     () => createVehicleConditionUpdateSchema(currentCondition.odometer),
     [currentCondition.odometer],
@@ -133,18 +112,18 @@ export function UpdateConditionDialog({
     setValue,
   } = useForm<VehicleConditionUpdateFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: formDefaults(currentCondition, defaultReason ?? ""),
+    defaultValues: formDefaults(currentCondition, defaultReason ?? "", bodyDiagram),
   });
   const values = useWatch({ control }) as VehicleConditionUpdateFormValues;
 
   useEffect(() => {
-    if (open) reset(formDefaults(currentCondition, defaultReason ?? ""));
-  }, [currentCondition, defaultReason, open, reset]);
+    if (open) reset(formDefaults(currentCondition, defaultReason ?? "", bodyDiagram));
+  }, [bodyDiagram, currentCondition, defaultReason, open, reset]);
 
   const close = (nextOpen: boolean) => {
     if (isFinalizing) return;
     if (!nextOpen) {
-      reset(formDefaults(currentCondition, defaultReason ?? ""));
+      reset(formDefaults(currentCondition, defaultReason ?? "", bodyDiagram));
       setPendingValues(null);
       setConfirmOpen(false);
     }
@@ -258,6 +237,8 @@ export function UpdateConditionDialog({
                 </section>
 
                 <VehicleConditionForm
+                  bodyDiagram={bodyDiagram}
+                  bodyNotice={bodyChanged ? <p className="mt-3 text-xs text-muted-foreground">Body diagram changed. Mark all current damage before signing.</p> : undefined}
                   value={values.condition}
                   errors={errors.condition}
                   personnelName={personnelName}

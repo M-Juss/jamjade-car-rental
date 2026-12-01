@@ -1,4 +1,6 @@
 import type { VehiclePanelName } from "../types";
+import type { VehicleBodyDiagram } from "../body-diagram";
+import { VAN_ARTWORK } from "./van-artwork-paths";
 import {
   FRONT_VEHICLE_PATH,
   LEFT_VEHICLE_PATH,
@@ -8,6 +10,7 @@ import {
 
 type VehiclePanelArtworkProps = {
   panel: VehiclePanelName;
+  bodyDiagram: VehicleBodyDiagram;
 };
 
 const FRONT_ARTWORK_SOURCE_BOUNDS = {
@@ -166,7 +169,13 @@ function RearArtwork() {
   );
 }
 
-export function VehiclePanelArtwork({ panel }: VehiclePanelArtworkProps) {
+export function VehiclePanelArtwork({ panel, bodyDiagram }: VehiclePanelArtworkProps) {
+  if (bodyDiagram === "van") {
+    const artwork = VAN_ARTWORK[panel];
+    return <g aria-hidden="true" className="text-foreground" pointerEvents="none" transform={artwork.transform}>
+      <path d={artwork.path} fill="currentColor" fillRule="evenodd" clipRule="evenodd" />
+    </g>;
+  }
   return (
     <g aria-hidden="true" className="text-foreground" pointerEvents="none">
       {panel === "front" && <FrontArtwork />}
@@ -177,12 +186,19 @@ export function VehiclePanelArtwork({ panel }: VehiclePanelArtworkProps) {
   );
 }
 
-export function VehiclePanelHitRegion({ panel }: VehiclePanelArtworkProps) {
+export function VehiclePanelHitRegion({ panel, bodyDiagram }: VehiclePanelArtworkProps) {
   const commonProps = {
     "data-vehicle-hit-region": true,
     fill: "transparent",
     pointerEvents: "all" as const,
   };
+
+  if (bodyDiagram === "van") {
+    const artwork = VAN_ARTWORK[panel];
+    return <g transform={artwork.transform}>
+      <path {...commonProps} d={artwork.hitPath} />
+    </g>;
+  }
 
   if (panel === "front") {
     return <path {...commonProps} d="M170 550 L170 220 Q170 135 240 100 L315 65 Q380 50 500 50 Q620 50 685 65 L760 100 Q830 135 830 220 L830 550 Z" />;

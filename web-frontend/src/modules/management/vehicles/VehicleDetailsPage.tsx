@@ -324,7 +324,7 @@ export function VehicleDetailsPage({ section = "general" }: { section?: VehicleD
         </aside>
       </div>}
 
-      <InitialConditionDialog open={setupOpen} onOpenChange={setSetupOpen} vehicleId={vehicleId} personnelName={personnelName} onSaved={loadVehicleData} />
+      <InitialConditionDialog open={setupOpen} onOpenChange={setSetupOpen} vehicleId={vehicleId} seats={vehicle.seats} personnelName={personnelName} onSaved={loadVehicleData} />
       {currentCondition && (
         <UpdateConditionDialog
           open={updateOpen || (section === "condition" && Boolean(maintenanceRecordId))}
@@ -333,6 +333,7 @@ export function VehicleDetailsPage({ section = "general" }: { section?: VehicleD
             if (!open && maintenanceRecordId) router.replace(`${vehiclePath}/${vehicleId}/condition`);
           }}
           vehicleId={vehicleId}
+          seats={vehicle.seats}
           currentCondition={currentCondition}
           personnelName={personnelName}
           onSaved={loadVehicleData}

@@ -91,6 +91,14 @@ compiled the optimized build; the production build did not finish type-checking
 because of existing errors in `FleetTrackerModule.tsx`. Browser/network timing
 was not measured.
 
+Vehicle condition diagrams — 2026-12-01: initial inspections use the car artwork
+below 10 seats and separate van SVGs at 10 or more seats. Laravel stores the
+diagram on each inspection. Standalone reinspections use current seats and
+require fresh damage review when the body changes; booking inspections inherit
+their baseline diagram. Historical markers and signatures remain intact. The web reuses its inline SVG,
+silhouette, marker and zoom renderer. No mobile catalog contract or package
+dependency changes are required. See [vehicle condition diagrams](vehicle-condition-architecture.md#car-and-van-diagrams--2026-12-01).
+
 Backend validation and authorization remain authoritative even when a frontend
 validates or hides a control. Web authentication uses Laravel's stateful
 session/cookie/CSRF flow; mobile authentication uses Sanctum bearer tokens through

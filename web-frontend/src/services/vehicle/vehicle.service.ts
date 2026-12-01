@@ -41,6 +41,7 @@ function toVehicleFormData(payload: CreateVehicleRequestPayload) {
   });
 
   appendIfPresent(formData, "initial_condition[odometer]", payload.initial_condition.odometer);
+  appendIfPresent(formData, "initial_condition[body_diagram]", payload.initial_condition.body_diagram);
   appendIfPresent(formData, "initial_condition[fuel_level]", payload.initial_condition.fuel_level);
   appendIfPresent(formData, "initial_condition[comments]", payload.initial_condition.comments);
   formData.append("initial_condition[checklist_version]", payload.initial_condition.checklist_version);
@@ -70,6 +71,7 @@ function toVehicleFormData(payload: CreateVehicleRequestPayload) {
 
 export function toConditionRequest(condition: VehicleConditionRequestPayload) {
   return {
+    ...(condition.body_diagram ? { body_diagram: condition.body_diagram } : {}),
     odometer: Number(condition.odometer),
     fuel_level: condition.fuel_level,
     comments: condition.comments || null,

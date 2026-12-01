@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\VehicleBodyDiagram;
 use App\Enums\VehicleInspectionIssueType;
 use App\Enums\VehicleInspectionPanel;
 use Illuminate\Validation\Rule;
@@ -18,6 +19,7 @@ final class VehicleConditionRules
                 }
             }],
             $prefix => ['required', 'array'],
+            "{$prefix}.body_diagram" => ['sometimes', Rule::enum(VehicleBodyDiagram::class)],
             "{$prefix}.odometer" => ['required', 'integer', 'min:0'],
             "{$prefix}.fuel_level" => ['required', 'integer', 'between:0,8'],
             "{$prefix}.comments" => ['nullable', 'string', 'max:3000'],

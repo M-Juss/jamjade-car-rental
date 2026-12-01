@@ -106,6 +106,14 @@ Enable Reverb with reachable WSS routing and matching browser/backend settings.
 If the panel's service controls do not expose these settings, use the server
 owner's configuration access rather than assuming they were provisioned.
 
+## Vehicle condition diagrams
+
+Deploy the backend and web changes together and apply the additive `body_diagram` migration using the existing migration procedure. Back up the hosted database and private storage first; retain hosted records, account IDs, application key and private signature files across the deployment. The migration labels existing inspections `car`, matching the original diagrams, and performs no data reset or automatic conversion.
+
+For each existing vehicle with 10 or more seats, use **Update Current Condition** after deployment. The form uses the van diagrams, carries forward readings/checklist/comments, starts fresh damage markers if the old body differs, and requires a new personnel signature. Review and mark actual damage before finalizing. Laravel saves a new Current snapshot and preserves the old inspection history, markers and signature files. Vehicles with no Current Condition use **Set Initial Condition** instead. Existing rental/authorization/checklist rules still apply.
+
+Verify that history still displays its saved body, the new Current uses the van body, old signatures remain private and present, and Outgoing/Incoming preserve their respective baseline diagrams. Local test resets/recovery are not deployment operations; do not replace the hosted database with reset local data. See the [condition contract](vehicle-condition-architecture.md#car-and-van-diagrams--2026-12-01).
+
 ## Domain and verification
 
 Add `jamjadecarrental.tech` in BerryPanel, then copy its generated verification

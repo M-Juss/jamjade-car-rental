@@ -36,6 +36,11 @@ import {
   FormDialogHeader,
 } from "@/components/common/forms/FormDialogLayout";
 import { VehicleConditionForm } from "@/modules/management/vehicles/inspection";
+import { bodyDiagramForSeats } from "@/modules/management/vehicles/inspection/body-diagram";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { ApiError } from "@/services/http";
 import {
   vehicleFormSchema,
@@ -295,6 +300,7 @@ export function VehicleFormDialog({
   const [isProcessingImages, setIsProcessingImages] = useState(false);
   const [step, setStep] = useState<"vehicle" | "condition">("vehicle");
   const [conditionValidationAttempted, setConditionValidationAttempted] = useState(false);
+  const [pendingSeats, setPendingSeats] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const previewUrlsRef = useRef<string[]>([]);
 
@@ -318,6 +324,7 @@ export function VehicleFormDialog({
   const selectedTransmission = useWatch({ control, name: "transmission" });
   const selectedFuelType = useWatch({ control, name: "fuel_type" });
   const selectedStatus = useWatch({ control, name: "status" });
+  const selectedSeats = useWatch({ control, name: "seats" });
   const initialCondition = useWatch({ control, name: "initial_condition" });
 
   useEffect(() => {
@@ -336,6 +343,7 @@ export function VehicleFormDialog({
   };
 
   const resetForm = () => {
+    setPendingSeats(null);
     reset(INITIAL_FORM);
     setStep("vehicle");
     setConditionValidationAttempted(false);
@@ -807,6 +815,16 @@ export function VehicleFormDialog({
                       disabled={isSubmitting}
                       labelClassName="text-xs font-semibold tracking-normal normal-case text-muted-foreground"
                       {...register("seats")}
+                      value={selectedSeats}
+                      onChange={(event) => {
+                        const nextSeats = event.currentTarget.value;
+                        if (bodyDiagramForSeats(nextSeats) !== bodyDiagramForSeats(selectedSeats)
+                          && (initialCondition.markers.length > 0 || initialCondition.signature_data)) {
+                          setPendingSeats(nextSeats);
+                          return;
+                        }
+                        setValue("seats", nextSeats, { shouldDirty: true });
+                      }}
                     />
                     <FormFieldError message={errors.seats?.message} />
                   </div>
@@ -915,6 +933,7 @@ export function VehicleFormDialog({
                 </>
               ) : (
                 <VehicleConditionForm
+                  bodyDiagram={bodyDiagramForSeats(selectedSeats)}
                   value={initialCondition}
                   errors={conditionValidationAttempted ? errors.initial_condition : undefined}
                   disabled={isSubmitting}
@@ -965,6 +984,26 @@ export function VehicleFormDialog({
           </FormDialogFooter>
         </form>
       </FormDialogContent>
+      <AlertDialog open={pendingSeats !== null} onOpenChange={(nextOpen) => { if (!nextOpen) setPendingSeats(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Change vehicle body?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Changing the seat count switches the body diagram. Existing body issue markers and the signature will be cleared. Review the condition and sign again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              if (pendingSeats === null) return;
+              setValue("initial_condition", { ...initialCondition, markers: [], signature_data: "" }, { shouldDirty: true });
+              setValue("seats", pendingSeats, { shouldDirty: true });
+              clearErrors("initial_condition");
+              setPendingSeats(null);
+            }}>Change body</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

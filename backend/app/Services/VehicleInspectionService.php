@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\BookingStatus;
+use App\Enums\VehicleBodyDiagram;
 use App\Enums\VehicleConditionUpdateReason;
 use App\Enums\VehicleInspectionSignerType;
 use App\Enums\VehicleInspectionStatus;
@@ -77,6 +78,7 @@ class VehicleInspectionService
 
         $inspection = $vehicle->inspections()->create([
             'type' => VehicleInspectionType::Initial,
+            'body_diagram' => VehicleBodyDiagram::forSeats($vehicle->seats),
             'status' => VehicleInspectionStatus::Draft,
             'odometer' => $condition['odometer'],
             'fuel_level' => $condition['fuel_level'],
@@ -209,8 +211,18 @@ class VehicleInspectionService
                 $updateReason = VehicleConditionUpdateReason::from($reason);
                 $this->validateUpdatedOdometer($current, $condition, $updateReason, $notes);
 
+                $bodyDiagram = VehicleBodyDiagram::forSeats($lockedVehicle->seats);
+                $reviewedDiagram = $condition['body_diagram'] ?? null;
+                if (($reviewedDiagram !== null && $reviewedDiagram !== $bodyDiagram->value)
+                    || ($reviewedDiagram === null && $bodyDiagram !== $current->body_diagram)) {
+                    throw ValidationException::withMessages([
+                        'condition.body_diagram' => ['The vehicle body changed. Reopen the condition update, review all damage on the new diagram and sign again.'],
+                    ]);
+                }
+
                 $inspection = $lockedVehicle->inspections()->create([
                     'booking_id' => null,
+                    'body_diagram' => $bodyDiagram,
                     'type' => VehicleInspectionType::ConditionUpdate,
                     'status' => VehicleInspectionStatus::Draft,
                     'odometer' => $current->odometer,

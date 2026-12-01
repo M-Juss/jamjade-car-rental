@@ -13,6 +13,7 @@ import {
   VEHICLE_VIEWBOX_WIDTH,
 } from "./coordinate-utils";
 import { VehicleMarker } from "./VehicleMarker";
+import type { VehicleBodyDiagram } from "./body-diagram";
 import { VehiclePanelArtwork, VehiclePanelHitRegion } from "./panels/VehiclePanelArtwork";
 import type {
   PendingVehicleBodyMarker,
@@ -25,6 +26,7 @@ type Pan = { x: number; y: number };
 
 type VehiclePanelProps = {
   panel: VehiclePanelName;
+  bodyDiagram: VehicleBodyDiagram;
   markers: VehicleBodyMarker[];
   comparisonMarkers?: VehicleBodyMarker[];
   pendingMarker?: PendingVehicleBodyMarker | null;
@@ -39,6 +41,7 @@ const MOVEMENT_THRESHOLD = 7;
 
 export function VehiclePanel({
   panel,
+  bodyDiagram,
   markers,
   comparisonMarkers = [],
   pendingMarker,
@@ -49,6 +52,7 @@ export function VehiclePanel({
   onSelectMarker,
 }: VehiclePanelProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const contentRef = useRef<SVGGElement>(null);
   const pointersRef = useRef(new Map<number, Point>());
   const gestureRef = useRef<{
     startPoint?: Point;
@@ -250,8 +254,8 @@ export function VehiclePanel({
             if (marker) onSelectMarker?.(marker);
           }
 
-          if (shouldAdd && gesture.hitElement) {
-            const point = clientPointInSvg(gesture.hitElement, event.clientX, event.clientY);
+          if (shouldAdd && contentRef.current) {
+            const point = clientPointInSvg(contentRef.current, event.clientX, event.clientY);
             if (point) {
               onAddMarker?.(
                 panel,
@@ -271,9 +275,9 @@ export function VehiclePanel({
           gestureRef.current.pinched = true;
         }}
       >
-        <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
-          <VehiclePanelHitRegion panel={panel} />
-          <VehiclePanelArtwork panel={panel} />
+        <g ref={contentRef} transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
+          <VehiclePanelHitRegion panel={panel} bodyDiagram={bodyDiagram} />
+          <VehiclePanelArtwork panel={panel} bodyDiagram={bodyDiagram} />
           {markers.map((marker) => (
             <VehicleMarker
               key={marker.id ?? marker.sequenceNumber}

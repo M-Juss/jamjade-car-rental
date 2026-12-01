@@ -16,6 +16,7 @@ import {
 import { VehicleIssueEditor } from "./VehicleIssueEditor";
 import { VehicleIssueList } from "./VehicleIssueList";
 import { VehiclePanel } from "./VehiclePanel";
+import type { VehicleBodyDiagram } from "./body-diagram";
 import {
   VEHICLE_PANEL_ORDER,
   type PendingVehicleBodyMarker,
@@ -26,6 +27,7 @@ import {
 } from "./types";
 
 type VehicleBodyInspectionProps = {
+  bodyDiagram: VehicleBodyDiagram;
   value: VehicleBodyMarker[];
   onChange?: (markers: VehicleBodyMarker[]) => void;
   mode?: VehicleBodyInspectionMode;
@@ -37,6 +39,7 @@ function panelLabel(panel: VehiclePanelName) {
 }
 
 export function VehicleBodyInspection({
+  bodyDiagram,
   value,
   onChange,
   mode = "edit",
@@ -124,7 +127,9 @@ export function VehicleBodyInspection({
               )}
             </div>
             <VehiclePanel
+              key={bodyDiagram}
               panel={panel}
+              bodyDiagram={bodyDiagram}
               markers={panelMarkers}
               comparisonMarkers={panelComparisonMarkers}
               pendingMarker={panelPending}

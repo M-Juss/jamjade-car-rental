@@ -109,7 +109,7 @@ export function VehicleConditionSnapshot({ inspection }: VehicleConditionSnapsho
 
       <section>
         <h3 className="mb-3 text-sm font-semibold text-foreground">Vehicle Body Issues</h3>
-        <VehicleBodyInspection value={inspection.markers ?? []} mode="readonly" />
+        <VehicleBodyInspection bodyDiagram={inspection.bodyDiagram} value={inspection.markers ?? []} mode="readonly" />
       </section>
 
       <section className="border-t border-border pt-4">

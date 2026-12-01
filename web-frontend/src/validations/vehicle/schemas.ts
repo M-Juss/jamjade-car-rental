@@ -72,6 +72,7 @@ export const vehicleBodyMarkerSchema = z.object({
 });
 
 export const vehicleConditionSchema = z.object({
+  body_diagram: z.enum(["car", "van"]).optional(),
   odometer: nonNegativeIntegerText,
   fuel_level: z
     .number()

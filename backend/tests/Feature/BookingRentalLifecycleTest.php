@@ -353,6 +353,25 @@ it('keeps outgoing immutable and current while incoming becomes the new current 
         ->and($booking->vehicle->fresh()->current_condition_inspection_id)->toBe($incoming->id);
 });
 
+it('inherits the frozen body diagram through outgoing and incoming inspections', function () {
+    $booking = lifecycleBooking();
+    $actor = vehicleManagerUser();
+    // Model a saved van baseline whose seat specification was subsequently corrected.
+    DB::table('vehicle_inspections')->where('id', $booking->vehicle->current_condition_inspection_id)
+        ->update(['body_diagram' => 'van']);
+    $booking->vehicle->update(['seats' => 9]);
+    finalizeLifecycleInspection($booking, 'outgoing', $actor, 1300);
+    $outgoing = $booking->vehicleInspections()->where('type', 'outgoing')->sole();
+    expect($outgoing->body_diagram->value)->toBe('van');
+
+    completeTelematicsSetup($booking);
+    app(BookingService::class)->transition($booking, BookingStatus::Ongoing, $actor);
+    finalizeLifecycleInspection($booking->fresh(), 'incoming', $actor, 1450);
+    $incoming = $booking->vehicleInspections()->where('type', 'incoming')->sole();
+    expect($incoming->body_diagram->value)->toBe('van')
+        ->and($booking->vehicle->fresh()->currentCondition->body_diagram->value)->toBe('van');
+});
+
 it('uses personnel and assigned Driver signatures without a customer signature for owner driver inspections', function () {
     $booking = lifecycleBooking(RentalType::OwnersDriver);
     $actor = vehicleManagerUser();

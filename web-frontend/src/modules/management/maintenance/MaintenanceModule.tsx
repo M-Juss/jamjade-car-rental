@@ -82,6 +82,7 @@ export function MaintenanceModule({ fixedVehicleId, compact = false }: Maintenan
   const [conditionFlow, setConditionFlow] = useState<{
     record: MaintenanceRecord;
     currentCondition: VehicleInspectionRecord;
+    seats: number;
     personnelName?: string;
   } | null>(null);
 
@@ -148,11 +149,13 @@ export function MaintenanceModule({ fixedVehicleId, compact = false }: Maintenan
 
   const openConditionFlow = async (record: MaintenanceRecord) => {
     try {
+      const vehicle = vehicles.find((item) => item.id === record.vehicleId);
+      if (!vehicle) throw new Error("Vehicle unavailable");
       const [currentCondition, auth] = await Promise.all([
         getMaintenanceCompletionCondition(record.id),
         getAuthenticatedUser(),
       ]);
-      setConditionFlow({ record, currentCondition, personnelName: auth.user.name });
+      setConditionFlow({ record, currentCondition, seats: vehicle.seats, personnelName: auth.user.name });
       await load();
     } catch {
       appToast.error("Vehicle Condition verification could not be loaded. Please try again.");
@@ -251,6 +254,7 @@ export function MaintenanceModule({ fixedVehicleId, compact = false }: Maintenan
           open
           onOpenChange={(open) => { if (!open) setConditionFlow(null); }}
           vehicleId={conditionFlow.record.vehicleId}
+          seats={conditionFlow.seats}
           currentCondition={{ ...conditionFlow.currentCondition, odometer: conditionFlow.record.odometerAtCompletion ?? conditionFlow.currentCondition.odometer }}
           personnelName={conditionFlow.personnelName}
           defaultReason={conditionFlow.record.category === "body_repair" ? "repair_completed" : "maintenance_completed"}

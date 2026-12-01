@@ -7,6 +7,7 @@ import { PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BookingDialogFooter } from "@/modules/management/bookings/components/BookingDialogFooter";
 import { VehicleConditionForm, SignaturePad } from "@/modules/management/vehicles/inspection";
+import { bodyDiagramForSeats } from "@/modules/management/vehicles/inspection/body-diagram";
 import { createVehicleConditionDefaults, type VehicleConditionFormValues } from "@/validations/vehicle/schemas";
 import { bookingInspectionSchema, type BookingInspectionFormValues } from "@/validations/booking/schemas";
 import { finalizeBookingInspection, type BookingRecord, type VehicleInspectionRecord } from "@/services/booking";
@@ -102,7 +103,7 @@ export function BookingInspectionForm({ onClose, booking, type, personnelName, o
           <h2 data-workflow-heading tabIndex={-1} className="sr-only">{type === "incoming" ? "Incoming Inspection" : "Outgoing Inspection"}</h2>
           <p className="text-xs leading-5 text-muted-foreground">Review the {type === "incoming" ? "outgoing inspection" : "current vehicle condition"}, update the readings and issues, then collect both signatures. Finalizing saves an immutable inspection.</p>
           {errors.root?.message ? <p role="alert" className="text-xs text-destructive">{errors.root.message}</p> : null}
-          <VehicleConditionForm value={values.condition} errors={errors.condition} personnelName={personnelName} disabled={isSubmitting}
+          <VehicleConditionForm bodyDiagram={booking.inspectionBaseline?.bodyDiagram ?? bodyDiagramForSeats(booking.seats)} value={values.condition} errors={errors.condition} personnelName={personnelName} disabled={isSubmitting}
             inspectionPurpose={type} onChange={(condition) => setValue("condition", condition, { shouldDirty: true })}
             operatorSignature={<section id="operator-signature" tabIndex={-1} className="min-w-0 scroll-mt-4 rounded-2xl border border-border bg-surface p-4 outline-none">
             <div className="mb-2 flex items-start gap-3"><span className="flex shrink-0 items-center justify-center text-primary"><PenLine size={17} /></span>

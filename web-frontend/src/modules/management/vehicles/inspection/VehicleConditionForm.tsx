@@ -15,8 +15,11 @@ import { FuelLevelSelector } from "./FuelLevelSelector";
 import { SignaturePad } from "./SignaturePad";
 import { VehicleBodyInspection } from "./VehicleBodyInspection";
 import { VEHICLE_PANEL_ORDER } from "./types";
+import type { VehicleBodyDiagram } from "./body-diagram";
 
 type VehicleConditionFormProps = {
+  bodyDiagram: VehicleBodyDiagram;
+  bodyNotice?: ReactNode;
   value: VehicleConditionFormValues;
   onChange: (value: VehicleConditionFormValues) => void;
   errors?: FieldErrors<VehicleConditionFormValues>;
@@ -45,6 +48,8 @@ function SectionHeading({ icon: Icon, title, description }: {
 }
 
 export function VehicleConditionForm({
+  bodyDiagram,
+  bodyNotice,
   value,
   onChange,
   errors,
@@ -141,11 +146,17 @@ export function VehicleConditionForm({
           title="Vehicle Body Condition"
           description={`Inspect in order: ${VEHICLE_PANEL_ORDER.map((panel) => panel[0].toUpperCase() + panel.slice(1)).join(" → ")}.`}
         />
+        {bodyNotice}
         <VehicleBodyInspection
+          key={bodyDiagram}
+          bodyDiagram={bodyDiagram}
           value={value.markers}
           onChange={(markers) => update("markers", markers)}
           mode={disabled ? "readonly" : "edit"}
         />
+        {errors?.body_diagram?.message && (
+          <p className="mt-3 text-xs font-medium text-destructive">{errors.body_diagram.message}</p>
+        )}
         {errors?.markers?.message && (
           <p className="mt-3 text-xs font-medium text-destructive">{errors.markers.message}</p>
         )}

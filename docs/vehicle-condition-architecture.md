@@ -77,17 +77,39 @@ Backend checklist keys and labels are read from the shared configuration library
 Panel order is always:
 
 1. Front
-2. Right
+2. Left
 3. Rear
-4. Left
+4. Right
 
 Marker numbers are global across these panels. Editable drafts reindex after deletion; finalized snapshots never reindex.
 
-Marker coordinates are percentages in the inclusive range `0.000` through `100.000`, relative to the shared `1000 x 600` SVG viewBox. The UI converts the client pointer through the clicked SVG hit region's inverse screen transform. Zoom and pan affect only the viewport and never persisted coordinates.
+Marker coordinates are percentages in the inclusive range `0.000` through `100.000`, relative to the shared `1000 x 600` SVG viewBox. The UI converts the client pointer through the shared zoom/pan group's inverse screen transform. Artwork-specific transforms never enter persisted marker coordinates. Zoom and pan affect only the viewport and never persisted coordinates.
 
 Each panel owns independent 1x–4x zoom/pan state. Pinch gestures and drags are distinguished from taps and cannot create markers. Only explicit vehicle silhouette hit regions accept new markers; whitespace does not.
 
 `VehicleBodyInspection` supports `edit`, `readonly`, and a foundational `compare` mode. Current-condition and history views reuse its readonly mode.
+
+### Car and van diagrams — 2026-12-01
+
+Initial inspections select the existing car diagrams below 10 seats and separate van diagrams at 10 or more seats. The creation wizard uses its Seats field; Set Initial Condition uses the saved vehicle specification. The four van SVGs trace the supplied front, left, rear and right reference drawings individually, including their different side-door details. Artwork and closed silhouette hit regions share the existing renderer, marker editor, panel order, semantic color, zoom and pan controls.
+
+Laravel derives `vehicle_inspections.body_diagram` (`car` or `van`) from saved seats for Initial and standalone Current Condition updates, including maintenance completion. `VehicleInspectionResource` returns `bodyDiagram` on management inspection resources; the public/mobile catalog is unchanged. Outgoing inherits the accepted Current diagram; Incoming inherits Outgoing. Readonly current/history/booking/maintenance views render their own saved value, so later seat edits cannot reinterpret historical marker coordinates. The additive migration defaults existing inspections to `car`, the artwork originally used for all saved markers; it does not rewrite inspection data or delete files.
+
+**Manual conversion of existing vehicles:** use Update Current Condition, review the readings/checklist/comments, re-mark actual damage and collect a new personnel signature. When the current seat bracket selects a different body, the form retains the readings and checklist but starts with no markers. Guidance beside the diagram asks the inspector to mark all current damage before signing. The service creates a new immutable snapshot based on the old one, derives the new diagram under the vehicle lock and assigns it as Current. Old snapshots, markers, original signature files and signer timestamps remain intact. No database reset, bulk history rewrite or reuse of an old signature for changed observations is involved. Existing ongoing-rental and odometer rules still apply. Maintenance completion uses the same form, context and service checks.
+
+`VehicleConditionRules` and the matching Zod condition schema accept optional `body_diagram` context with values `car` or `van`. The service DTO maps it explicitly. The update form always submits the diagram it presented for review. Laravel checks it against the locked vehicle's current seats; a mismatched context, or a missing context when changing diagrams, returns `422 condition.body_diagram` and removes only the newly staged signature. Older clients may continue unchanged-diagram updates without this field. Initial and booking workflows continue to derive their diagram authoritatively. Checklist-version checks remain independent and unchanged.
+
+In an unsaved creation wizard, switching between seat brackets with existing markers or a signature opens the established confirmation dialog. Cancel preserves the previous seats and condition. Confirm clears only body markers and the signature; readings, checklist and comments remain for review. Changing between seat counts in the same bracket keeps the condition.
+
+Sources:
+
+- `web-frontend/public/vehicle-inspection/van-{front,left,rear,right}.svg` are standalone vector sources with transparent backgrounds and paired artwork/hit paths. Run `node scripts/sync-inspection-artwork.mjs` from `web-frontend/` after editing them; it regenerates `src/modules/management/vehicles/inspection/panels/van-artwork-paths.ts` for inline rendering without a new SVG-loader dependency.
+- `web-frontend/src/modules/management/vehicles/inspection/body-diagram.ts`, `VehicleConditionForm.tsx`, `VehicleBodyInspection.tsx`, `VehiclePanel.tsx` and `panels/VehiclePanelArtwork.tsx` own selection and rendering. `src/forms/vehicle/condition/update-condition-defaults.ts` prepares a new signed review without mutating its baseline; vehicle and maintenance consumers share UpdateConditionDialog.
+- `backend/app/Enums/VehicleBodyDiagram.php`, `app/Services/VehicleInspectionService.php`, `app/Services/BookingInspectionService.php`, `app/Support/VehicleConditionRules.php`, `app/Models/VehicleInspection.php`, `app/Http/Resources/VehicleInspectionResource.php` and `database/migrations/2026_11_30_000001_add_body_diagram_to_vehicle_inspections.php` own the persisted management contract.
+
+Verification: the full backend suite passes (1,614 tests, 12,329 assertions). Targeted backend tests cover the 9/10/11-seat boundary, authoritative selection, new signed manual conversion, immutable historical markers/signatures, Outgoing/Incoming inheritance, stale/missing/invalid body context, rollback/private-file cleanup and direct service validation. Six Node tests verify artwork/source synchronization, unchanged car paths, seat selection, preserved review details, cleared markers on body changes, independent marker copies and the shared update/maintenance DTO mapping. Web TypeScript and production build pass. Changed web files pass ESLint and changed PHP files pass Pint. Full ESLint reports a pre-existing `module` variable in `src/services/verification/verification.service.test.mjs`; full Pint reports pre-existing formatting in `database/migrations/2026_11_11_210000_add_owner_and_admin_invitations.php`.
+
+Browser verification uses the actual inspection components and forms in an isolated local harness with synthetic data. The creation flow was checked at 1440 px and 390 px for 9/10/11-seat selection, empty/populated panels, whitespace rejection, marker coordinates before/after zoom, body-switch confirmation/cancellation and marker clearing, invalid-client feedback, a Laravel-style `422` field error, a server failure retaining the draft, successful retry feedback, and absence of horizontal overflow. The manual update was also exercised in a separate browser fixture using the actual form and synthetic configuration/signature capture: readings/checklist/comments were retained, old car markers were cleared, required-field errors appeared, the new body-context `422` appeared beside the diagram, server failure retained the draft, and successful retry submitted the reviewed van context with fresh signature evidence. This is not an authenticated end-to-end submission against real fleet records. SVG source changes must preserve saved diagram geometry or introduce an explicit new version before moving existing markers. See the [hosted update procedure](deployment-berrypanel.md#vehicle-condition-diagrams).
 
 ## Management API
 

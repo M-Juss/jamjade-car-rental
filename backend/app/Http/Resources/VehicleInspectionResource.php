@@ -28,6 +28,7 @@ class VehicleInspectionResource extends JsonResource
             'type' => $this->type->value,
             'typeLabel' => $this->type->label(),
             'status' => $this->status->value,
+            'bodyDiagram' => $this->body_diagram->value,
             'odometer' => $this->odometer,
             'fuelLevel' => $this->fuel_level,
             'comments' => $this->comments,

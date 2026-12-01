@@ -98,6 +98,7 @@ class BookingInspectionService
 
                 $inspection = $booking->vehicleInspections()->create([
                     'vehicle_id' => $vehicle->id,
+                    'body_diagram' => $source->body_diagram,
                     'type' => $type,
                     'status' => VehicleInspectionStatus::Draft,
                     'odometer' => $source->odometer,

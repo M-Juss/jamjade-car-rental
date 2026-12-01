@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\VehicleBodyDiagram;
 use App\Enums\VehicleConditionUpdateReason;
 use App\Enums\VehicleInspectionStatus;
 use App\Enums\VehicleInspectionType;
@@ -22,6 +23,7 @@ class VehicleInspection extends Model
         'booking_id',
         'type',
         'status',
+        'body_diagram',
         'odometer',
         'fuel_level',
         'comments',
@@ -37,6 +39,7 @@ class VehicleInspection extends Model
         return [
             'type' => VehicleInspectionType::class,
             'status' => VehicleInspectionStatus::class,
+            'body_diagram' => VehicleBodyDiagram::class,
             'condition_update_reason' => VehicleConditionUpdateReason::class,
             'odometer' => 'integer',
             'fuel_level' => 'integer',

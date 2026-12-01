@@ -8,6 +8,7 @@ import type {
   VehicleIssueType,
   VehiclePanelName,
 } from "@/modules/management/vehicles/inspection";
+import type { VehicleBodyDiagram } from "@/modules/management/vehicles/inspection/body-diagram";
 
 export type VehicleStatus = "available" | "rented" | "maintenance" | "unavailable";
 
@@ -71,6 +72,7 @@ export type VehicleInspectionChecklistItem = {
 };
 
 export type VehicleInspectionRecord = {
+  bodyDiagram: VehicleBodyDiagram;
   id: string;
   vehicleId: string;
   booking?: { id: string; reference: string } | null;
