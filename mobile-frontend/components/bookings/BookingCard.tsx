@@ -110,7 +110,7 @@ export function BookingCard({
         </View>
         <PaymentStatusBadge status={booking.paymentStatus} />
       </View> : driverBalance > 0 ? <Text className="font-sans mt-3 text-caption font-medium text-foreground">Driver charges: {formatPeso(driverBalance)}</Text> : null}
-      {isDriver && booking.status === 'Confirmed' && booking.driverWorkflow && onBookingUpdated ? <View className="mt-3"><DriverWorkflowForm bookingId={booking.backendId} bookingCode={booking.id} workflow={booking.driverWorkflow} pickupType={booking.pickupType} onUpdated={onBookingUpdated} /></View> : null}
+      {isDriver && booking.status === 'Confirmed' && booking.driverWorkflow && onBookingUpdated ? <View className="mt-3"><DriverWorkflowForm bookingId={booking.backendId} bookingCode={booking.id} workflow={booking.driverWorkflow} onUpdated={onBookingUpdated} /></View> : null}
       <View className="mt-3 flex-row flex-wrap items-stretch gap-2">
         {actions.map((action) => {
           const label = action.key === 'view_details' ? 'View details'

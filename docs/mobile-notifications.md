@@ -53,3 +53,12 @@ Actual assignment changes and reported `on_way` / `arrived` transitions create C
 Deploy the new migration and keep Laravel's scheduler running. No new provider, package, phone push service, GPS collection or online/on-duty switch is introduced. Notification read state, pagination and account ownership retain their existing contracts.
 
 Sources: `BookingDriverUpdate`, `BookingDriverUpdateService`, `BookingDriverUpdateMail`, `emails/bookings/driver-update*.blade.php`, `routes/console.php`, and `DriverPickupWorkflowTest.php`. Live inbox delivery and physical Android acceptance remain separate checks.
+
+Pickup-order follow-up — 2026-11-25: departure and arrival now require completed
+Driver device setup/calibration; the existing notification and email templates,
+customer recipient selection, after-commit dispatch, duplicate suppression and
+retry/stale-update policies are reused. Focused tests check both action emails
+and the two Customer main-inbox notices, with no duplicates on repeated actions;
+a departure mail outage/retry preserves the Confirmed booking and single inbox
+notice. Local test mail uses the array transport, so real Gmail delivery is not
+claimed. See the updated [pickup lifecycle](booking-rental-lifecycle.md#assigned-driver-pickup-and-release--2026-11-21).

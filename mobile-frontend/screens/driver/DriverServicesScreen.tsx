@@ -9,10 +9,11 @@ import { CustomerTabHeader } from '@/components/customer/CustomerTabHeader';
 import { floatingTabBarContentPadding } from '@/constants/layout';
 import { themeColors } from '@/constants/theme';
 import { matchesBookingSearch } from '@/lib/bookings/helpers';
+import { driverServiceTab, type DriverServiceTab } from '@/lib/bookings/driver-service-tabs';
 import { getDriverServices } from '@/services/api';
 import type { Booking } from '@/types/booking';
 
-type ServiceFilter = 'Upcoming' | 'Active' | 'History';
+type ServiceFilter = DriverServiceTab;
 const filters: ServiceFilter[] = ['Upcoming', 'Active', 'History'];
 
 export function DriverServicesScreen() {
@@ -56,9 +57,7 @@ export function DriverServicesScreen() {
     finally { setRefreshing(false); }
   };
   const visible = useMemo(() => services.filter(booking => {
-    const matchesStatus = filter === 'Active' ? ['Active', 'Ongoing'].includes(booking.status)
-      : filter === 'History' ? ['Returned', 'Completed', 'Cancelled', 'Rejected', 'No-show'].includes(booking.status)
-        : ['Pending', 'Confirmed'].includes(booking.status);
+    const matchesStatus = driverServiceTab(booking) === filter;
     return matchesStatus && matchesBookingSearch(booking, search);
   }), [services, filter, search]);
   const details = (booking: Booking) => router.push(`/driver-services/${encodeURIComponent(booking.id)}` as Href);
@@ -87,7 +86,7 @@ export function DriverServicesScreen() {
             {visible.map(booking => <BookingCard key={booking.id} booking={booking} audience="driver" onBookingUpdated={(updated) => {
               mutationRevision.current += 1;
               setServices((records) => records.map((record) => record.backendId === updated.backendId ? updated : record));
-              if (['Active', 'Ongoing'].includes(updated.status)) setFilter('Active');
+              if (driverServiceTab(updated) === 'Active') setFilter('Active');
             }} onViewDetails={details} onAction={action} />)}
             {!error && visible.length === 0 ? <View className="rounded-card border border-border bg-surface p-card"><Text className="font-sans text-center text-body text-secondary-foreground">{search.trim() ? 'No matching services.' : `No ${filter.toLowerCase()} services.`}</Text></View> : null}
           </>}

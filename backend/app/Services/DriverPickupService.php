@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\BookingStatus;
 use App\Enums\RentalType;
+use App\Enums\TelematicsSetupStatus;
 use App\Models\Booking;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,8 @@ class DriverPickupService
             && app(DriverAssignmentService::class)->isAvailableNow($viewer, $booking);
         $canStart = false;
         $releaseBlocker = null;
-        if ($eligible && $assignment?->arrived_at && $booking->telematicsSetupSession?->status?->value === 'ready_for_release') {
+        $setupComplete = app(TelematicsCalibrationService::class)->effectiveStatus($booking->telematicsSetupSession) === TelematicsSetupStatus::ReadyForRelease;
+        if ($eligible && $assignment?->arrived_at && $setupComplete) {
             try {
                 app(RentalReadinessService::class)->assertStartAllowed($booking);
                 $canStart = true;
@@ -43,13 +45,13 @@ class DriverPickupService
             'status' => $assignment?->arrived_at ? 'arrived' : ($assignment?->on_way_at ? 'on_way' : 'assigned'),
             'onWayAt' => $assignment?->on_way_at?->toISOString(),
             'arrivedAt' => $assignment?->arrived_at?->toISOString(),
-            'canReportOnWay' => $eligible && ! $assignment?->on_way_at && ! $assignment?->arrived_at,
-            'canReportArrival' => $eligible && ! $assignment?->arrived_at
-                && ($assignment?->on_way_at !== null || $booking->pickup_location_type === 'shop'),
-            'canBeginSetup' => $eligible && $assignment?->arrived_at !== null
+            'canReportOnWay' => $eligible && $setupComplete && ! $assignment?->on_way_at && ! $assignment?->arrived_at,
+            'canReportArrival' => $eligible && $setupComplete && ! $assignment?->arrived_at
+                && $assignment?->on_way_at !== null,
+            'canBeginSetup' => $eligible && ! $setupComplete
                 && app(TelematicsHandoverEligibilityService::class)->evaluate($booking)['canWorkSetup'],
             'canStartRental' => $canStart,
-            'setupComplete' => $booking->telematicsSetupSession?->status?->value === 'ready_for_release',
+            'setupComplete' => $setupComplete,
             'releaseBlocker' => $releaseBlocker,
         ];
     }
@@ -79,16 +81,14 @@ class DriverPickupService
             if ($assignment->arrived_at || ($action === 'on_way' && $assignment->on_way_at)) {
                 return $booking;
             }
-            if ($action === 'arrived' && ! $assignment->on_way_at && $booking->pickup_location_type !== 'shop') {
+            app(TelematicsSetupService::class)->assertReadyForRelease($booking);
+            if ($action === 'arrived' && ! $assignment->on_way_at) {
                 throw ValidationException::withMessages(['action' => ['Report that you are on the way before reporting arrival.']]);
             }
             $assignment->update([$action === 'on_way' ? 'on_way_at' : 'arrived_at' => now()]);
             $booking->setRelation('assignment', $assignment);
             $booking->events()->create(['event_type' => 'driver_'.$action, 'actor_user_id' => $actor->id]);
             app(BookingDriverUpdateService::class)->record($booking, $actor, $action);
-            if ($action === 'arrived' && $booking->telematicsSetupSession?->status?->value === 'setup_required') {
-                app(TelematicsSetupService::class)->startHandover($booking, $actor);
-            }
 
             return $booking;
         });

@@ -106,7 +106,7 @@ historical and archived; do not use them as competing plans.
 
 ## Driver workflow update — 2026-11-21
 
-With Assigned Driver confirmation now attempts automatic assignment before payment-document issuance; unavailable Drivers leave the paid booking confirmed and visibly unassigned. Finalized garage Outgoing locks reassignment. Reported departure/arrival precedes consented setup and calibration, and the current assigned Driver may explicitly release their eligible rental alongside existing Staff/Admin authority. Customer contact notices/emails, timeline milestones, mandatory Staff/Driver phone numbers and two-page Rental Information are part of this change. Physical Android and live inbox acceptance remain pending. See the [owning lifecycle](booking-rental-lifecycle.md#assigned-driver-pickup-and-release--2026-11-21).
+With Assigned Driver confirmation now attempts automatic assignment before payment-document issuance; unavailable Drivers leave the paid booking confirmed and visibly unassigned. Finalized garage Outgoing locks reassignment. The setup-first follow-up (2026-11-25) places consented setup and calibration before departure/arrival; arrival remains required for release. The current assigned Driver may explicitly release their eligible rental alongside existing Staff/Admin authority. Customer contact notices/emails, timeline milestones, mandatory Staff/Driver phone numbers and two-page Rental Information are part of this change. Physical Android and live inbox acceptance remain pending. See the [owning lifecycle](booking-rental-lifecycle.md#assigned-driver-pickup-and-release--2026-11-21).
 
 ## Current system
 

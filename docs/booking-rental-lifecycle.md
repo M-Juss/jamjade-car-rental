@@ -138,16 +138,16 @@ No available Driver leaves the paid booking Confirmed and unassigned, without re
 
 ### Assigned Driver pickup and release — 2026-11-21
 
-The assigned Driver's confirmed service remains in Upcoming through preparation:
+The assigned Driver's confirmed service remains in Upcoming through setup and moves to Active after reported departure. Active is a Driver service-tab grouping; the booking remains Confirmed until explicit release:
 
 1. Personnel and Driver finalize Outgoing Inspection at the garage with the existing required signatures.
-2. **On my way to pickup** becomes eligible on the pickup date, before the return deadline. It saves a reported timestamp, not GPS, a trip or an ETA.
-3. **Arrived at pickup** follows departure. An inspected garage pickup can report arrival directly without inventing a departure.
-4. Arrival enables the existing device/setup and calibration flow. If the standalone Outgoing action left setup required, arrival starts its handover; an already-started staff handover is retained. Existing consent and controlled-area staff-supervision requirements remain in force.
+2. Staff starts handover at the garage, normally through combined Outgoing Inspection/handover. The Driver completes all six device checks and both calibration captures before departure. Standalone Outgoing Inspection still requires the existing Staff handover action. Consent and controlled-area staff supervision remain mandatory.
+3. **On my way to pickup** appears only after setup and calibration are complete. Laravel rechecks all setup requirements before saving departure. The service moves to Active after the confirmed response, with no release, trip, GPS collection or rental-time change caused by the pickup action.
+4. **Arrived at pickup** appears only after saved departure and complete setup, for both garage and delivery pickups. Laravel enforces the same sequence. Both pickup actions use the solid primary-blue button and a confirmation; Cancel sends no update. Departure and arrival each use the existing Customer email and main-inbox notification flow. Setup may be recovered before release if it is restarted or invalidated.
 5. When all checks pass, the current assigned Driver may explicitly **Start rental**. Full payment, arrival, finalized inspection/signatures, server time, vehicle/operator availability and all existing setup/calibration checks remain mandatory. Staff/Admin retains the same release action. Self Drive remains Staff/Admin-released.
 6. Successful release moves the service to Active. It uses the existing booking transition, vehicle state, frozen zones and monitoring boundaries; departure, arrival and calibration never create a rental trip. Repeated release requests return the saved state without duplicate release events.
 
-The token-authenticated `POST /api/mobile/driver/services/{booking-id}/workflow` accepts only `action: on_way | arrived | start_rental`. `DriverWorkflowRequest` and BookingPolicy restrict it to the current active assigned Driver. The service repeats authorization and state checks under lock; Customers, other Drivers, stale assignments, cancelled/expired bookings and invalid ordering cannot perform these actions. `BookingResource.driverWorkflow` supplies the permitted actions; presentation components do not infer authorization from labels. Setup attempt endpoints independently reject With Assigned Driver captures before reported arrival.
+The token-authenticated `POST /api/mobile/driver/services/{booking-id}/workflow` accepts only `action: on_way | arrived | start_rental`. `DriverWorkflowRequest` and BookingPolicy restrict it to the current active assigned Driver. The service repeats authorization and state checks under lock; Customers, other Drivers, stale assignments, cancelled/expired bookings and invalid ordering cannot perform these actions. `BookingResource.driverWorkflow` supplies the permitted actions; presentation components do not infer authorization from labels. Setup attempts are allowed before arrival only within the existing inspected, Staff-started handover and pickup-time gates.
 
 Customer booking details show the current Driver's name, email and phone. Timeline milestones add assignment/change history, finalized Outgoing, departure, arrival and completed setup before Rental Active. Existing historical records are not backfilled with fabricated timestamps. Both Driver service lists/details and customer assigned-driver details refresh server state. Release from a service card/detail selects Services → Active; release inside Telematics refreshes in place so prepared monitoring remains available.
 
@@ -398,3 +398,47 @@ PayPal request performance — 2026-11-12: `PayPalClient` caches OAuth tokens in
 ## Business authorization update — 2026-11-23
 
 Owner and Staff operate the business rental workflow; technical Admin no longer manages bookings. Staff may initiate the existing permitted refund and charge-correction writes, but the exact write requires a code emailed to the Owner. Owner writes proceed directly. The current arrived assigned Driver still retains the approved release action. Inspection finalization, assignment locks, payment/readiness gates and immutable issued documents are unchanged. Driving Analysis technical reads use a separate nonfinancial projection rather than granting booking access. See [the role matrix and verification flow](user-roles-and-access.md#owner-technical-admin-and-staff-separation--2026-11-23).
+
+### Pickup CTA sequencing and confirmations — 2026-11-25
+
+`DriverWorkflowForm.tsx` now shows only On my way while assigned; Arrived at
+pickup appears only after Laravel returns `on_way`. This intentionally applies
+the same UI sequence to garage and delivery bookings. Both use the existing
+primary ActionButton and the existing native Alert confirmation pattern used by
+Start rental. Cancel leaves the service unchanged, confirmation submits the
+captured action, and duplicate submissions remain guarded. The shared form covers
+service cards, booking details and the telematics release action. Its obsolete
+pickup-type presentation prop was removed from all three callers. No Laravel
+request/response, garage direct-arrival API rule or release checks changed.
+
+Eight focused mobile form/service checks, mobile lint and TypeScript passed.
+On the USB-connected Redmi development build, verified a solid blue full-width
+On my way button, no premature Arrived control, and the departure confirmation;
+cancelled that dialog without sending a pickup update. Arrival confirmation and
+retry/duplicate paths have focused automated coverage; no physical arrival or
+rental-release acceptance is claimed by this UI check.
+Android JavaScript export and `git diff --check` also passed.
+
+### Setup-first pickup follow-up — 2026-11-25
+
+This supersedes the earlier same-day CTA note's unchanged API behavior: full
+setup/calibration now gates pickup in Laravel as well as the mobile form, and
+inspected garage pickups also require departure before arrival. Staff-started
+setup is available before pickup progress. Departed/arrived services move to the
+Driver Active tab while their booking stays Confirmed; Start rental remains the
+explicit release action. Shared tab classification also preserves this grouping
+after refresh and from booking-detail/telematics action navigation. The existing
+Customer email and inbox flow remains in use; local array mail is not Gmail
+inbox-delivery evidence.
+Verification: full backend suite passed 1,534 tests (9,921 assertions), ten focused
+mobile checks passed, and lint, TypeScript, Android export, scoped PHP formatting
+and diff checks passed. The Redmi opened setup before departure with both pickup
+buttons hidden; completed calibration/departure/arrival remains user-driven.
+
+Remaining-change review — 2026-12-01: rechecked the setup-before-departure
+ordering, explicit arrival/release boundary, idempotent notifications and shared
+Active-tab mapping. Full `composer test` passed (1,614 tests, 12,329 assertions),
+as did ten focused Driver form/service/tab tests, mobile lint/TypeScript,
+Android export, changed-file Pint and `git diff --check`. The repository guide
+and roadmap now match this setup-first contract. No new device, sensor or live
+mail acceptance was performed during this commit review.

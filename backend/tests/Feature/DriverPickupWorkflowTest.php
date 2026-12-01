@@ -76,46 +76,89 @@ it('locks driver changes after outgoing including stale clients', function () {
     expect($booking->fresh()->assignment->driver_id)->toBe($driverId);
 });
 
-it('records departure and arrival once and enables setup only after arrival', function () {
+function completePickupWorkflowSetup(Booking $booking): void
+{
+    $booking->refresh();
+    if ($booking->telematicsSetupSession->status->value === 'setup_required') {
+        app(TelematicsSetupService::class)->startHandover($booking, vehicleManagerUser());
+    }
+    $session = $booking->fresh()->telematicsSetupSession;
+    foreach (TelematicsSetupService::requiredSteps() as $step) {
+        app(TelematicsSetupService::class)->recordStep($session, $step, TelematicsSetupStepStatus::Passed, actor: $booking->assignedDriver);
+        $session->refresh();
+    }
+}
+
+it('allows setup at the garage but blocks pickup until device checks and calibration pass', function () {
     $booking = pickupWorkflowBooking();
     $driver = $booking->assignedDriver;
+    app(TelematicsSetupService::class)->startHandover($booking, vehicleManagerUser());
     Sanctum::actingAs($driver);
+    $endpoint = '/api/mobile/driver/services/'.$booking->id.'/workflow';
+    $this->getJson('/api/mobile/bookings/'.$booking->booking_code.'/telematics-setup')->assertOk()->assertJsonPath('data.canBeginSetup', true);
+    $this->getJson('/api/mobile/driver/services/'.$booking->id)->assertOk()
+        ->assertJsonPath('data.driverWorkflow.canBeginSetup', true)->assertJsonPath('data.driverWorkflow.canReportOnWay', false);
+    $session = $booking->fresh()->telematicsSetupSession;
+    foreach (TelematicsSetupService::requiredSteps() as $step) {
+        if (! in_array($step->value, ['stationary_calibration', 'forward_calibration'])) {
+            app(TelematicsSetupService::class)->recordStep($session, $step, TelematicsSetupStepStatus::Passed, actor: $driver);
+        }
+    }
+    $this->postJson($endpoint, ['action' => 'on_way'])->assertUnprocessable();
+    $this->postJson($endpoint, ['action' => 'arrived'])->assertUnprocessable();
+    expect($booking->fresh()->assignment->on_way_at)->toBeNull()
+        ->and(BookingDriverUpdate::count())->toBe(0)->and($booking->telematicsTrips()->count())->toBe(0);
+    completePickupWorkflowSetup($booking);
+    $this->getJson('/api/mobile/driver/services/'.$booking->id)->assertOk()
+        ->assertJsonPath('data.driverWorkflow.setupComplete', true)->assertJsonPath('data.driverWorkflow.canReportOnWay', true)
+        ->assertJsonPath('data.driverWorkflow.canReportArrival', false)->assertJsonPath('data.driverWorkflow.canStartRental', false);
+});
+
+it('records departure and arrival once and sends both customer emails and inbox notices', function () {
+    $booking = pickupWorkflowBooking();
+    completePickupWorkflowSetup($booking);
+    Sanctum::actingAs($booking->assignedDriver);
     $endpoint = '/api/mobile/driver/services/'.$booking->id.'/workflow';
     $this->postJson($endpoint, ['action' => 'arrived'])->assertUnprocessable();
     foreach (range(1, 2) as $_) {
-        $this->postJson($endpoint, ['action' => 'on_way'])->assertOk()->assertJsonPath('data.driverWorkflow.status', 'on_way');
+        $this->postJson($endpoint, ['action' => 'on_way'])->assertOk()->assertJsonPath('data.driverWorkflow.status', 'on_way')
+            ->assertJsonPath('data.driverWorkflow.canReportArrival', true)->assertJsonPath('data.driverWorkflow.canStartRental', false)
+            ->assertJsonPath('data.status', 'Confirmed');
     }
-    $this->getJson('/api/mobile/bookings/'.$booking->booking_code.'/telematics-setup')->assertOk()->assertJsonPath('data.canBeginSetup', false);
+    expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed)->and($booking->telematicsTrips()->count())->toBe(0);
     foreach (range(1, 2) as $_) {
-        $this->postJson($endpoint, ['action' => 'arrived'])->assertOk()->assertJsonPath('data.driverWorkflow.canBeginSetup', true);
+        $this->postJson($endpoint, ['action' => 'arrived'])->assertOk()->assertJsonPath('data.driverWorkflow.canStartRental', true);
     }
     expect($booking->events()->whereIn('event_type', ['driver_on_way', 'driver_arrived'])->count())->toBe(2)
         ->and(BookingDriverUpdate::count())->toBe(2)
         ->and(Notification::where('user_id', $booking->user_id)->count())->toBe(2)
         ->and($booking->telematicsTrips()->count())->toBe(0)
         ->and($booking->fresh()->status)->toBe(BookingStatus::Confirmed);
-    $this->postJson($endpoint, ['action' => 'start_rental'])->assertUnprocessable();
-    expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed);
+    Mail::assertSent(BookingDriverUpdateMail::class, 2);
+    foreach (['Driver on the way', 'Driver arrived'] as $title) {
+        Mail::assertSent(BookingDriverUpdateMail::class, fn ($mail) => $mail->hasTo($booking->user->email) && $mail->update['title'] === $title);
+    }
 });
 
-it('lets an inspected garage pickup report arrival directly', function () {
+it('requires saved departure even for an inspected garage pickup with complete setup', function () {
     $booking = pickupWorkflowBooking(pickup: 'shop');
+    completePickupWorkflowSetup($booking);
     Sanctum::actingAs($booking->assignedDriver);
-    $this->postJson('/api/mobile/driver/services/'.$booking->id.'/workflow', ['action' => 'arrived'])->assertOk();
-    expect($booking->fresh()->assignment->on_way_at)->toBeNull()
+    $endpoint = '/api/mobile/driver/services/'.$booking->id.'/workflow';
+    $this->postJson($endpoint, ['action' => 'arrived'])->assertUnprocessable();
+    expect($booking->fresh()->assignment->arrived_at)->toBeNull();
+    $this->postJson($endpoint, ['action' => 'on_way'])->assertOk();
+    $this->postJson($endpoint, ['action' => 'arrived'])->assertOk();
+    expect($booking->fresh()->assignment->on_way_at)->not->toBeNull()
         ->and($booking->fresh()->assignment->arrived_at)->not->toBeNull();
 });
 
-it('lets the current Driver explicitly release only after arrival and all readiness checks', function () {
+it('lets the current Driver explicitly release only after setup departure arrival and all readiness checks', function () {
     $booking = pickupWorkflowBooking();
     $driver = $booking->assignedDriver;
+    completePickupWorkflowSetup($booking);
     app(DriverPickupService::class)->act($booking, $driver, 'on_way');
     app(DriverPickupService::class)->act($booking, $driver, 'arrived');
-    $session = $booking->fresh()->telematicsSetupSession;
-    foreach (TelematicsSetupService::requiredSteps() as $step) {
-        app(TelematicsSetupService::class)->recordStep($session, $step, TelematicsSetupStepStatus::Passed, actor: $driver);
-        $session->refresh();
-    }
     Sanctum::actingAs($driver);
     $endpoint = '/api/mobile/driver/services/'.$booking->id.'/workflow';
     $booking->update(['payment_status' => PaymentStatus::Partial, 'remaining_balance' => 100]);
@@ -244,4 +287,25 @@ it('renders operational emails with driver contacts and no payment attachments o
     expect($mail->render())->toContain('Test Driver', 'driver@example.test', '09170000883', '9:00 AM')
         ->not->toContain('Asia/Manila', 'UTC+8', 'PHT')
         ->and($mail->attachments)->toBe([]);
+});
+
+it('keeps a departed service and customer inbox notice when email fails then retries the same email', function () {
+    $booking = pickupWorkflowBooking();
+    completePickupWorkflowSetup($booking);
+    $mailFake = Mail::getFacadeRoot();
+    Mail::shouldReceive('to')->andThrow(new RuntimeException('Synthetic mail outage'));
+    Sanctum::actingAs($booking->assignedDriver);
+    $endpoint = '/api/mobile/driver/services/'.$booking->id.'/workflow';
+    $this->postJson($endpoint, ['action' => 'on_way'])->assertOk()->assertJsonPath('data.driverWorkflow.status', 'on_way');
+    $this->postJson($endpoint, ['action' => 'on_way'])->assertOk();
+    expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed)
+        ->and(BookingDriverUpdate::sole()->delivery_status)->toBe('failed')
+        ->and(Notification::where('user_id', $booking->user_id)->count())->toBe(1)
+        ->and($booking->telematicsTrips()->count())->toBe(0);
+    Mail::swap($mailFake);
+    $this->travel(6)->minutes();
+    app(BookingDriverUpdateService::class)->retryPending();
+    expect(BookingDriverUpdate::sole()->delivery_status)->toBe('sent')
+        ->and(Notification::where('user_id', $booking->user_id)->count())->toBe(1);
+    Mail::assertSent(BookingDriverUpdateMail::class, fn ($mail) => $mail->hasTo($booking->user->email) && $mail->update['title'] === 'Driver on the way');
 });

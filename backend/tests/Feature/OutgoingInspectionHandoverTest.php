@@ -4,6 +4,7 @@ use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\RentalType;
 use App\Enums\TelematicsSetupStatus;
+use App\Enums\TelematicsSetupStepStatus;
 use App\Enums\VehicleStatus;
 use App\Models\Notification;
 use App\Services\TelematicsSetupService;
@@ -129,11 +130,19 @@ it('starts assigned-driver setup with the signed Driver inspection through the c
     Sanctum::actingAs($booking->assignedDriver);
     $this->getJson("/api/mobile/bookings/{$booking->booking_code}/telematics-setup")
         ->assertOk()->assertJsonPath('data.setup.status', 'in_progress')
-        ->assertJsonPath('data.eligibility.canWorkSetup', false);
+        ->assertJsonPath('data.eligibility.canWorkSetup', true);
+    $this->postJson('/api/mobile/driver/services/'.$booking->id.'/workflow', ['action' => 'on_way'])->assertUnprocessable();
+    $this->postJson('/api/mobile/driver/services/'.$booking->id.'/workflow', ['action' => 'arrived'])->assertUnprocessable();
+    $session = $booking->fresh()->telematicsSetupSession;
+    foreach (TelematicsSetupService::requiredSteps() as $step) {
+        app(TelematicsSetupService::class)->recordStep($session, $step, TelematicsSetupStepStatus::Passed, actor: $booking->assignedDriver);
+        $session->refresh();
+    }
     $this->postJson('/api/mobile/driver/services/'.$booking->id.'/workflow', ['action' => 'on_way'])->assertOk();
     $this->postJson('/api/mobile/driver/services/'.$booking->id.'/workflow', ['action' => 'arrived'])->assertOk();
     $this->getJson("/api/mobile/bookings/{$booking->booking_code}/telematics-setup")->assertOk()
-        ->assertJsonPath('data.eligibility.canWorkSetup', true);
+        ->assertJsonPath('data.driverWorkflow.setupComplete', true)
+        ->assertJsonPath('data.driverWorkflow.canStartRental', true);
 });
 
 it('does not duplicate immutable inspection signatures or handover events on a repeated submission', function () {

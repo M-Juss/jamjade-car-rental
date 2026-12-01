@@ -5870,3 +5870,57 @@ includes the four confirmed-maneuver totals and all permitted below-threshold
 operator rows, independently of the displayed page. It preserves completion-period
 scope, incomplete-sync context and permission gates. See
 [combined CSV structure and verification](web-ui-refinement.md#combined-report-csv--2026-11-25).
+
+### Driver garage setup before pickup — 2026-11-25
+
+The assigned Driver now completes the six device checks and both calibration
+captures at the garage after finalized Outgoing Inspection and Staff-started
+handover, before reporting departure. `TelematicsHandoverEligibilityService`
+removes the previous arrival gate for setup work; consent, server time,
+inspection/signatures, current-operator and step/evidence checks stay in place.
+`DriverPickupService` reports complete setup through the existing effective
+calibration status and rechecks full setup readiness for departure/arrival under
+the booking lock. Both pickup modes require saved departure before arrival.
+The old arrival-first setup behavior and garage direct-arrival exception are
+superseded by this contract.
+
+Mobile uses the existing form, ActionButton and native confirmation patterns.
+Before setup is complete only Begin setup is shown. On my way appears after setup,
+Arrived follows the saved departure, and Start rental follows saved arrival.
+`driver-service-tabs.ts` groups Confirmed services with saved departure/arrival
+under Active, shared by list filtering and action navigation; terminal bookings
+remain in History. It does not alter booking status, payment, billing time,
+vehicle release, trips, frozen zones or telemetry collection. Actual release
+still requires arrival, full payment and every existing readiness rule. Staff's
+standalone inspection still uses the existing explicit handover action; combined
+Outgoing/handover remains the ordinary preparation path.
+
+The existing `BookingDriverUpdateService` and HTML/plain-text mail templates
+supply Customer email and main-inbox notices for each real departure/arrival
+transition. Repeats remain quiet; mail failure preserves the update and inbox
+notice and uses the existing retry outbox. Test transports do not prove Gmail
+inbox delivery. No new request action, database migration, sensor/native config,
+Resource field or mail dependency was introduced. Existing Booking/Handover
+`driverWorkflow` booleans now express the new order. Driver list/detail reads
+also eagerly load setup/latest-stationary status for that projection.
+
+Sources: `DriverPickupService`, `TelematicsHandoverEligibilityService`,
+`DriverBookingController`, `DriverWorkflowForm.tsx`, `DriverServicesScreen.tsx`,
+`BookingDetailsScreen.tsx`, `TelematicsHandoverScreen.tsx`, and
+`lib/bookings/driver-service-tabs.ts`. See the
+[booking lifecycle](booking-rental-lifecycle.md#assigned-driver-pickup-and-release--2026-11-21).
+
+Verification for setup-first pickup: the focused lifecycle/handover/pickup suite
+passed 156 tests (999 assertions), and the separate eligibility/foundation/
+lifecycle/pickup run passed 162 tests (985 assertions). Ten focused mobile
+form/service/tab tests, mobile lint, TypeScript, Android JavaScript export,
+scoped Pint and `git diff --check` passed. The connected Redmi test build showed
+Begin setup with both pickup CTAs hidden and opened the real 0-of-6 device setup
+screen before any pickup update. Sensor captures, real departure/arrival,
+background monitoring and Gmail inbox delivery were not simulated or claimed by
+that smoke check. Full Pint retains the existing unrelated invitation-migration
+formatting failure.
+The final full `composer test` run passed 1,534 tests (9,921 assertions), after
+updating the combined Outgoing/handover regression to assert pre-departure setup
+and rejection of pickup updates before calibration. No production rollout or
+live email test was performed.
