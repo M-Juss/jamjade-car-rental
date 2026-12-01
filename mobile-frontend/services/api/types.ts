@@ -342,6 +342,12 @@ export type CustomerReceiptPage = {
   lastPage: number;
 };
 
+export type DrivingReportGrade = {
+  score: number | null;
+  maximum: number;
+  remarks: 'great' | 'good' | 'average' | 'poor' | null;
+};
+
 export type MobileNotificationRecord = {
   id: string;
   type: string;
@@ -359,5 +365,5 @@ export type MobileNotificationRecord = {
   paymentStatus?: string | null;
   tripStatus?: string | null;
   actionLabel?: string | null;
-  data?: Record<string, unknown>;
+  data?: Record<string, unknown> & { driving_grade?: DrivingReportGrade; report_body?: string };
 };

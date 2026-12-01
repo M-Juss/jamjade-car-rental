@@ -43,6 +43,18 @@ eligible recipient receives the overall grade out of 100 in the preview, with
 the deductions and summary in the notification detail. See the
 [finalization and recipient rules](telematics-master-plan.md#final-driving-reports--2026-11-12).
 
+Driving remarks — 2026-11-25: new report previews/full text include the one-decimal
+grade and its Great/Good/Average/Poor remark. Structured `data.driving_grade`
+and `data.report_body` let the shared Android detail sheet place the colored
+remark beside the grade while preserving calculation, coverage and incomplete
+sync information below it. Null grades have no remark. Historical notices retain
+their original full text and are not resent; old app versions can still display
+the complete new `fullMessage`. Recipient and unread/pagination rules do not
+change. Grade, `Remarks: Great` and Booking are separate preview lines; report
+previews allow three lines. The detail sheet places the Remarks label and colored
+badge on their own row below the grade. Ungraded notices omit that row. See
+[contracts and verification](telematics-master-plan.md#driving-remarks-in-reports-and-notifications--2026-11-25).
+
 
 ## Driver assignment and pickup updates — 2026-11-21
 

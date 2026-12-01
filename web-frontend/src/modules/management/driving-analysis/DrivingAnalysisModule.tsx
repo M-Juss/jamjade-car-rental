@@ -12,6 +12,7 @@ import { formatReturnDateTime } from "@/services/booking/return-time";
 import { Button } from "@/components/ui/button";
 import type { RentalDrivingEvents as DrivingEvents } from "@/services/fleet/fleet.service";
 import { formatDrivingGrade, GradingDialog } from "./components/DrivingGradeDetails";
+import { DrivingRemarkBadge } from "./components/DrivingRemarkBadge";
 import { DrivingAnalysisOverview } from "./components/DrivingAnalysisOverview";
 
 function operator(booking: DrivingAnalysisBooking) {
@@ -82,7 +83,7 @@ function AnalysisContent() {
             <div className="min-w-0 space-y-1"><p className="text-xs text-muted-foreground">Operator</p><p className="font-medium">{analysis?.operator?.name ?? operator(detail) ?? "Not recorded"}</p></div>
             <div className="min-w-0 space-y-1"><p className="text-xs text-muted-foreground">Rental start</p><p>{formatReturnDateTime(detail.rentalStartAt)}</p></div>
             <div className="min-w-0 space-y-1"><p className="text-xs text-muted-foreground">Rental end</p><p>{formatReturnDateTime(detail.rentalEndAt)}</p></div>
-            <div className="min-w-0 space-y-1"><p className="text-xs text-muted-foreground">Grade</p><p className="font-medium">{analysis ? formatDrivingGrade(analysis.grading) : "—"}</p></div>
+            <div className="min-w-0 space-y-1"><p className="text-xs text-muted-foreground">Grade</p><div className="flex flex-wrap items-center gap-2"><p className="font-medium">{analysis ? formatDrivingGrade(analysis.grading) : "—"}</p>{analysis?.grading.remarks ? <DrivingRemarkBadge remark={analysis.grading.remarks} /> : null}</div></div>
           </section>
           <RentalDrivingEvents key={detail.backendId} analysisBookingId={detail.backendId} geofenceActivity={detail.geofenceActivity} onAnalysisChange={setAnalysis} />
         </> : null}

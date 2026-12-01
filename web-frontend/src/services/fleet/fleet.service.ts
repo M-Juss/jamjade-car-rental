@@ -20,7 +20,13 @@ export async function getFleetRentals(filters: FleetQuery, signal?: AbortSignal)
   };
 }
 
+export type DrivingGradeRemark = "great" | "good" | "average" | "poor";
+export type DrivingGradeBand = { key: DrivingGradeRemark; label: string; minimum: number; maximum: number };
+
 export type RentalDrivingGrade = {
+  display_score?: number | null;
+  remarks?: DrivingGradeRemark | null;
+  remark_bands?: DrivingGradeBand[];
   policy_version: string; maximum: number; deductions: number; confirmed_events: number; score: number | null;
   status: "provisional" | "pending" | "final" | "not_graded";
   finalized_at?: string;

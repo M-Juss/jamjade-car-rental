@@ -91,10 +91,11 @@ it('uses recorded trip identities and completion order for each operator', funct
 
 it('returns empty and ungraded summaries without inventing scores', function () {
     $this->getJson('/admin/driving-analysis')->assertOk()->assertJsonPath('meta.summary', [
-        'completed_rentals' => 0, 'operators_monitored' => 0, 'average_score' => null, 'harsh_events' => 0, 'incomplete_grades' => 0,
+        'completed_rentals' => 0, 'operators_monitored' => 0, 'average_score' => null, 'remarks' => null, 'harsh_events' => 0, 'incomplete_grades' => 0,
     ]);
     overviewRental($this->owner, $this->operator);
     $this->getJson('/admin/driving-analysis/operators')->assertOk()->assertJsonPath('data.0.average_score', null)
+        ->assertJsonPath('meta.summary.remarks', null)->assertJsonPath('data.0.remarks', null)
         ->assertJsonPath('data.0.latest_score', null)->assertJsonPath('data.0.monitored_rentals', 0);
     $this->getJson('/admin/driving-analysis/operators?search=Nobody')->assertOk()->assertJsonCount(0, 'data')
         ->assertJsonPath('meta.summary.completed_rentals', 0);

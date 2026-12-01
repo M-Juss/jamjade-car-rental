@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { getDrivingAnalysisBookings, getDrivingOperators, type DrivingAnalysisBooking, type DrivingOperator, type DrivingAnalysisSummary, type RecordedOperator, type DrivingVehicleOption } from "@/services/booking";
 import { OperatorBookingsDialog } from "./OperatorBookingsDialog";
 import { formatDrivingGrade } from "./DrivingGradeDetails";
+import { DrivingRemarkBadge, drivingRemarkOptions } from "./DrivingRemarkBadge";
 import type { RentalDrivingGrade } from "@/services/fleet/fleet.service";
 
 export function DrivingAnalysisOverview({ portal }: { portal: string }) {
@@ -27,6 +28,8 @@ export function DrivingAnalysisOverview({ portal }: { portal: string }) {
   const vehicleId = view === "rentals" ? params.get("vehicle") : null;
   const typeParam = params.get("operator_type");
   const operatorType = view === "operators" && (typeParam === "customer" || typeParam === "driver") ? typeParam : null;
+  const remarksParam = params.get("remarks");
+  const remarks = drivingRemarkOptions.find(option => option.value === remarksParam)?.value ?? null;
   const operatorTrigger = useRef<HTMLButtonElement | null>(null);
   const [selectedOperator, setSelectedOperator] = useState<DrivingOperator | null>(null);
   const [vehicleOptions, setVehicleOptions] = useState<DrivingVehicleOption[]>([]);
@@ -50,7 +53,7 @@ export function DrivingAnalysisOverview({ portal }: { portal: string }) {
       setError(false);
       const load = async () => {
         try {
-          const filters = { page, search, operatorId, vehicleId };
+          const filters = { page, search, operatorId, vehicleId, remarks };
           if (view === "operators") {
             const result = await getDrivingOperators({ ...filters, operatorType });
             if (current) {
@@ -77,19 +80,20 @@ export function DrivingAnalysisOverview({ portal }: { portal: string }) {
       void load();
     }, 250);
     return () => { current = false; clearTimeout(timer); };
-  }, [view, operatorId, vehicleId, operatorType, page, search, reload]);
+  }, [view, operatorId, vehicleId, operatorType, remarks, page, search, reload]);
 
   const ready = !loading && !error && summary;
   const kpis = [
     { label: "Completed rentals", value: ready ? summary.completed_rentals : "—", icon: ClipboardCheck },
     { label: "Operators monitored", value: ready ? summary.operators_monitored : "—", icon: Users },
-    { label: "Average grade", value: ready && summary.average_score !== null ? `${summary.average_score.toFixed(1)} / 100` : "—", icon: Gauge },
+    { label: "Average grade", value: ready && summary.average_score !== null ? `${summary.average_score.toFixed(1)} / 100` : "—", icon: Gauge, description: ready && summary.remarks ? <DrivingRemarkBadge remark={summary.remarks} /> : undefined },
     { label: "Confirmed harsh events", value: ready ? summary.harsh_events : "—", icon: Activity },
   ];
   const reset = () => { setPage(1); setSearch(""); setLoading(true); };
   const listUrl = (nextView: string) => {
     const query = new URLSearchParams();
     if (nextView === "operators") query.set("view", "operators");
+    if (remarks) query.set("remarks", remarks);
     if (nextView === "rentals" && vehicleId) query.set("vehicle", vehicleId);
     return `${base}${query.size ? `?${query}` : ""}`;
   };
@@ -112,7 +116,14 @@ export function DrivingAnalysisOverview({ portal }: { portal: string }) {
     if (value === "all") query.delete("operator_type"); else query.set("operator_type", value);
     router.replace(`${base}?${query}`);
   };
-  const colSpan = view === "operators" ? 7 : 5;
+  const changeRemarks = (value: string) => {
+    setPage(1);
+    setLoading(true);
+    const query = new URLSearchParams(params.toString());
+    if (value === "all") query.delete("remarks"); else query.set("remarks", value);
+    router.replace(`${base}${query.size ? `?${query}` : ""}`);
+  };
+  const colSpan = view === "operators" ? 7 : 6;
   const total = view === "operators" ? operators.length : bookings.length;
 
   return <div className="space-y-5">
@@ -125,15 +136,16 @@ export function DrivingAnalysisOverview({ portal }: { portal: string }) {
       <TabsContent value={view} className="mt-3">
         <TableCard>
           <CardContent className="space-y-3 border-b border-border p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <SearchInput value={search} maxLength={160} onValueChange={value => { setSearch(value); setPage(1); setLoading(true); }} placeholder={view === "operators" ? "Search operators" : "Search completed rentals"} wrapperClassName="min-w-0 w-full flex-1" />
               {view === "rentals" ? <FilterSelect value={vehicleId ?? "all"} onValueChange={changeVehicle} options={[{ value: "all", label: "All vehicles" }, ...vehicleOptions]} ariaLabel="Filter driving analysis by vehicle" className="w-full sm:w-64 sm:shrink-0" /> : null}
               {view === "operators" ? <FilterSelect value={operatorType ?? "all"} onValueChange={changeOperatorType} options={[{ value: "all", label: "All operators" }, { value: "customer", label: "Customers" }, { value: "driver", label: "Drivers" }]} ariaLabel="Filter operators by type" className="w-full sm:w-64 sm:shrink-0" /> : null}
+              <FilterSelect value={remarks ?? "all"} onValueChange={changeRemarks} options={[{ value: "all", label: "All remarks" }, ...drivingRemarkOptions]} ariaLabel="Filter driving analysis by remarks" className="w-full sm:w-44 sm:shrink-0" />
             </div>
             {view === "rentals" && operatorId ? <Button variant="outline" size="sm" aria-label="Clear operator filter" onClick={() => { reset(); router.replace(listUrl("rentals")); }}>{operatorFilter?.name ?? "Selected operator"}<X className="size-3.5" aria-hidden="true" /></Button> : null}
           </CardContent>
           <ManagementTable>
-            <TableHeader><TableRow>{view === "operators" ? <><TableHead>Operator</TableHead><TableHead>Operator type</TableHead><TableHead>Monitored rentals</TableHead><TableHead>Average grade</TableHead><TableHead>Latest grade</TableHead><TableHead>Harsh events</TableHead></> : <><TableHead>Booking</TableHead><TableHead>Vehicle</TableHead><TableHead>Operator</TableHead><TableHead>Grade</TableHead></>}<TableHead className="w-16 px-4"><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow>{view === "operators" ? <><TableHead>Operator</TableHead><TableHead>Operator type</TableHead><TableHead>Monitored rentals</TableHead><TableHead>Average grade</TableHead><TableHead>Harsh events</TableHead><TableHead>Remarks</TableHead></> : <><TableHead>Booking</TableHead><TableHead>Vehicle</TableHead><TableHead>Operator</TableHead><TableHead>Grade</TableHead><TableHead>Remarks</TableHead></>}<TableHead className="w-16 px-4"><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
             <TableBody>{loading ? <TableRow><ManagementTableCell colSpan={colSpan} className="py-10 text-center text-sm text-muted-foreground">Loading {view}…</ManagementTableCell></TableRow>
               : error ? <TableRow><ManagementTableCell colSpan={colSpan} className="py-8 text-center"><p role="alert" className="text-sm text-destructive">Driving Analysis could not be loaded.</p><Button variant="outline" size="sm" className="mt-3" onClick={() => setReload(value => value + 1)}>Retry</Button></ManagementTableCell></TableRow>
                 : view === "operators" ? operators.map(operator => <TableRow key={`${operator.id}:${operator.operator_type}`}>
@@ -141,14 +153,15 @@ export function DrivingAnalysisOverview({ portal }: { portal: string }) {
                   <ManagementTableCell data-label="Operator type">{operator.operator_type === "customer" ? "Customer" : "Driver"}</ManagementTableCell>
                   <ManagementTableCell data-label="Monitored rentals" className="tabular-nums">{operator.monitored_rentals} of {operator.completed_rentals}</ManagementTableCell>
                   <ManagementTableCell data-label="Average grade" className="tabular-nums">{operator.average_score === null ? "Not graded" : `${operator.average_score.toFixed(1)} / 100`}</ManagementTableCell>
-                  <ManagementTableCell data-label="Latest grade" className="tabular-nums">{operator.latest_score === null ? "Not graded" : `${operator.latest_score} / 100`}</ManagementTableCell>
                   <ManagementTableCell data-label="Harsh events" className="tabular-nums">{operator.harsh_events}</ManagementTableCell>
+                  <ManagementTableCell data-label="Remarks"><DrivingRemarkBadge remark={operator.remarks} /></ManagementTableCell>
                   <ManagementTableCell data-label="Actions" className="px-4 py-3 md:w-16"><Button type="button" variant="ghost" size="icon" className="size-8" aria-label={`View rentals for ${operator.name ?? "operator"}`} onClick={event => { operatorTrigger.current = event.currentTarget; setSelectedOperator(operator); }}><Eye aria-hidden="true" /></Button></ManagementTableCell>
                 </TableRow>) : bookings.map(booking => <TableRow key={booking.backendId}>
                   <ManagementTableCell data-label="Booking"><Link href={`/${portal}/driving-analysis?booking=${booking.backendId}`} className="font-semibold text-primary hover:underline">{booking.bookingCode}</Link></ManagementTableCell>
                   <ManagementTableCell data-label="Vehicle"><span className="font-medium">{[booking.brand, booking.vehicleName, booking.vehiclePlateNumber].filter(Boolean).join(" ")}</span></ManagementTableCell>
                   <ManagementTableCell data-label="Operator">{recordedOperators[booking.backendId]?.name ?? (booking.driverOption === "self_drive" ? booking.customer?.name : booking.assignedDriver?.name) ?? "Not recorded"}</ManagementTableCell>
                   <ManagementTableCell data-label="Grade" className={grades[booking.backendId]?.score != null ? "font-medium tabular-nums" : "text-muted-foreground"}>{formatDrivingGrade(grades[booking.backendId])}</ManagementTableCell>
+                  <ManagementTableCell data-label="Remarks"><DrivingRemarkBadge remark={grades[booking.backendId]?.remarks} /></ManagementTableCell>
                   <ManagementTableCell data-label="Actions" className="px-4 py-3 md:w-16"><Button type="button" variant="ghost" size="icon" className="size-8" aria-label={`View analysis for ${booking.bookingCode}`} onClick={() => openAnalysis(booking.backendId)}><Eye aria-hidden="true" /></Button></ManagementTableCell>
                 </TableRow>)}
               {!loading && !error && !total ? <TableRow><ManagementTableCell colSpan={colSpan} className="py-10 text-center text-sm text-muted-foreground">{view === "operators" ? "No operators found for completed rentals." : "No completed rentals found."}</ManagementTableCell></TableRow> : null}

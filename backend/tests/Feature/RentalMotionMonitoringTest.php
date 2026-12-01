@@ -423,8 +423,11 @@ it('immediately finalizes received events and rejects new batches after completi
         ->and(DriveMonitoringSession::findOrFail($sessionId)->status)->toBe('stopped');
     $inbox = '/api/mobile/notifications?pagination=cursor&per_page=10';
     $message = $this->getJson($inbox)->assertOk()->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.data.event_type', 'driving_report_ready')->json('data.0.fullMessage');
-    expect($message)->toContain('Overall grade: 98 / 100', 'Harsh braking: 1 × 2', 'Calculation: 100 − 2 = 98');
+        ->assertJsonPath('data.0.data.event_type', 'driving_report_ready')
+        ->assertJsonPath('data.0.data.driving_grade.score', 98)
+        ->assertJsonPath('data.0.data.driving_grade.remarks', 'great')
+        ->assertJsonPath('data.0.message', "Overall grade: 98.0 / 100\nRemarks: Great\nBooking: ".$this->booking->booking_code)->json('data.0.fullMessage');
+    expect($message)->toContain("Overall grade: 98.0 / 100\nRemarks: Great\nBooking:", 'Harsh braking: 1 × 2', 'Calculation: 100 − 2 = 98');
 });
 
 it('closes an expired incomplete sync without inventing a grade', function () {
@@ -441,8 +444,9 @@ it('closes an expired incomplete sync without inventing a grade', function () {
     $grade = RentalDrivingReport::sole()->snapshot['grading'];
     expect($grade['score'])->toBeNull()->and($grade['sync_incomplete'])->toBeTrue()
         ->and(DriveMonitoringSession::findOrFail($sessionId)->status)->toBe('stopped');
-    $message = $this->getJson('/api/mobile/notifications?pagination=cursor')->assertOk()->assertJsonCount(1, 'data')->json('data.0.fullMessage');
-    expect($message)->toContain('Not graded', 'Some readings may be missing');
+    $message = $this->getJson('/api/mobile/notifications?pagination=cursor')->assertOk()->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.data.driving_grade.score', null)->assertJsonPath('data.0.data.driving_grade.remarks', null)->json('data.0.fullMessage');
+    expect($message)->toContain('Not graded', 'Some readings may be missing')->not->toContain('Remarks:');
 });
 
 it('preserves an interrupted sync and sends a single report to the renter and assigned operator', function () {

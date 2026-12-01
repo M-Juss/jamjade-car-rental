@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\BookingStatus;
 use App\Enums\RentalType;
+use App\Support\DrivingGradeRemarks;
 use App\Support\ReportPeriod;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -49,6 +50,11 @@ class RentalDrivingOverviewService
                 });
             });
 
+        if (! $operatorSearch && isset($filters['remarks'])) {
+            $band = DrivingGradeRemarks::BANDS[$filters['remarks']];
+            $query->whereRaw('ROUND(report.score, 1) BETWEEN CAST(? AS DECIMAL(10,1)) AND CAST(? AS DECIMAL(10,1))', [$band['minimum'], $band['maximum']]);
+        }
+
         return $query->select('booking.id as booking_id', 'completion.completed_at', 'trip.operator_user_id as operator_id', 'operator.name as operator_name')
             ->selectRaw('CASE WHEN booking.rental_type = ? THEN ? ELSE ? END as operator_type', [RentalType::SelfDrive->value, 'customer', 'driver'])
             ->selectRaw('CASE WHEN report.score IS NULL THEN 0 ELSE 1 END as monitored')
@@ -65,8 +71,26 @@ class RentalDrivingOverviewService
 
         return ['completed_rentals' => (int) $row->completed_rentals,
             'operators_monitored' => (int) $row->operators_monitored,
-            'average_score' => $row->average_score === null ? null : round((float) $row->average_score, 1),
+            'average_score' => $row->average_score === null ? null : DrivingGradeRemarks::rounded((float) $row->average_score),
+            'remarks' => DrivingGradeRemarks::forScore($row->average_score === null ? null : (float) $row->average_score),
             'harsh_events' => (int) $row->harsh_events, 'incomplete_grades' => (int) $row->incomplete_grades];
+    }
+
+    public function withOperatorRemarks(Builder $rentals, ?string $remarks): Builder
+    {
+        if ($remarks === null) {
+            return $rentals;
+        }
+        $band = DrivingGradeRemarks::BANDS[$remarks];
+        $matches = DB::query()->fromSub(clone $rentals, 'candidate')
+            ->whereNotNull('operator_id')->select('operator_id', 'operator_type')
+            ->groupBy('operator_id', 'operator_type')
+            ->havingRaw('ROUND(AVG(score), 1) BETWEEN CAST(? AS DECIMAL(10,1)) AND CAST(? AS DECIMAL(10,1))', [$band['minimum'], $band['maximum']]);
+
+        return $rentals->whereExists(fn ($query) => $query->selectRaw('1')->fromSub($matches, 'matching_operators')
+            ->whereColumn('matching_operators.operator_id', 'trip.operator_user_id')
+            ->whereRaw('matching_operators.operator_type = CASE WHEN booking.rental_type = ? THEN ? ELSE ? END',
+                [RentalType::SelfDrive->value, 'customer', 'driver']));
     }
 
     public function operators(Builder $rentals, int $perPage, ?int $belowGrade = null, string $pageName = 'page', ?int $page = null): LengthAwarePaginator

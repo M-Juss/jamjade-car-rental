@@ -112,7 +112,8 @@ it('exports every below-threshold operator and incomplete sync context across pa
     }
     $rows = combinedCsvRows($this->get(combinedCsvUrl(['operator_page' => 2]))->assertOk()->streamedContent());
     $operators = array_values(array_filter($rows, fn ($row) => str_starts_with($row[0] ?? '', 'CSV Operator ')));
-    expect($operators)->toHaveCount(11)->and($operators[0])->toHaveCount(8)->and($operators[0][6])->toBe('1')->and($operators[0][7])->toBe('Yes');
+    expect($operators)->toHaveCount(11)->and($operators[0])->toHaveCount(7)->and($operators[0][5])->toBe('Poor')->and($operators[0][6])->toBe('1');
+    expect($rows)->toContain(['Operator', 'Operator type', 'Average grade', 'Graded rentals', 'Harsh events', 'Remarks', 'Rentals with incomplete sync']);
     expect($rows)->toContain(['Harsh acceleration', '11', 'Count']);
 });
 

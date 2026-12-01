@@ -5924,3 +5924,126 @@ The final full `composer test` run passed 1,534 tests (9,921 assertions), after
 updating the combined Outgoing/handover regression to assert pre-departure setup
 and rejection of pickup updates before calibration. No production rollout or
 live email test was performed.
+
+### Driving Analysis decimal grade remarks — 2026-11-25
+
+Laravel now assigns read-time remarks to rounded rental grades and operator
+averages: 90.0–100.0 Great, 75.0–89.9 Good, 60.0–74.9 Average and 0.0–59.9 Poor.
+`DrivingGradeRemarks` owns these bands and rounds half up to one decimal before
+classification. For example, 89.94 displays as 89.9 / Good and 89.95 as 90.0 /
+Great. Null scores remain ungraded and pending reports remain Finalizing, with
+no remark. Existing deduction rules, integer rental scores, immutable report
+snapshots and RC validation status are unchanged.
+
+`RentalDrivingAnalysisService` decorates API reads with `display_score`, nullable
+`remarks` and `remark_bands`; `DrivingOperatorResource` exposes the rounded
+average and its remark. `ListDrivingAnalysisRequest` accepts the four nullable
+remark keys, mirrored by the web driving-analysis Zod schema and booking service
+mapping. `RentalDrivingOverviewService` applies rental filtering before
+pagination. Operator filtering selects matching groups after averaging their
+scoped rentals, then retains every rental within those groups for counts and
+summary totals. Selecting Good therefore does not discard an operator's Poor
+or Great constituent rentals or change that operator's average. The operator
+booking dialog retains the group's full rental history.
+
+The shared web Rentals table places Remarks after Grade; Operators replaces the
+Latest grade column with Remarks after Harsh events. Both tabs reuse existing
+filters and ten-row pagination. `DrivingRemarkBadge` composes the existing Badge
+and semantic success/primary/neutral/destructive tokens, with visible text for
+each category. `DrivingGradeDetails` uses the API's display score and adds the
+four ranges to the existing Grading dialog. No mobile update is required.
+
+Verification: 34 focused backend tests passed (2,334 assertions), followed by
+the full 1,551-test backend suite (12,045 assertions). Six focused web checks,
+web lint, TypeScript, production build, scoped Pint and `git diff --check`
+passed. Full Pint still reports the unrelated existing invitation migration
+formatting issue. The isolated local browser showed all four colored remarks,
+ungraded rows, the Grading ranges, and matching Good-filter results in both tabs.
+Populated Rentals and Operators rows were checked at desktop and 390px widths
+using four explicitly labeled Demo Grade fixtures in the isolated SQLite preview.
+Automated tests cover decimal boundaries, server filters, aggregation, pagination,
+permissions, pending/null scores and unchanged stored snapshots. No deployed data
+was changed; hosted rollout and physical RC validation remain separate.
+
+### Driving remarks in reports and notifications — 2026-11-25
+
+The same Laravel `DrivingGradeRemarks` bands now accompany the overall Driving
+Analysis average, rental-detail Grade, shared Total Grade calculation, operator
+rental dialog, and Reports Risk & Telematics attention table. The shared
+`ScoreCalculation` also supplies Fleet Monitoring's grade presentation. The
+average KPI receives nullable `meta.summary.remarks`; it classifies the scoped
+average, never an average of remark labels. Web components reuse the existing
+KPI description slot and `DrivingRemarkBadge` without adding a second grade
+formula. Pending and ungraded records have no remark.
+
+Reports replaces Latest grade with Remarks after Harsh events. Its attention
+threshold remains below 70, independently of the Poor band below 60. Remarks
+derive from the operator's average within the selected completion period,
+vehicle, rental type and search scope. The combined CSV follows the same column
+order, writes a textual Remarks value, and retains the incomplete-sync rental
+count. Latest-grade and latest-sync columns are omitted from that export;
+the shared operator API still retains those fields for existing consumers.
+Four maneuver KPI cards remain counts without grade remarks. Existing report
+permissions, scope and independent ten-record pagination are unchanged.
+
+New driving-report inbox notices include a one-decimal grade and remark in the
+preview and full text. `RentalDrivingReportService` also supplies
+`data.driving_grade` (nullable display score, maximum and nullable remark key)
+and `data.report_body` (the existing booking/calculation/coverage/sync text
+without its first grade line). Android's `DrivingReportMessage` uses these fields
+for a wrapped grade row and semantic colored badge, then renders the original
+report body. Older installed clients still read the complete `fullMessage`.
+Historical notices without structured fields retain their original full text;
+there is no score parsing, notification backfill, resend or snapshot rewrite.
+Customer/recorded still-assigned Driver recipients and one-notice idempotency
+remain unchanged. No email, push provider, migration or native configuration is
+introduced. Report finalization and its immutable stored scores are unchanged.
+
+Sources: `RentalDrivingOverviewService.php`, `RentalDrivingReportService.php`,
+`ReportCsvExportService.php`, web `DrivingAnalysisModule.tsx`,
+`DrivingAnalysisOverview.tsx`, `DrivingGradeDetails.tsx`,
+`OperatorBookingsDialog.tsx`, `OperatorsNeedingAttention.tsx`, and mobile
+`components/notifications/DrivingReportMessage.tsx` / `NotificationFeed.tsx` /
+`services/api/types.ts`.
+
+Verification: the focused backend suite passed 59 tests (2,539 assertions), nine
+web service/render checks and two mobile render checks passed, and both clients'
+lint/TypeScript checks, the web production build and Android export passed.
+Scoped Pint passed; full Pint retains the unrelated invitation migration
+formatting failure. Local browser captures verified the average KPI, both rental
+grade placements, period-scoped report table and operator rental dialog with
+labeled demo records. After USB reconnection and development-bundle reload, the
+Redmi QA app showed the demo report preview and green Great badge beside
+94.0 / 100 in the real notification sheet; both screens were captured. This
+checks notification rendering with synthetic data, not motion accuracy or
+background delivery. The final full backend suite passed 1,551 tests (12,057
+assertions), including null summary remarks. `git diff --check` passed. No hosted
+data or notices were modified.
+
+Notification label follow-up — 2026-11-25: grade, Remarks and Booking now occupy
+separate preview/full-text lines instead of concatenated metadata. Report cards
+allow three preview lines. Android shows a dedicated `Remarks:` row with the
+existing colored badge below Overall grade. `report_body` still contains only
+the booking/calculation/summary, avoiding duplicate grade or remark text. Null
+scores omit Remarks. The focused report suite passed 24 tests (243 assertions),
+the two mobile render tests and mobile lint/TypeScript passed, and scoped PHP
+formatting passed. Historical stored notices are not rewritten.
+The connected Redmi QA build was reloaded and showed the three preview lines
+and separate Remarks label/badge row in the notification sheet using the
+DEMO-REMARKS-LABEL fixture. The updated sheet was captured; no hosted notices
+were modified.
+The label follow-up also passed the full backend suite: 1,551 tests and 12,058
+assertions. Final `git diff --check` passed.
+
+Remaining-change review — 2026-12-01: full `composer test` passed (1,614 tests,
+12,329 assertions), together with the decimal-boundary, filtering/aggregation,
+notification, CSV and readiness regressions. Both frontends passed lint and
+TypeScript; eight focused web checks (including the existing verification-service
+mapping regression), twelve mobile checks (ten Driver workflow and two report
+render checks), the web production build and Android export passed. Fixed the
+verification test's reserved `module` variable name so Next.js lint can run over
+the whole application. Changed PHP files pass Pint; full Pint still reports the
+existing formatting issue in
+`database/migrations/2026_11_11_210000_add_owner_and_admin_invitations.php`.
+No scoring snapshot, hosted record, live message or physical-validation claim
+was changed by this review.

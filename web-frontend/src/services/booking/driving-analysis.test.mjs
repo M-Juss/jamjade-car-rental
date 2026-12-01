@@ -30,7 +30,7 @@ test('operator type queries mirror the nullable Laravel customer/driver enum', (
 
 test('operator and dialog queries send the type filter and keep server totals and type metadata', async () => {
   const calls = [];
-  const record = { id: 7, name: 'Test Operator', operator_type: 'driver', completed_rentals: 12 };
+  const record = { id: 7, name: 'Test Operator', operator_type: 'driver', completed_rentals: 12, remarks: 'good' };
   const service = load('./booking.service.ts', {
     '@/validations/booking/decision': {},
     '@/validations/driving-analysis/schemas': schemas,
@@ -42,9 +42,11 @@ test('operator and dialog queries send the type filter and keep server totals an
       return { data: [record], meta: { total: 12, last_page: 2, summary: { completed_rentals: 12 } } };
     } },
   });
-  const result = await service.getDrivingOperators({ page: 2, search: 'Test', operatorType: 'driver' });
+  const result = await service.getDrivingOperators({ page: 2, search: 'Test', operatorType: 'driver', remarks: 'good' });
   const query = new URL(calls[0], 'https://example.test').searchParams;
   assert.equal(query.get('operator_type'), 'driver');
+  assert.equal(query.get('remarks'), 'good');
+  assert.equal(result.operators[0].remarks, 'good');
   assert.equal(query.get('page'), '2');
   assert.equal(query.get('search'), 'Test');
   assert.equal(result.operators[0].operator_type, 'driver');
@@ -87,4 +89,14 @@ test('report drilldowns keep completion period, grade-only scope, literal search
   for (const graded_only of [true, false, 0, 1, '0', '1']) assert.equal(schemas.drivingAnalysisQuerySchema.safeParse({ graded_only }).success, true);
   assert.equal(schemas.drivingAnalysisQuerySchema.safeParse({ graded_only: 'yes' }).success, false);
   assert.equal(calls.length, 1);
+});
+
+
+test('remarks query accepts only the nullable Laravel band enum', () => {
+  for (const remarks of [undefined, null, 'great', 'good', 'average', 'poor']) {
+    assert.equal(schemas.drivingAnalysisQuerySchema.safeParse({ remarks }).success, true);
+  }
+  for (const remarks of ['all', 'bad', 90, ['great']]) {
+    assert.equal(schemas.drivingAnalysisQuerySchema.safeParse({ remarks }).success, false);
+  }
 });

@@ -113,7 +113,10 @@ class BookingController extends Controller
 
     public function drivingOperators(ListDrivingAnalysisRequest $request, RentalDrivingOverviewService $overview): JsonResponse
     {
-        $scope = $overview->rentals($request->validated(), operatorSearch: true)->whereNotNull('trip.operator_user_id');
+        $scope = $overview->withOperatorRemarks(
+            $overview->rentals($request->validated(), operatorSearch: true)->whereNotNull('trip.operator_user_id'),
+            $request->validated('remarks')
+        );
 
         return $this->paginated('Driving operators fetched.', $overview->operators($scope, $request->integer('per_page', 10)), DrivingOperatorResource::class, [
             'summary' => $overview->summary($scope),

@@ -7,6 +7,7 @@ use App\Enums\RentalType;
 use App\Models\Booking;
 use App\Models\DriveMonitoringSession;
 use App\Models\RentalDrivingReport;
+use App\Support\DrivingGradeRemarks;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -99,8 +100,15 @@ class RentalDrivingReportService
     {
         $grade = $snapshot['grading'];
         $score = $grade['score'];
-        $gradeText = $score === null ? 'Not graded' : "{$score} / {$grade['maximum']}";
-        $lines = ["Overall grade: {$gradeText}", "Booking: {$booking->booking_code}", ''];
+        $displayScore = DrivingGradeRemarks::rounded($score);
+        $remark = DrivingGradeRemarks::forScore($score);
+        $remarkLabel = $remark === null ? null : DrivingGradeRemarks::BANDS[$remark]['label'];
+        $gradeText = $displayScore === null ? 'Not graded' : number_format($displayScore, 1, '.', '')." / {$grade['maximum']}";
+        $header = ["Overall grade: {$gradeText}"];
+        if ($remarkLabel !== null) {
+            $header[] = "Remarks: {$remarkLabel}";
+        }
+        $lines = ["Booking: {$booking->booking_code}", ''];
         if ($score !== null) {
             $lines[] = "Starting score: {$grade['maximum']}";
             foreach ([
@@ -134,10 +142,12 @@ class RentalDrivingReportService
             'booking_id' => $booking->id,
             'event_type' => 'driving_report_ready',
             'action_label' => 'View booking',
-            'full_message' => implode("\n", $lines),
+            'full_message' => implode("\n", [...$header, ...$lines]),
+            'driving_grade' => ['score' => $displayScore, 'maximum' => $grade['maximum'], 'remarks' => $remark],
+            'report_body' => implode("\n", $lines),
         ];
         $title = 'Driving report ready';
-        $preview = "Overall grade {$gradeText} · {$booking->booking_code}";
+        $preview = implode("\n", [...$header, "Booking: {$booking->booking_code}"]);
         if ($booking->user) {
             $this->notifications->createForBooking($booking, 'booking', $title, $preview, $data);
         }

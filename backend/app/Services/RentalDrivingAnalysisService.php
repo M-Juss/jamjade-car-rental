@@ -8,6 +8,7 @@ use App\Models\DriveMonitoringBatch;
 use App\Models\DriveMonitoringEvent;
 use App\Models\DriveMonitoringSession;
 use App\Models\RentalDrivingReport;
+use App\Support\DrivingGradeRemarks;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -33,6 +34,7 @@ class RentalDrivingAnalysisService
             ->orderByDesc('drive_monitoring_events.id')->limit(50)->get();
 
         return [...$summary,
+            'grading' => DrivingGradeRemarks::present($summary['grading']),
             'sensor_platform' => 'rc',
             'operator' => $trip?->operator ? ['id' => $trip->operator->id, 'name' => $trip->operator->name] : null,
             'events' => $visibleEvents,
@@ -71,8 +73,8 @@ class RentalDrivingAnalysisService
             ->join('telematics_trips as trip', 'trip.id', '=', 'capture.telematics_trip_id')
             ->whereIn('trip.booking_id', $ids)->distinct()->pluck('trip.booking_id')->flip();
 
-        return $bookings->mapWithKeys(fn ($booking) => [(string) $booking->id => $reports->get($booking->id)?->snapshot['grading']
-            ?? $this->unfinalizedGrade($attempts->has($booking->id))])->all();
+        return $bookings->mapWithKeys(fn ($booking) => [(string) $booking->id => DrivingGradeRemarks::present($reports->get($booking->id)?->snapshot['grading']
+            ?? $this->unfinalizedGrade($attempts->has($booking->id)))])->all();
     }
 
     private function unfinalizedGrade(bool $hasMotionSession): array

@@ -4,7 +4,7 @@ import { refreshManagementCounts } from "@/services/management/navigation.servic
 import { TABLE_PAGE_SIZE } from "@/lib/table-pagination";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/services/http";
 import type { BookingRecord, DriverCandidate } from "./types";
-import type { RentalDrivingEvents, RentalDrivingGrade } from "@/services/fleet/fleet.service";
+import type { RentalDrivingEvents, RentalDrivingGrade, DrivingGradeRemark } from "@/services/fleet/fleet.service";
 import type { ReportPeriod } from "@/services/report/types";
 import type { VehicleConditionFormValues } from "@/validations/vehicle/schemas";
 import { toConditionRequest } from "@/services/vehicle/vehicle.service";
@@ -60,22 +60,24 @@ export async function getBooking(booking: BookingRecord | number) {
 
 export type DrivingAnalysisSummary = {
   completed_rentals: number; operators_monitored: number;
+  remarks: DrivingGradeRemark | null;
   average_score: number | null; harsh_events: number; incomplete_grades: number;
 };
 export type DrivingOperator = {
   id: number; name: string | null; completed_rentals: number; monitored_rentals: number;
   operator_type: "customer" | "driver";
+  remarks: DrivingGradeRemark | null;
   average_score: number | null; latest_score: number | null; harsh_events: number;
   incomplete_grades: number; latest_sync_incomplete: boolean;
 };
 export type DrivingVehicleOption = { value: string; label: string };
 export type RecordedOperator = { id: number | null; name: string | null };
 
-export type DrivingAnalysisFilters = { page: number; search: string; operatorId?: string | null; vehicleId?: string | null; operatorType?: DrivingOperator["operator_type"] | null; period?: ReportPeriod; date?: string; gradedOnly?: boolean };
+export type DrivingAnalysisFilters = { page: number; search: string; operatorId?: string | null; vehicleId?: string | null; operatorType?: DrivingOperator["operator_type"] | null; period?: ReportPeriod; date?: string; gradedOnly?: boolean; remarks?: DrivingGradeRemark | null };
 function drivingAnalysisParams(filters: DrivingAnalysisFilters) {
   const values = drivingAnalysisQuerySchema.parse({ page: filters.page, search: filters.search,
     per_page: TABLE_PAGE_SIZE, operator_id: filters.operatorId, vehicle_id: filters.vehicleId, operator_type: filters.operatorType,
-    period: filters.period, date: filters.date, graded_only: filters.gradedOnly === undefined ? undefined : Number(filters.gradedOnly) });
+    period: filters.period, date: filters.date, remarks: filters.remarks, graded_only: filters.gradedOnly === undefined ? undefined : Number(filters.gradedOnly) });
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) {
     if (value !== undefined && value !== null && value !== "") params.set(key, String(value));

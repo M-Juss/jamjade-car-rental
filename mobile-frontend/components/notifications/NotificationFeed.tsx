@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { floatingTabBarContentPadding } from '@/constants/layout';
 import { themeColors } from '@/constants/theme';
 import type { MobileNotificationRecord } from '@/services/api';
+import { DrivingReportMessage } from './DrivingReportMessage';
 
 type NotificationCategory = MobileNotificationRecord['category'];
 
@@ -120,7 +121,7 @@ function NotificationCard({
 
         <Text
           className="font-sans mt-0.5 text-[13px] leading-[18px] text-secondary-foreground"
-          numberOfLines={2}>
+          numberOfLines={notification.data?.event_type === 'driving_report_ready' ? 3 : 2}>
           {notification.message}
         </Text>
 
@@ -204,9 +205,7 @@ export function NotificationDetailModal({
             <Text accessibilityRole="header" className="font-sans mt-1 text-[20px] font-semibold leading-7 text-foreground">
               {notification.title}
             </Text>
-            {isDrivingReport ? <Text className="font-sans mt-3 text-body leading-6 text-foreground">
-              {notification.fullMessage}
-            </Text> : <>
+            {isDrivingReport ? <DrivingReportMessage notification={notification} /> : <>
             <View className="mt-3 gap-3">
               {notification.fullMessage.split(/\n\s*\n|\r?\n/).filter(paragraph => paragraph.trim()).map((paragraph, index) => (
                 <Text key={index} className="font-sans text-[16px] font-normal leading-7 text-foreground">

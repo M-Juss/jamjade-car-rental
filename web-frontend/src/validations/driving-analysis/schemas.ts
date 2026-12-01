@@ -6,6 +6,7 @@ export const drivingAnalysisQuerySchema = z.object({
   page: z.number().int().min(1).optional(),
   per_page: z.number().int().min(1).max(100).optional(),
   operator_id: z.coerce.number().int().positive().nullable().optional(),
+  remarks: z.enum(["great", "good", "average", "poor"]).nullable().optional(),
   operator_type: z.enum(["customer", "driver"]).nullable().optional(),
   vehicle_id: z.coerce.number().int().positive().nullable().optional(),
   period: z.enum(["day", "week", "month", "year"]).optional(),

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin\Booking;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Support\DrivingGradeRemarks;
 use App\Support\ReportPeriod;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\Rule;
@@ -27,6 +28,7 @@ class ListDrivingAnalysisRequest extends BaseFormRequest
             'period' => ['required_with:date', Rule::in(ReportPeriod::MODES)],
             'date' => ['required_with:period', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:'.CarbonImmutable::now(ReportPeriod::TIMEZONE)->toDateString()],
             'graded_only' => ['sometimes', 'boolean'],
+            'remarks' => ['sometimes', 'nullable', 'string', Rule::in(array_keys(DrivingGradeRemarks::BANDS))],
         ];
     }
 }
