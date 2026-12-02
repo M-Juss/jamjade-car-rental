@@ -1,6 +1,7 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import { isLocationForeground } from '@/lib/telematics/location-monitoring';
 
 import { getLocationMonitoring, type LocationMonitoringSnapshot } from '@/services/api/location-monitoring.service';
 import { locationMonitoring } from '@/services/telematics/location-monitoring';
@@ -9,7 +10,7 @@ export function useLocationMonitoringLifecycle(userId: number | null) {
   useEffect(() => {
     locationMonitoring.reset();
     const subscription = AppState.addEventListener('change', (state) => {
-      void locationMonitoring.onAppStateChange(state === 'active');
+      void locationMonitoring.onAppStateChange(isLocationForeground(state, Platform.OS));
     });
     return () => { subscription.remove(); locationMonitoring.reset(); };
   }, [userId]);

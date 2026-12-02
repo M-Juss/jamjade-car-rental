@@ -97,6 +97,7 @@ export type MobileDocument = {
   documentNumber?: string | null;
   fullName?: string | null;
   address?: string | null;
+  dlCodes?: string | null;
   expiresAt?: string | null;
   status?: string;
   statusKey: 'pending' | 'approved' | 'rejected';

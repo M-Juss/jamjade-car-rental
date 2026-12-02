@@ -14,9 +14,12 @@ class RentalMotionReferenceService
         $steps = $calibration->latestSteps($setup);
         $stationary = $steps->get('stationary_calibration');
         $forwardStep = $steps->get('forward_calibration');
+        $protocol = (int) ($stationary?->evidence['protocol_version'] ?? 0);
         if (($projection['profile']['id'] ?? null) !== 'rc_demo'
-            || ($stationary?->evidence['protocol_version'] ?? null) !== 4
-            || ($forwardStep?->evidence['protocol_version'] ?? null) !== 4
+            || ! in_array($protocol, [4, 5], true)
+            || (int) ($forwardStep?->evidence['protocol_version'] ?? 0) !== $protocol
+            || ($protocol === 5 && (($stationary?->evidence['sensor_source'] ?? null) !== TelematicsCalibrationService::IOS_SOURCE
+                || ($forwardStep?->evidence['sensor_source'] ?? null) !== TelematicsCalibrationService::IOS_SOURCE))
             || ! $projection['parkedAcceleration'] || ! ($projection['reference']['forward'] ?? null)) {
             throw ValidationException::withMessages(['monitoring' => 'Complete native stationary and forward-reference setup in RC mode first.']);
         }
@@ -36,7 +39,8 @@ class RentalMotionReferenceService
             return deg2rad((float) $n);
         }, ['x', 'y', 'z']);
 
-        return ['rotation_rfu' => [$right, $forward, $up], 'acceleration_mean' => $projection['parkedAcceleration'], 'gyroscope_mean' => $bias];
+        return ['rotation_rfu' => [$right, $forward, $up], 'acceleration_mean' => $projection['parkedAcceleration'], 'gyroscope_mean' => $bias,
+            'sensor_source' => $protocol === 5 ? TelematicsCalibrationService::IOS_SOURCE : 'android_sensor_manager_v2'];
     }
 
     private function unit(array $v): array

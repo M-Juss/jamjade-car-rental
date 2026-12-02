@@ -465,6 +465,7 @@ test('the app-wide native stop handler ignores GPS-only states', () => {
     './location-monitoring-session': { LocationMonitoringSession },
     './rental-drive-monitoring': { pauseRentalDriveMonitoring: async () => { stopCalls++; } },
     'react-native': { AppState: { currentState: 'active' } },
+    '@/lib/telematics/location-monitoring': load('../../lib/telematics/location-monitoring.ts'),
     '@/services/api/location-monitoring.service': {},
     './foreground-location': {},
     './network-readiness': {},

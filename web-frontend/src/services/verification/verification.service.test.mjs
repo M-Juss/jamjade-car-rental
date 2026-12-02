@@ -12,7 +12,8 @@ test('Staff review keeps submitted license identity separate from customer profi
   const record = {
     id: 1, documentType: 'drivers_license', statusKey: 'pending',
     fullName: 'LICENSE NAME', address: '123 LICENSE ROAD',
-    customer: { name: 'PROFILE NAME', address: '456 PROFILE ROAD' },
+    dlCodes: 'B, B1',
+    customer: { name: 'PROFILE NAME', address: '456 PROFILE ROAD', age: 26, dateOfBirth: 'Jun 15, 2000' },
     fileUrl: '/front.jpg', backFileUrl: '/back.jpg',
   };
   const imports = {
@@ -24,6 +25,9 @@ test('Staff review keeps submitted license identity separate from customer profi
   const document = customer.documents[0].document;
   assert.equal(document.licenseName, 'LICENSE NAME');
   assert.equal(document.licenseAddress, '123 LICENSE ROAD');
+  assert.equal(document.dlCodes, 'B, B1');
   assert.equal(document.customerName, 'PROFILE NAME');
   assert.equal(document.address, '456 PROFILE ROAD');
+  assert.equal(document.age, 26);
+  assert.equal(document.dateOfBirth, 'Jun 15, 2000');
 });

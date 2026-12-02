@@ -33,7 +33,7 @@ function service(apiPost) {
 
 test('license reading sends a consented front image through the authenticated service with bounded timeout and no retry', async () => {
   const calls = [];
-  const fields = { document_number: 'X99-11-000001', expires_at: '2035-12-31', full_name: 'CUSTOMER SAMPLE', address: '123 EXAMPLE ROAD' };
+  const fields = { document_number: 'X99-11-000001', expires_at: '2035-12-31', full_name: 'CUSTOMER SAMPLE', address: '123 EXAMPLE ROAD', dl_codes: 'A, A1, B' };
   const api = service(async (...args) => { calls.push(args); return { data: { fields } }; });
   const controller = new AbortController();
   assert.equal(JSON.stringify(await api.extractLicenseDetails('file:///license.jpg', controller.signal)), JSON.stringify(fields));
@@ -77,11 +77,19 @@ test('the extraction contract requires explicit consent and the current document
   assert.equal(schemas.licenseOcrRequestSchema.safeParse({ ...input, privacy_notice_version: 'old' }).success, false);
 });
 
+test('unreadable optional DL Codes preserve a complete scan and remain available for manual entry', async () => {
+  const fields = { document_number: 'X99-11-000001', expires_at: '2035-12-31', full_name: 'CUSTOMER SAMPLE', address: '123 EXAMPLE ROAD', dl_codes: null };
+  const result = await service(async () => ({ data: { fields } })).extractLicenseDetails('file:///license.jpg');
+  assert.equal(result.dl_codes, null);
+  assert.equal(result.document_number, fields.document_number);
+});
+
 test('final license submission includes all corrected fields and both images in one request', async () => {
   const calls = [];
   const api = service(async (...args) => { calls.push(args); return { data: { statusKey: 'pending' } }; });
   const result = await api.uploadCustomerDocument('driver-license', {
     driverLicenseFullName: ' CORRECTED NAME ', driverLicenseAddress: ' CORRECTED ADDRESS ',
+    driverLicenseDlCodes: ' B, B1, B2 ',
     driverLicenseNumber: 'X99-11-123456', driverLicenseExpirationDate: '2035-12-31',
     driverLicenseFront: 'file:///front.jpg', driverLicenseBack: 'file:///back.jpg',
   }, 'document-privacy-v1');
@@ -91,6 +99,7 @@ test('final license submission includes all corrected fields and both images in 
   const entries = Object.fromEntries(body.entries);
   assert.equal(entries.full_name, 'CORRECTED NAME');
   assert.equal(entries.address, 'CORRECTED ADDRESS');
+  assert.equal(entries.dl_codes, 'B, B1, B2');
   assert.equal(entries.document_number, 'X99-11-123456');
   assert.equal(entries.front_file.uri, 'file:///front.jpg');
   assert.equal(entries.back_file.uri, 'file:///back.jpg');

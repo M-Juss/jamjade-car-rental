@@ -1,5 +1,11 @@
 # JamJade documentation map
 
+The shared iOS calibration/monitoring integration now uses the existing frozen
+35-feature model through the Customer/Driver workflow. Protocol 5 explicitly
+identifies canonical Core Motion; Android protocols remain unchanged. Backend
+rollout and physical acceptance remain pending. See the
+[shared integration contract](telematics-master-plan.md#shared-ios-calibration-and-existing-model-integration--2026-12-02).
+
 Laravel source, Form Requests, Resources, services, and migrations establish the
 implemented contracts. Documentation distinguishes implemented code, agreed plans,
 experimental settings, and dated verification; none is evidence of another.
@@ -11,14 +17,16 @@ experimental settings, and dated verification; none is evidence of another.
 | Project-wide direction and stage status | [Project status and roadmap](project-status-and-roadmap.md) |
 | Programmer's architecture, current technologies, source map, and planned additions | [System architecture and technologies](system-architecture-and-technologies.md) |
 | Telematics, RC research, collection/inspection UI, calibration, fleet monitoring, AI and scoring | [Telematics and RC Research: central implementation guide](telematics-master-plan.md) |
-| Android-only configuration, builds, and dated platform checks | [Android-only mobile scope](android-only-mobile.md) |
+| Android/iOS configuration, parity status, builds, and dated platform checks | [Mobile platform scope](android-only-mobile.md) |
 | BerryPanel deployment, main branch, Hostinger DNS and hosted-demo setup | [BerryPanel deployment](deployment-berrypanel.md) |
 | Roles and authorization | [User roles and access](user-roles-and-access.md) |
 | Booking, inspection, handover, return, payment and completion | [Booking rental lifecycle](booking-rental-lifecycle.md) |
 | Completed-rental feedback, lifetime ratings and curated landing reviews | [Customer feedback](customer-feedback.md) |
 
-`mobile-frontend` supports Android only. iOS and mobile-browser targets are
-retired; the separate Next.js website remains supported.
+`mobile-frontend` maintains Android support. Full iPhone/iPad parity was reopened
+on 2026-12-01; the iOS foundation is experimental and native/physical acceptance
+remains pending. Mobile-browser support remains retired; the separate Next.js
+website remains supported. See [platform status](android-only-mobile.md).
 
 The [first rental RC motion connection](telematics-master-plan.md#connected-rental-rc-motion-monitoring--2026-11-10)
 links separately consented native motion segments to an existing released rental
@@ -67,7 +75,7 @@ The local encrypted frozen-pilot interval export is implemented; see its
 | --- | --- |
 | Website visual hierarchy, shared controls, responsive records or public presentation | [Web interface refinement](web-ui-refinement.md), then `web-frontend/AGENTS.md` and the affected domain guide |
 | Telematics, native sensors, RC data, calibration, GPS, fleet alerts, AI, score or reports | [Central telematics guide](telematics-master-plan.md), then the applicable linked source files |
-| Android configuration or native builds | [Android-only scope](android-only-mobile.md), application `AGENTS.md`, and exact installed Expo SDK documentation |
+| Mobile platform configuration or native builds | [Mobile platform scope](android-only-mobile.md), application `AGENTS.md`, and exact installed Expo SDK documentation |
 | Monitoring zones or crossing events | [Geofence monitoring](geofence-monitoring.md) and [existing telematics boundaries](telematics-master-plan.md#existing-rental-and-handover-boundaries) |
 | Accounts, credentials, roles or personnel | [Roles and access](user-roles-and-access.md) |
 | Booking, payment, return charges or completion | [Booking lifecycle](booking-rental-lifecycle.md), [late returns](late-return-workflow.md), and [delivery pricing](delivery-pricing.md) where applicable |

@@ -8,7 +8,7 @@ The repository contains three independent codebases:
 
 - `backend/`: Laravel API and shared backend for both frontends.
 - `web-frontend/`: Next.js website for administrators and staff.
-- `mobile-frontend/`: Android-only Expo and React Native application for customers and assigned Drivers.
+- `mobile-frontend/`: Expo and React Native application for customers and assigned Drivers. Android is maintained; iPhone/iPad parity is in development. See `docs/android-only-mobile.md` for verified platform status.
 
 The applications share one repository but are not one package-manager workspace. Run commands from the application directory they belong to, and do not assume dependencies, types, or runtime code are shared between applications.
 
@@ -126,7 +126,7 @@ Laravel Form Requests are the authoritative source of truth for accepted request
 
 - Use Expo Router and the existing route-group conventions. Route files should remain small when a reusable screen module owns substantial presentation or behavior.
 - Consult the exact Expo SDK documentation required by `mobile-frontend/AGENTS.md` before changing Expo configuration or native-facing APIs.
-- Support Android only. iOS and mobile-browser support were retired on 2026-10-24; do not reintroduce their configuration, runtime branches or dependencies. The separate Next.js website remains supported.
+- Preserve Android support while implementing the authorized iPhone/iPad parity target (reopened 2026-12-01). iOS foundation code is experimental until native compilation and physical acceptance pass; do not claim full parity from JavaScript exports. Mobile-browser support remains retired. Follow `docs/android-only-mobile.md` for platform status and `docs/telematics-master-plan.md` for sensor contracts and acceptance.
 - Use `react-native-safe-area-context` insets or safe-area components for status bars, display cutouts, and Android system navigation.
 - Do not use fixed top or bottom padding as a substitute for safe-area insets. Apply insets at the screen or navigation boundary and avoid double-padding nested content.
 - Keep Android edge-to-edge behavior in mind when building full-screen layouts, modals, sheets, keyboards, and bottom actions.

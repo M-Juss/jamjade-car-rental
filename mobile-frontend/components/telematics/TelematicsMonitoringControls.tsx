@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, View } from 'react-native';
+import { Alert, AppState, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FloatingTabBarSurface } from '@/components/navigation/FloatingTabBarSurface';
@@ -26,7 +26,8 @@ export function TelematicsMonitoringControls({ monitoring, released, ended = fal
     if (!consent || !bookingCode || AppState.currentState !== 'active') return;
     if (!offerMotion) { startRef.current(bookingCode, consent); return; }
     Alert.alert('Start rental monitoring?',
-      'Start GPS sharing and motion monitoring. Motion can continue with the screen locked. Start only if the phone is still in its calibrated position.',
+      'Start GPS sharing and motion monitoring. Motion can continue with the screen locked. Start only if the phone is still in its calibrated position.'
+        + (Platform.OS === 'ios' ? ' iOS requires Always location access to support background motion and shows a location indicator.' : ''),
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Start', onPress: () => startRef.current(bookingCode, consent, true) },
@@ -79,13 +80,18 @@ export function TelematicsMonitoringControls({ monitoring, released, ended = fal
       ]} />
     </View>
     {monitoring.snapshot ? <LocationSharingDisclosureDialog visible={disclosureOpen} policy={monitoring.snapshot.policy}
+      onDismiss={begin}
       onCancel={() => { pending.current = null; setDisclosureOpen(false); }}
       onAgree={(consent) => {
         pending.current = consent;
         void monitoring.rememberConsent(consent).then(() => {
-          if (AppState.currentState !== 'active') return;
+          if (pending.current !== consent || AppState.currentState !== 'active') return;
           setDisclosureOpen(false);
-          setTimeout(begin, 0);
+          if (Platform.OS !== 'ios') setTimeout(begin, 0);
+        }).catch(() => {
+          if (pending.current !== consent) return;
+          pending.current = null;
+          Alert.alert('Agreement could not be saved', 'Try again before starting location sharing.');
         });
       }} /> : null}
   </>;

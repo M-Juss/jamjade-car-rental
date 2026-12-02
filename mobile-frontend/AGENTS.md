@@ -1,7 +1,7 @@
 # JamJade Mobile Agent Guide
 
 This guide applies to `mobile-frontend/` together with the repository-root
-`AGENTS.md`. The app is an Android-only Expo SDK 54 customer application with a small
+`AGENTS.md`. The app is an Expo SDK 54 customer application with a small
 assigned-Driver surface that talks to the Laravel API. Read the exact
 [Expo SDK 54 documentation](https://docs.expo.dev/versions/v54.0.0/) before
 writing any code. For Expo configuration or native-facing APIs, consult the
@@ -10,11 +10,12 @@ For telematics and RC research, read `../docs/telematics-master-plan.md` before
 writing code. It is the single active domain guide; archived documents are
 historical evidence, not coding instructions.
 
-iOS and mobile-browser targets are retired. Keep the separate Next.js website and shared Laravel contracts intact. Do not remove historical platform values from API read types or stored research records. See `../docs/android-only-mobile.md` for the scope and verification gates.
+Android is maintained. The full iPhone/iPad parity target was reopened on 2026-12-01; standalone launch and public catalog browsing are confirmed on the first iPhone. Maps, checkout and the iOS rental GPS adapter still require physical acceptance. Shared native iOS calibration and existing-model feature transfer are implemented with pending backend rollout and physical acceptance; do not bypass their release/resume prerequisites. Mobile-browser support remains retired. Keep the separate Next.js website and shared Laravel contracts intact. Do not remove historical platform values from API read types or stored research records. See `../docs/android-only-mobile.md` for scope, source paths and verification gates.
 
 Expo SDK 54 native generation can recreate an iOS launch script even with
-`--platform android`. Run `npm pkg delete scripts.ios scripts.web` afterward;
-review package changes and preserve `platforms: ["android"]`.
+`--platform android`. Preserve the maintained Android and iOS scripts and
+`platforms: ["android", "ios"]`; remove only an unintended browser script
+with `npm pkg delete scripts.web`. Review package changes after generation.
 
 ## Architecture And Ownership
 
@@ -85,10 +86,26 @@ the root guide before changing a cross-application contract.
 
 ## Telematics And RC Research
 
-The central guide owns exact current boundaries and the agreed target pipeline.
-Keep the native abstraction behind `services/telematics/` and any Android-only
-local module; presentation components must not own sensors or network calls.
+The shared iOS rental/calibration selector uses `JamJadeIosMotionRuntime` with
+protocol 5 and `ios_core_motion_canonical_v1`; Android protocols 4/2 are unchanged.
+Reuse the existing pinned 35-feature model and Customer/Driver screens. Do not
+restore a standalone iPhone recording workflow or request new training collection.
+The old native local-original files remain preserved. Backend rollout, physical
+axis/mount accuracy and runtime acceptance remain gates in the central guide.
 
+The central guide owns exact current boundaries and the agreed target pipeline.
+Keep the native abstraction behind `services/telematics/` and platform-specific
+local module adapters; presentation components must not own sensors or network calls.
+The bounded iOS motion/GPS check is diagnostic only: never use its counts/timing
+as calibration evidence, recording originals, accepted alignment or classifier input.
+Its GPS mode requires separate explicit agreement and Always access, stores no
+coordinates and stops with the check; do not start it from status polling or setup reads.
+
+- The earlier iOS local recording pilot retains encrypted local Core Motion
+  protocol-3 originals with explicit GPS + motion consent. Keep its source/units,
+  separate clocks, segment/gap flags, owner lease/Keychain boundary, no-auto-resume
+  recovery and confirmed deletion intact. It has no upload, accepted calibration
+  or inference capability; never route these files into Android protocol-2 APIs.
 - Current Self Drive and With Assigned Driver setup remains server-gated through
   the handover read model. Preserve the six readiness checks, two consented
   foreground calibration captures (stationary then forward reference), attempt history, operator/assignment checks,
@@ -131,8 +148,10 @@ local module; presentation components must not own sensors or network calls.
   media-library and development-client plugins, along with Android edge-to-edge and
   permission declarations. `app.config.ts` injects the Android Google Maps SDK
   key from `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY`. This is public client
-  configuration; restrict it to the Android package and signing SHA-1. Motion
-  sensor support remains installed; its former iOS permission plugin is removed.
+  configuration; restrict it to the Android package and signing SHA-1. iOS map
+  views use the installed library's native Apple Maps provider and need no
+  Google Maps iOS key. The `expo-sensors` plugin declares the iOS motion purpose
+  string; this does not implement an iOS native recorder or prove background support.
 - `.env.example` documents the supported public variables: optional
   `EXPO_PUBLIC_BACKEND_API`, `EXPO_PUBLIC_BACKEND_TUNNEL_API`, fallback timeout,
   and the Android Maps SDK key. Never commit `.env.local`, tokens, or unrestricted
@@ -144,6 +163,12 @@ local module; presentation components must not own sensors or network calls.
   development client. Use the profile that matches the task; native plugin,
   permission, Maps-key, splash, icon, and bundled-asset changes need a new
   native build.
+
+- iOS local builds use Xcode: `npm run ios:device` for development and
+  `npm run ios:standalone` for a bundled Release build. A free Personal Team
+  supports limited local device testing; EAS internal device builds use paid
+  Apple signing and registered devices. The `ios-simulator` profile builds only
+  for the simulator. See the platform guide before generating or installing.
 
 ## Typography, Layout, And Safe Areas
 

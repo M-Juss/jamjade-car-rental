@@ -25,6 +25,7 @@ class DocumentResource extends JsonResource
             'documentNumber' => $this->document_number,
             'fullName' => $this->full_name,
             'address' => $this->address,
+            'dlCodes' => $this->dl_codes,
             'expiresAt' => $this->expires_at?->toDateString(),
             'status' => $this->status->profileLabel(),
             'statusKey' => $this->status->value,

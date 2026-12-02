@@ -9,6 +9,7 @@ use App\Enums\TelematicsSetupStepType;
 use App\Http\Requests\Telematics\StoreSetupAttemptRequest;
 use App\Models\TelematicsSetupSession;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -19,6 +20,10 @@ class TelematicsCalibrationService
     public const STEPS = ['stationary_calibration', 'forward_calibration'];
 
     public const PROTOCOL_VERSION = 4;
+
+    public const IOS_PROTOCOL_VERSION = 5;
+
+    public const IOS_SOURCE = 'ios_core_motion_canonical_v1';
 
     private const SAMPLE_RATE = 50;
 
@@ -35,6 +40,7 @@ class TelematicsCalibrationService
         }
         $latest = $attempts->sortByDesc('attempt_number')->unique('step_type')
             ->keyBy(fn ($step) => $step->step_type->value);
+        $nativeProtocol = $this->nativeProtocol($latest);
         $previousId = $latest->reject(fn ($step) => in_array($step->step_type->value, [...self::STEPS, ...self::RETIRED_STEPS], true))->max('id') ?? 0;
 
         // Re-running any device check or earlier calibration invalidates later
@@ -42,7 +48,7 @@ class TelematicsCalibrationService
         foreach (self::STEPS as $type) {
             $step = $latest->get($type);
             if (! $step || $step->id <= $previousId
-                || ($session->status === TelematicsSetupStatus::InProgress && isset($step->evidence['protocol_version']) && (int) $step->evidence['protocol_version'] !== self::PROTOCOL_VERSION)
+                || ($session->status === TelematicsSetupStatus::InProgress && isset($step->evidence['protocol_version']) && (int) $step->evidence['protocol_version'] !== $nativeProtocol)
                 || ($session->status !== TelematicsSetupStatus::Released && ! $this->profiles->matches($step->evidence))) {
                 $latest->forget($type);
                 $previousId = PHP_INT_MAX;
@@ -54,6 +60,12 @@ class TelematicsCalibrationService
         }
 
         return $latest;
+    }
+
+    private function nativeProtocol(Collection $latest): int
+    {
+        return ($latest->get('motion_permission')?->evidence['platform'] ?? null) === 'ios'
+            ? self::IOS_PROTOCOL_VERSION : self::PROTOCOL_VERSION;
     }
 
     public function requiresProfileRestart(TelematicsSetupSession $session): bool
@@ -98,7 +110,9 @@ class TelematicsCalibrationService
             ? ($stationary->evidence['parked_acceleration'] ?? null) : null;
 
         return [
-            'protocolVersion' => $session?->status === TelematicsSetupStatus::Released && ! $parkedAcceleration ? 3 : self::PROTOCOL_VERSION,
+            'protocolVersion' => $session?->status === TelematicsSetupStatus::Released
+                ? (! $parkedAcceleration ? 3 : ((int) ($stationary?->evidence['protocol_version'] ?? 0) === self::IOS_PROTOCOL_VERSION ? self::IOS_PROTOCOL_VERSION : self::PROTOCOL_VERSION))
+                : $this->nativeProtocol($latest),
             'profile' => $this->profiles->identity($profile),
             'context' => $session ? $this->context($session) : null,
             'nextStep' => $deviceReady ? collect(self::STEPS)->first(fn ($type) => $latest->get($type)?->status !== TelematicsSetupStepStatus::Passed) : null,
@@ -170,6 +184,9 @@ class TelematicsCalibrationService
         }
         $values = Validator::make(['evidence' => $evidence], $nested)->validate()['evidence'];
         $projection = $this->projection($session);
+        if ((int) $values['protocol_version'] !== $projection['protocolVersion']) {
+            throw ValidationException::withMessages(['evidence.protocol_version' => 'Run motion setup and calibration on the same phone.']);
+        }
         $restarting = $type === TelematicsSetupStepType::StationaryCalibration && $projection['nextStep'] !== null;
         if (! hash_equals($this->context($session), $values['context']) || (! $restarting && $projection['nextStep'] !== $type->value)) {
             throw ValidationException::withMessages(['step' => ['Setup changed. Refresh and repeat the current calibration step.']]);
@@ -247,7 +264,8 @@ class TelematicsCalibrationService
         unset($values['context']);
         $values['calibration_profile'] = $profile;
         if ($failure === null && $type === TelematicsSetupStepType::StationaryCalibration) {
-            // Native linear = raw accelerometer minus Android gravity.
+            // Both declared native protocols submit canonical proper acceleration
+            // minus the up-pointing gravity estimate, with explicit provenance.
             // The summary's gravity points down, so linear minus down recovers raw.
             $parked = array_map(fn ($axis, $i) => (float) $values["linear_mean_{$axis}"] - $gravity[$i], ['x', 'y', 'z'], [0, 1, 2]);
             $parkedNorm = sqrt(array_sum(array_map(fn ($value) => $value ** 2, $parked)));

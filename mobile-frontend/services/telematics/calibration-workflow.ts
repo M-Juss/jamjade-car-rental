@@ -1,4 +1,6 @@
 import { isCalibrationStep, type CalibrationLiveState } from '@/lib/telematics/calibration';
+import { Platform } from 'react-native';
+import { iosCanonicalMotionSource } from '@/modules/rc-recorder/rental-motion';
 import { getBookingTelematicsSetup, submitTelematicsSetupAttempt, type MobileTelematicsHandover } from '@/services/api';
 import { calibrationConsentSchema, calibrationEvidenceSchema, type CalibrationConsentInput } from '@/validation/telematics/calibration';
 
@@ -24,7 +26,7 @@ export async function runCalibrationCheck(
   onUpdate(current);
   const { context, reference, protocolVersion } = current.calibration;
   const nextStep = restart && current.calibration.nextStep ? 'stationary_calibration' : current.calibration.nextStep;
-  if (protocolVersion !== 4) throw new Error('Refresh JamJade before starting calibration.');
+  if (protocolVersion !== (Platform.OS === 'ios' ? 5 : 4)) throw new Error('Repeat device setup on this phone before calibration.');
   if (!expectedProfileFingerprint || current.calibration.profile.fingerprint !== expectedProfileFingerprint) throw new Error('Calibration settings changed. Reopen calibration before recording again.');
   if (!current.eligibility.canWorkSetup || !isCalibrationStep(nextStep) || !context) throw new Error('Calibration is no longer available. Review the updated handover status.');
   if (!restart && nextStep !== expectedStep) throw new Error('The calibration step changed. Review the updated instructions before recording.');
@@ -44,6 +46,7 @@ export async function runCalibrationCheck(
   onLive?.({ step: nextStep, phase: 'evaluating' });
   const evidence = calibrationEvidenceSchema.safeParse({
     ...capture, protocol_version: protocolVersion, context, consent: consent.consent, supervised: consent.supervised,
+    ...(protocolVersion === 5 ? { sensor_source: iosCanonicalMotionSource } : {}),
   });
   if (!evidence.success) throw new Error('Motion readings could not be evaluated. Park safely and repeat this calibration step.');
   if (!await getNetworkReadiness()) throw new Error('The recording could not be saved while offline. Reconnect, park safely and repeat this step.');

@@ -15,7 +15,7 @@ class DocumentVerificationService
     public function __construct(private readonly NotificationService $notificationService, private readonly LicenseOcrService $licenseOcr) {}
 
     /**
-     * @param  array{document_type: string, full_name?: string, address?: string, document_number?: string|null, expires_at?: string|null}  $data
+     * @param  array{document_type: string, full_name?: string, address?: string, dl_codes?: string|null, document_number?: string|null, expires_at?: string|null}  $data
      * @param  array{file?: UploadedFile|null, front_file?: UploadedFile|null, back_file?: UploadedFile|null}  $files
      */
     public function upload(User $user, array $data, array $files): CustomerDocument
@@ -83,6 +83,7 @@ class DocumentVerificationService
                     'document_number' => $data['document_number'] ?? null,
                     'full_name' => $data['full_name'] ?? null,
                     'address' => $data['address'] ?? null,
+                    'dl_codes' => filled($data['dl_codes'] ?? null) ? $data['dl_codes'] : null,
                     'expires_at' => $data['expires_at'] ?? null,
                     'file_path' => $storedPaths['file_path'],
                     'front_file_path' => $storedPaths['front_file_path'],

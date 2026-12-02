@@ -1,7 +1,7 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { Settings } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Platform, Text, View } from 'react-native';
 
 import { ActionButton } from '@/components/bookings';
 import { themeColors } from '@/constants/theme';
@@ -31,21 +31,32 @@ export function TelematicsSetupChecklist({
 }) {
   const [disclosureOpen, setDisclosureOpen] = useState(false);
   const continueRequested = useRef(false);
+  const pending = useRef<{ bookingCode: string; consent: LocationConsentInput | null; includeMotion: boolean } | null>(null);
   const offerMotion = handover.calibration.profile.id === 'rc_demo';
   const canStart = !disabled && !actingStep && handover.eligibility.canWorkSetup;
   useFocusEffect(useCallback(() => () => {
     continueRequested.current = false;
+    pending.current = null;
     setDisclosureOpen(false);
   }, []));
   const cancelDisclosure = () => {
     continueRequested.current = false;
+    pending.current = null;
     setDisclosureOpen(false);
   };
   const continueSetup = (consent: LocationConsentInput | null, includeMotion: boolean) => {
     if (!disclosureOpen || !canStart || continueRequested.current) return;
     continueRequested.current = true;
     setDisclosureOpen(false);
-    onCheckSetup(consent, includeMotion);
+    if (Platform.OS === 'ios') pending.current = { bookingCode: handover.bookingCode, consent, includeMotion };
+    else onCheckSetup(consent, includeMotion);
+  };
+  const beginPending = () => {
+    const value = pending.current;
+    pending.current = null;
+    if (value && canStart && value.bookingCode === handover.bookingCode && AppState.currentState === 'active') {
+      onCheckSetup(value.consent, value.includeMotion);
+    }
   };
   const progress = deviceSetupProgress(handover);
   const resetsCalibration = handover.steps.some((step) => step.type.endsWith('_calibration') && step.status === 'passed');
@@ -103,7 +114,7 @@ export function TelematicsSetupChecklist({
           onPress={() => { void Linking.openSettings(); }}
         />
       ) : null}
-      {disclosureOpen ? <DeviceSetupDisclosureDialog
+      <DeviceSetupDisclosureDialog
         visible={disclosureOpen && canStart}
         monitoringPolicy={monitoringPolicy}
         offerMotion={offerMotion}
@@ -111,7 +122,8 @@ export function TelematicsSetupChecklist({
         resetsCalibration={resetsCalibration}
         onCancel={cancelDisclosure}
         onContinue={continueSetup}
-       /> : null}
+        onDismiss={beginPending}
+       />
     </View>
   );
 }

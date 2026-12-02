@@ -29,7 +29,7 @@ export function useLicenseDocumentForm(onSubmitted: () => void) {
   const submitting = useRef(false);
   const ownedFiles = useRef(new Set<string>());
   const form = useForm<CustomerDocumentUploads>({
-    defaultValues: { ...customer.documents, driverLicenseFullName: '', driverLicenseAddress: '', driverLicenseNumber: '', driverLicenseExpirationDate: '', driverLicenseFront: '', driverLicenseBack: '' },
+    defaultValues: { ...customer.documents, driverLicenseFullName: '', driverLicenseAddress: '', driverLicenseDlCodes: '', driverLicenseNumber: '', driverLicenseExpirationDate: '', driverLicenseFront: '', driverLicenseBack: '' },
     resolver: zodResolver(getCustomerDocumentSchema('driver-license')),
   });
 
@@ -78,6 +78,7 @@ export function useLicenseDocumentForm(onSubmitted: () => void) {
       if (currentCapture.current.front !== uri || !currentCapture.current.fields) {
         form.setValue('driverLicenseFullName', fields.full_name ?? '');
         form.setValue('driverLicenseAddress', fields.address ?? '');
+        form.setValue('driverLicenseDlCodes', fields.dl_codes ?? '');
         form.setValue('driverLicenseNumber', fields.document_number ?? '');
         form.setValue('driverLicenseExpirationDate', fields.expires_at ?? '');
       }
@@ -104,6 +105,7 @@ export function useLicenseDocumentForm(onSubmitted: () => void) {
       if (!mounted.current) return;
       const fieldMap: Record<string, keyof CustomerDocumentUploads> = {
         full_name: 'driverLicenseFullName', address: 'driverLicenseAddress', document_number: 'driverLicenseNumber',
+        dl_codes: 'driverLicenseDlCodes',
         expires_at: 'driverLicenseExpirationDate', front_file: 'driverLicenseFront', back_file: 'driverLicenseBack',
       };
       if (error instanceof ApiError && error.errors) {

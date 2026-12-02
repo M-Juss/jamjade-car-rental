@@ -8,6 +8,12 @@
     "scheme": "mobilefrontend",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.anonymous.jamjadecarrental",
+      "buildNumber": "1",
+      "supportsTablet": true,
+      "requireFullScreen": true
+    },
     "android": {
       "versionCode": 10,
       "adaptiveIcon": {
@@ -32,18 +38,24 @@
       [
         "expo-image-picker",
         {
+          "photosPermission": "Allow JamJade to select photos for your profile and verification documents.",
+          "cameraPermission": "Allow JamJade to take photos of your verification documents.",
           "microphonePermission": false
         }
       ],
       [
         "expo-camera",
         {
+          "cameraPermission": "Allow JamJade to take photos of your verification documents.",
+          "microphonePermission": false,
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-media-library",
         {
+          "photosPermission": "Allow JamJade to select photos for your profile and verification documents.",
+          "savePhotosPermission": "Allow JamJade to save payment receipts to Photos.",
           "granularPermissions": [],
           "isAccessMediaLocationEnabled": false
         }
@@ -62,8 +74,17 @@
       ],
       "expo-secure-store",
       [
+        "expo-sensors",
+        {
+          "motionPermission": "Allow JamJade to check motion sensors for rental setup and driving monitoring."
+        }
+      ],
+      [
         "expo-location",
         {
+          "locationWhenInUsePermission": "Allow JamJade to use your location for delivery and rental setup.",
+          "locationAlwaysAndWhenInUsePermission": "Allow JamJade to check background GPS and share your rental location when you choose to start monitoring.",
+          "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
@@ -86,7 +107,8 @@
       }
     },
     "platforms": [
-      "android"
+      "android",
+      "ios"
     ]
   }
 }

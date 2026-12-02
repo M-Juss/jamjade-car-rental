@@ -95,6 +95,14 @@ test('license review mirrors the Laravel name/address requirements and length li
   };
   const schema = getCustomerDocumentSchema('driver-license');
   assert.equal(schema.safeParse(valid).success, true);
+  for (const value of [undefined, null, '', '   ', 'A, A1, B', 'A'.repeat(100), '𠜎'.repeat(100)]) {
+    assert.equal(schema.safeParse({ ...valid, driverLicenseDlCodes: value }).success, true);
+  }
+  for (const value of ['A'.repeat(101), '𠜎'.repeat(101), []]) {
+    const result = schema.safeParse({ ...valid, driverLicenseDlCodes: value });
+    assert.equal(result.success, false);
+    assert.ok(result.error.issues.some(issue => issue.path[0] === 'driverLicenseDlCodes'));
+  }
   for (const [key, max] of [['driverLicenseFullName', 200], ['driverLicenseAddress', 500]]) {
     assert.equal(schema.safeParse({ ...valid, [key]: 'A'.repeat(max) }).success, true);
     assert.equal(schema.safeParse({ ...valid, [key]: '𠜎'.repeat(max) }).success, true);

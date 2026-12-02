@@ -14,6 +14,7 @@ export const licenseOcrFieldsSchema = z.object({
   expires_at: z.string().nullable(),
   full_name: z.string().nullable(),
   address: z.string().nullable(),
+  dl_codes: z.string().nullable().optional(),
 });
 
 export const completeLicenseOcrFieldsSchema = z.object({
@@ -21,6 +22,7 @@ export const completeLicenseOcrFieldsSchema = z.object({
   expires_at: z.string().trim().min(1),
   full_name: z.string().trim().min(1),
   address: z.string().trim().min(1),
+  dl_codes: z.string().nullable().optional(),
 });
 
 export const licenseOcrResponseSchema = z.object({ fields: completeLicenseOcrFieldsSchema });

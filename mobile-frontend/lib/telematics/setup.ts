@@ -5,7 +5,7 @@ export const DEVICE_SETUP_STEPS = {
   device_check: { guidance: 'Check that this phone supports motion sensors and location services.', requires: [] },
   motion_permission: { guidance: 'Verify motion access for future supervised calibration. No motion data is collected now.', requires: ['device_check'] },
   location_permission: { guidance: 'Allow location access to check this phone’s setup when you request a check.', requires: ['device_check', 'motion_permission'] },
-  background_location: { guidance: 'Verify background permission readiness. Android may open Settings. This does not start tracking.', requires: ['location_permission'] },
+  background_location: { guidance: 'Verify background location access. Device Settings may open. This does not start tracking.', requires: ['location_permission'] },
   gps_check: { guidance: 'While stationary in an open area, request one fresh GPS fix. Exact setup coordinates are not retained.', requires: ['background_location'] },
   phone_mount: { guidance: 'Park safely and secure the phone in a fixed vehicle mount.', requires: ['gps_check'] },
 } as const;

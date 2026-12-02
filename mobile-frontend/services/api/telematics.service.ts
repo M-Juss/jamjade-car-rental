@@ -47,7 +47,7 @@ export type MobileTelematicsHandover = {
     failureReason?: string | null;
   }>;
   calibration: {
-    protocolVersion: 3 | 4;
+    protocolVersion: 3 | 4 | 5;
     profile: { id: 'standard' | 'rc_demo' | 'legacy'; revision: number | null; fingerprint: string | null };
     context: string | null;
     nextStep: string | null;

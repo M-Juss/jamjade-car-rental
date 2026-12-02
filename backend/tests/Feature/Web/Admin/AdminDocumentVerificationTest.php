@@ -64,6 +64,38 @@ it('returns document sides and customer details to the verification queue', func
         ->assertJsonPath('data.0.backFileUrl', fn ($url) => str_contains($url, 'document-back.jpg'));
 });
 
+it('returns registered identity separately from license details for customer review', function () {
+    $this->travelTo(now()->setDate(2026, 12, 2)->startOfDay());
+    $document = pendingCustomerDocument();
+    $customer = $document->user;
+    $customer->customerProfile()->update(['birthdate' => '2000-06-15', 'address' => '456 REGISTERED ROAD']);
+    $document->update(['full_name' => 'SAMPLE LICENSE NAME', 'address' => '123 LICENSE ROAD']);
+    $staff = User::factory()->create();
+    $staff->assignRole(UserRole::Staff->value);
+
+    $this->actingAs($staff)->getJson('/admin/self-drive-verification/customers/'.$customer->id)
+        ->assertOk()
+        ->assertJsonPath('data.documents.0.document.customer.name', $customer->name)
+        ->assertJsonPath('data.documents.0.document.customer.age', 26)
+        ->assertJsonPath('data.documents.0.document.customer.dateOfBirth', 'Jun 15, 2000')
+        ->assertJsonPath('data.documents.0.document.customer.address', '456 REGISTERED ROAD')
+        ->assertJsonPath('data.documents.0.document.fullName', 'SAMPLE LICENSE NAME')
+        ->assertJsonPath('data.documents.0.document.address', '123 LICENSE ROAD');
+    expect($document->fresh()->status)->toBe(DocumentStatus::Pending);
+    expect($customer->fresh()->customerProfile->address)->toBe('456 REGISTERED ROAD');
+});
+
+it('keeps missing registered birthdate and address separate from license facts', function () {
+    $document = pendingCustomerDocument();
+    $document->user->customerProfile()->update(['birthdate' => null, 'address' => null]);
+    $document->update(['full_name' => 'SAMPLE LICENSE NAME', 'address' => '123 LICENSE ROAD']);
+    $this->actingAs(documentReviewer())->getJson('/admin/self-drive-verification/customers/'.$document->user_id)
+        ->assertOk()->assertJsonPath('data.documents.0.document.customer.age', null)
+        ->assertJsonPath('data.documents.0.document.customer.dateOfBirth', null)
+        ->assertJsonPath('data.documents.0.document.customer.address', null)
+        ->assertJsonPath('data.documents.0.document.address', '123 LICENSE ROAD');
+});
+
 it('approves a pending document and notifies the customer', function () {
     $document = pendingCustomerDocument();
     $reviewer = documentReviewer();

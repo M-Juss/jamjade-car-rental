@@ -16,8 +16,8 @@ import { isResearchAdmin } from '@/lib/auth/mobile-access';
 import { useLocationMonitoringLifecycle } from '@/hooks/telematics/useLocationMonitoring';
 import { usePendingRentalMotionSync } from '@/hooks/telematics/usePendingRentalMotionSync';
 
-if (Platform.OS !== 'android') {
-  throw new Error('JamJade mobile supports Android only.');
+if (Platform.OS !== 'android' && Platform.OS !== 'ios') {
+  throw new Error('JamJade mobile requires the Android or iOS app.');
 }
 
 void SplashScreen.preventAutoHideAsync();

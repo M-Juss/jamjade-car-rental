@@ -15,7 +15,7 @@ class StartRentalMotionRequest extends BaseFormRequest
     {
         return [
             'client_session_id' => ['required', 'uuid'],
-            'consent_version' => ['required', 'in:rental-rc-motion-v1'],
+            'consent_version' => ['required', 'in:rental-rc-motion-v1,rental-rc-motion-ios-v1'],
             'consent' => ['required', 'boolean', 'accepted'],
             'same_mount_confirmed' => ['required', 'boolean', 'accepted'],
         ];

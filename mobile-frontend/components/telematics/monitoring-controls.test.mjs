@@ -27,6 +27,7 @@ function controls({ gpsActive = false, motionActive = false, motionStarting = fa
       useRef: current => ({ current }), useState: value => [value, () => {}],
     },
     'react-native': {
+      Platform: { OS: 'android' },
       AppState: { currentState: 'active' },
       Alert: { alert: (title, message, buttons) => alerts.push({ title, message, buttons }) },
       View: 'View',

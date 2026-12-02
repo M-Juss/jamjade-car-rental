@@ -1,7 +1,7 @@
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { CalibrationAccumulator, movementCaptureComplete, stationaryWithinRange, type CalibrationReading, type Vector3 } from '@/lib/telematics/calibration';
-import nativeRecorder from '@/modules/rc-recorder';
+import nativeRecorder, { assertRentalMotionBuild } from '@/modules/rc-recorder/rental-motion';
 import type { MobileTelematicsHandover } from '@/services/api';
 
 type Settings = MobileTelematicsHandover['calibration'];
@@ -22,6 +22,8 @@ export async function captureRentalMotion(
   step: 'stationary_calibration' | 'forward_calibration', settings: Settings, signal: AbortSignal,
   onReady: () => void, onReading: (reading: CalibrationReading) => void,
 ) {
+  assertRentalMotionBuild();
+  if (settings.protocolVersion !== (Platform.OS === 'ios' ? 5 : 4)) throw new Error('Repeat device setup on this phone before calibration.');
   if (!nativeRecorder?.beginRentalMotion || !nativeRecorder.readRentalMotion || !nativeRecorder.cancelRentalMotion) {
     throw new Error('Update JamJade to use native motion calibration.');
   }

@@ -13,6 +13,8 @@ function serviceWith(filename, http, platform = 'android', recorder = { lock: as
     if (name === '@/services/http') return http;
     if (name === './profile-mapping') return serviceWith('./profile-mapping.ts', http, platform, recorder);
     if (name === '@/services/telematics/native-recorder') return { nativeRecorder: recorder };
+    if (name === '@/services/telematics/rental-drive-monitoring') return { lockRentalDriveMonitoring: async () => {} };
+    if (name === '@/services/telematics/ios-research-recorder') return { lockIosResearchRecorder: async () => {} };
     throw new Error(`Unexpected import: ${name}`);
   } });
   return exports;

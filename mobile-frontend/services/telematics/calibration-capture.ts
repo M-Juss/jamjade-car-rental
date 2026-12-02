@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 
 import { CalibrationAccumulator, movementCaptureComplete, rotationAxes, stationaryWithinRange, type CalibrationReading, type ForwardCalibrationLimits, type MountReference, type MovementCompletion, type Vector3 } from '@/lib/telematics/calibration';
 import type { StationaryResumeSettings, StationaryResumeSummary } from '@/lib/telematics/stationary-resume';
+import { subscribeIosResumeMotion } from './ios-resume-motion';
 
 export class CalibrationCaptureAccessError extends Error {
   constructor(readonly hardwareAvailable: boolean) {
@@ -14,7 +15,7 @@ export async function captureCalibration(seconds: number, reference: MountRefere
   callbacks: { onReady?: () => void; onReading?: (reading: CalibrationReading) => void; forwardLimits?: ForwardCalibrationLimits; completion?: MovementCompletion;
     stationaryWindow?: { limits: StationaryResumeSettings['stationaryLimits']; accepts: (summary: StationaryResumeSummary) => boolean } } = {},
 ) {
-  if (Platform.OS !== 'android') throw new Error('Calibration requires the Android app.');
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') throw new Error('Calibration requires the mobile app.');
   if (!Number.isFinite(seconds) || seconds < 3 || seconds > 30) throw new Error('Calibration settings could not be loaded. Refresh and try again.');
   const limits = callbacks.forwardLimits;
   const completion = callbacks.completion;
@@ -47,7 +48,7 @@ export async function captureCalibration(seconds: number, reference: MountRefere
     let lastFeedback = -Infinity;
     let finished = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let motionSubscription: ReturnType<typeof DeviceMotion.addListener> | undefined;
+    let motionSubscription: Pick<ReturnType<typeof DeviceMotion.addListener>, 'remove'> | undefined;
     let appSubscription: ReturnType<typeof AppState.addEventListener> | undefined;
     const evidence = (elapsed: number, from: string) => ({
       ...accumulator.summary(elapsed), started_at: from,
@@ -74,9 +75,11 @@ export async function captureCalibration(seconds: number, reference: MountRefere
     signal.addEventListener('abort', cancel, { once: true });
     appSubscription = AppState.addEventListener('change', (state) => { if (state !== 'active') cancel(); });
     try {
-      DeviceMotion.setUpdateInterval(50);
+      if (Platform.OS === 'android') DeviceMotion.setUpdateInterval(50);
       watchForReadings();
-      motionSubscription = DeviceMotion.addListener((measurement) => {
+      const listen = (callback: Parameters<typeof subscribeIosResumeMotion>[0]) => Platform.OS === 'ios'
+        ? subscribeIosResumeMotion(callback, finish) : DeviceMotion.addListener(callback);
+      motionSubscription = listen((measurement) => {
         if (finished) return;
         const { acceleration, accelerationIncludingGravity: includingGravity, rotationRate } = measurement;
         if (!acceleration || !rotationRate || !includingGravity) return;

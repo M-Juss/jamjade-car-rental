@@ -7,7 +7,7 @@ import ts from 'typescript';
 import { isCalibrationStep } from '../../lib/telematics/calibration.ts';
 import { calibrationConsentSchema, calibrationEvidenceSchema } from '../../validation/telematics/calibration.ts';
 
-function workflowHarness({ profileId = 'standard', profileFingerprint = 'a'.repeat(64), protocolVersion = 4, noiseBaseline = { horizontalRms: 0.1 }, locked = false, nextStep = 'stationary_calibration', reference = { down: [0, -1, 0], forward: null }, capture, offlineAfterCapture = false, serverStatus = 'passed' } = {}) {
+function workflowHarness({ platform = 'android', profileId = 'standard', profileFingerprint = 'a'.repeat(64), protocolVersion = 4, noiseBaseline = { horizontalRms: 0.1 }, locked = false, nextStep = 'stationary_calibration', reference = { down: [0, -1, 0], forward: null }, capture, offlineAfterCapture = false, serverStatus = 'passed' } = {}) {
   const source = readFileSync(new URL('./calibration-workflow.ts', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   let captures = 0;
@@ -30,13 +30,15 @@ function workflowHarness({ profileId = 'standard', profileFingerprint = 'a'.repe
   vm.runInNewContext(compiled, {
     exports, Error, Promise,
     require(name) {
+      if (name === 'react-native') return { Platform: { OS: platform } };
+      if (name === '@/modules/rc-recorder/rental-motion') return { iosCanonicalMotionSource: 'ios_core_motion_canonical_v1' };
       if (name.endsWith('/calibration') && name.includes('lib/')) return { isCalibrationStep };
       if (name.includes('validation/')) return { calibrationConsentSchema, calibrationEvidenceSchema };
       if (name === './network-readiness') return { getNetworkReadiness: async () => !(offlineAfterCapture && captures > 0) };
       if (name === './rental-motion-capture') return { captureRentalMotion: async (...args) => { captures++; if (capture) await capture(...args); else { args[3](); args[4]({ elapsedMs: 1000, durationMs: 6000, acceleration: 0.1, rotation: 1, tilt: 0, yaw: 0, maxGapMs: 100 }); } return summary; } };
       if (name === '@/services/api') return {
         getBookingTelematicsSetup: async () => { reads++; return current; },
-        submitTelematicsSetupAttempt: async () => { submissions++; return { ...current, steps: [{ type: nextStep, status: serverStatus }], setup: { status: 'in_progress' } }; },
+        submitTelematicsSetupAttempt: async (_, step, input) => { submissions++; assert.equal(input.protocol_version, platform === 'ios' ? 5 : 4); assert.equal(input.sensor_source, platform === 'ios' ? 'ios_core_motion_canonical_v1' : undefined); return { ...current, steps: [{ type: nextStep, status: serverStatus }], setup: { status: 'in_progress' } }; },
       };
       throw new Error(`Unexpected dependency: ${name}`);
     },
@@ -170,3 +172,17 @@ for (const nextStep of ['forward_calibration']) {
     }
   });
 }
+
+
+test('iOS shared calibration submits protocol 5 and its explicit canonical source', async () => {
+  const h = workflowHarness({ platform: 'ios', protocolVersion: 5 });
+  await h.run('DEMO', consent, new AbortController().signal, noOp, noOp, 'stationary_calibration');
+  assert.equal(h.submissions, 1);
+});
+test('a calibration prepared on the other platform cannot start capture', async () => {
+  for (const options of [{ platform: 'ios', protocolVersion: 4 }, { platform: 'android', protocolVersion: 5 }]) {
+    const h = workflowHarness(options);
+    await assert.rejects(h.run('DEMO', consent, new AbortController().signal, noOp, noOp, 'stationary_calibration'));
+    assert.equal(h.captures, 0);
+  }
+});

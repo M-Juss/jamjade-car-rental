@@ -1,10 +1,10 @@
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 
 type Point = { latitude: number; longitude: number };
 
 export function DeliveryPointMap({ point, onReady, unavailableMessage = 'The delivery map is unavailable. Use View Delivery Point to open Google Maps.' }: { point: Point; onReady?: () => void; unavailableMessage?: string }) {
-  const configured = Boolean(process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY);
+  const configured = Platform.OS === 'ios' || Boolean(process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY);
 
   if (!configured) return (
     <Text accessibilityRole="alert" className="font-sans text-caption text-destructive">
@@ -16,7 +16,7 @@ export function DeliveryPointMap({ point, onReady, unavailableMessage = 'The del
     <View style={{ height: 240 }} className="overflow-hidden rounded-card">
       <MapView
         key={`${point.latitude},${point.longitude}`}
-        provider={PROVIDER_GOOGLE}
+        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
         style={{ flex: 1 }}
         initialRegion={{ ...point, latitudeDelta: 0.04, longitudeDelta: 0.04 }}
         onMapReady={onReady}

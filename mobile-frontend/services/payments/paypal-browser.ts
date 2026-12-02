@@ -1,6 +1,6 @@
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { themeColors } from '@/constants/theme';
 import { createPayPalCallbackUrls } from '@/lib/payments/paypal-callbacks';
@@ -9,6 +9,69 @@ import type { PayPalOrderResponse } from '@/services/api/types';
 export type PayPalBrowserResult = 'approved' | 'cancelled' | 'interrupted';
 
 let interruptActiveCheckout: (() => void) | null = null;
+let iosCheckoutQueue: Promise<void> = Promise.resolve();
+
+function callbackResult(url: string, orderId: string, target: 'customer' | 'driver'): PayPalBrowserResult | null {
+  try {
+    const callback = new URL(url);
+    const tokens = callback.searchParams.getAll('token');
+    if (tokens.length !== 1 || tokens[0] !== orderId) return null;
+    const destination = `${callback.protocol}//${callback.host}${callback.pathname}`;
+    const { returnUrl, cancelUrl } = createPayPalCallbackUrls(target);
+    if (destination === returnUrl) return 'approved';
+    if (destination === cancelUrl) return 'cancelled';
+  } catch {
+    // Unrelated or malformed deep links are not payment results.
+  }
+  return null;
+}
+
+function openIosPayPalBrowser(order: PayPalOrderResponse, target: 'customer' | 'driver', signal: AbortSignal): Promise<PayPalBrowserResult> {
+  return new Promise((resolve, reject) => {
+    let finished = false;
+    let nativeOpened = false;
+    const cleanup = () => {
+      signal.removeEventListener('abort', interrupt);
+      if (interruptActiveCheckout === interrupt) interruptActiveCheckout = null;
+    };
+    const finish = (result: PayPalBrowserResult) => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      resolve(result);
+    };
+    const interrupt = () => {
+      if (nativeOpened) {
+        try { WebBrowser.dismissAuthSession(); }
+        catch { /* The native sheet may already be closing. */ }
+      }
+      finish('interrupted');
+    };
+    interruptActiveCheckout = interrupt;
+    signal.addEventListener('abort', interrupt, { once: true });
+
+    // Wait for a dismissed native session to finish before opening another sheet.
+    iosCheckoutQueue = iosCheckoutQueue.then(async () => {
+      if (finished) return;
+      try {
+        const { returnUrl } = createPayPalCallbackUrls(target);
+        nativeOpened = true;
+        const result = await WebBrowser.openAuthSessionAsync(order.approvalUrl, returnUrl);
+        nativeOpened = false;
+        if (finished) return;
+        finish(result.type === 'success'
+          ? callbackResult(result.url, order.orderId, target) ?? 'interrupted'
+          : 'interrupted');
+      } catch {
+        nativeOpened = false;
+        if (finished) return;
+        finished = true;
+        cleanup();
+        reject(new Error('PayPal checkout could not open. Please try again.'));
+      }
+    });
+  });
+}
 
 // Android Custom Tabs cannot be closed programmatically through Expo SDK 54.
 // Own the callback/AppState subscriptions instead of the auth-session polyfill:
@@ -21,7 +84,8 @@ export function openPayPalBrowser(
   if (signal.aborted) return Promise.resolve('interrupted');
   interruptActiveCheckout?.();
 
-  const { returnUrl, cancelUrl } = createPayPalCallbackUrls(target);
+  if (Platform.OS === 'ios') return openIosPayPalBrowser(order, target, signal);
+
   return new Promise((resolve, reject) => {
     let finished = false;
     let leftApp = false;
@@ -43,17 +107,8 @@ export function openPayPalBrowser(
     const interrupt = () => finish('interrupted');
 
     const urlSubscription = Linking.addEventListener('url', ({ url }) => {
-      try {
-        const callback = new URL(url);
-        const destination = `${callback.protocol}//${callback.host}${callback.pathname}`;
-        // Ignore delayed callbacks from an older checkout, including cancellations.
-        const tokens = callback.searchParams.getAll('token');
-        if (tokens.length !== 1 || tokens[0] !== order.orderId) return;
-        if (destination === returnUrl) finish('approved');
-        if (destination === cancelUrl) finish('cancelled');
-      } catch {
-        // Unrelated or malformed deep links are not payment results.
-      }
+      const result = callbackResult(url, order.orderId, target);
+      if (result) finish(result);
     });
     const stateSubscription = AppState.addEventListener('change', (state) => {
       clearTimeout(returnTimer);

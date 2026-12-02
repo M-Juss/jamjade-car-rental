@@ -6,9 +6,14 @@
     "start": "expo start --android",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
+    "ios": "expo run:ios",
+    "ios:device": "expo run:ios --device",
+    "ios:standalone": "expo run:ios --device --configuration Release",
     "lint": "expo lint",
     "build:development": "npx eas-cli build --platform android --profile development",
-    "build:preview": "npx eas-cli build --platform android --profile preview"
+    "build:preview": "npx eas-cli build --platform android --profile preview",
+    "build:ios:development": "npx eas-cli build --platform ios --profile development",
+    "build:ios:preview": "npx eas-cli build --platform ios --profile preview"
   },
   "dependencies": {
     "@expo/ngrok": "^4.1.3",

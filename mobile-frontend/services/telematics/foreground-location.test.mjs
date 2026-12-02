@@ -25,7 +25,7 @@ function native(platform, changes = {}) {
   return { ...exports, get prompts() { return prompts; }, get removes() { return removes; }, get options() { return options; }, emit: (value) => callback(value) };
 }
 
-for (const platform of ['android']) {
+for (const platform of ['android', 'ios']) {
   test(`${platform}: existing foreground permission is reused and the removable watcher drops speed/heading`, async () => {
     const api = native(platform);
     await api.prepareForegroundLocation(() => true);
@@ -34,14 +34,14 @@ for (const platform of ['android']) {
     const subscription = await api.watchForegroundLocation(5, (value) => { reading = value; }, () => {});
     api.emit({ timestamp: Date.parse('2026-10-18T04:00:00Z'), coords: { latitude: 14, longitude: 121, accuracy: 5, speed: 99, heading: 50 } });
     assert.deepEqual(Object.keys(reading), ['latitude', 'longitude', 'accuracy', 'captured_at']);
-    assert.equal(api.options.timeInterval, 5000);
+    assert.equal(api.options.timeInterval, platform === 'android' ? 5000 : undefined);
     subscription.remove();
     assert.equal(api.removes, 1);
   });
 }
 
 test('disabled services, denied permission and unsupported platforms cannot start collection', async () => {
-  for (const platform of ['ios', 'web']) {
+  for (const platform of ['web', 'windows']) {
     const unsupported = native(platform);
     await assert.rejects(unsupported.prepareForegroundLocation(() => true), /Android/);
     assert.throws(() => unsupported.watchForegroundLocation(5, () => {}, () => {}), /Android/);
@@ -52,4 +52,16 @@ test('disabled services, denied permission and unsupported platforms cannot star
   const denied = native('android', { getForegroundPermissionsAsync: async () => ({ granted: false, canAskAgain: false }) });
   await assert.rejects(denied.prepareForegroundLocation(() => true), /Settings/);
   assert.equal(denied.prompts, 0);
+});
+
+for (const platform of ['android', 'ios']) test(`${platform}: cancelled preparation cannot prompt; denied access stays denied`, async () => {
+  const cancelled = native(platform, { getForegroundPermissionsAsync: async () => ({ granted: false, canAskAgain: true }) });
+  await cancelled.prepareForegroundLocation(() => false);
+  assert.equal(cancelled.prompts, 0);
+  const denied = native(platform, {
+    getForegroundPermissionsAsync: async () => ({ granted: false, canAskAgain: true }),
+    requestForegroundPermissionsAsync: async () => ({ granted: false }),
+  });
+  await assert.rejects(denied.prepareForegroundLocation(() => true), /Settings/);
+  assert.equal(denied.options, undefined);
 });

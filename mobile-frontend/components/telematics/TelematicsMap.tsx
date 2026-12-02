@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 
 import { themeColors } from '@/constants/theme';
@@ -9,7 +9,7 @@ export type TelematicsMapProps = { point: LatestLocationFix | null; recenter: nu
 export function TelematicsMap({ point, recenter }: TelematicsMapProps) {
   const map = useRef<MapView>(null);
   const [ready, setReady] = useState(false);
-  const configured = Boolean(process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY);
+  const configured = Platform.OS === 'ios' || Boolean(process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY);
   const latest = useRef(point);
   latest.current = point;
   const located = useRef(false);
@@ -30,7 +30,7 @@ export function TelematicsMap({ point, recenter }: TelematicsMapProps) {
     <Text accessibilityRole="alert" className="font-sans text-center text-body text-secondary-foreground">The map is unavailable.</Text>
   </View>;
 
-  return <MapView ref={map} provider={PROVIDER_GOOGLE} style={{ flex: 1 }}
+  return <MapView ref={map} provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} style={{ flex: 1 }}
     initialRegion={{ latitude: 14.45, longitude: 120.96, latitudeDelta: 0.3, longitudeDelta: 0.3 }}
     onMapReady={() => setReady(true)} toolbarEnabled={false} showsUserLocation={false} showsMyLocationButton={false}>
     {point ? <Marker coordinate={{ latitude: point.latitude, longitude: point.longitude }} pinColor={themeColors.primary} title="Latest GPS location" /> : null}

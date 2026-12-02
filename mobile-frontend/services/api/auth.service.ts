@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
 import { nativeRecorder } from '@/services/telematics/native-recorder';
+import { lockIosResearchRecorder } from '@/services/telematics/ios-research-recorder';
+import { lockRentalDriveMonitoring } from '@/services/telematics/rental-drive-monitoring';
 import { mapUserProfile } from './profile-mapping';
 
 import {
@@ -40,6 +42,8 @@ export async function completePasswordReset(resetId: string, resetToken: string,
 }
 
 export async function login(payload: MobileLoginPayload) {
+  if (Platform.OS === 'ios') await lockRentalDriveMonitoring();
+  await lockIosResearchRecorder();
   await nativeRecorder.lock();
   const response = await apiPost<MobileAuthResponse>('/mobile/login', {
     ...payload,
@@ -99,6 +103,8 @@ export function restoreSession() {
 }
 
 export async function logout({ revokeRemoteToken = true } = {}) {
+  try { if (Platform.OS === 'ios') await lockRentalDriveMonitoring(); } catch { /* Native lock revokes capture before cleanup. */ }
+  try { await lockIosResearchRecorder(); } catch { /* Local credentials must still clear. */ }
   // Stop/lock local capture before any network request or account transition.
   try { await nativeRecorder.lock(); } catch {
     // Native lock revokes its capture permit before file cleanup; local credentials must still clear.

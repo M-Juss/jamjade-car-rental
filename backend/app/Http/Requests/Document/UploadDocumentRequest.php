@@ -16,7 +16,7 @@ class UploadDocumentRequest extends BaseFormRequest
     protected function prepareForValidation(): void
     {
         if ($this->input('document_type') === CustomerDocument::DRIVERS_LICENSE) {
-            foreach (['full_name', 'address'] as $field) {
+            foreach (['full_name', 'address', 'dl_codes'] as $field) {
                 if (is_string($this->input($field))) {
                     $this->merge([$field => trim($this->input($field))]);
                 }
@@ -57,6 +57,7 @@ class UploadDocumentRequest extends BaseFormRequest
             'document_type' => ['required', Rule::in(CustomerDocument::ALLOWED_DOCUMENT_TYPES)],
             'full_name' => [Rule::excludeIf(! $isDriversLicense), 'required', 'string', 'max:200'],
             'address' => [Rule::excludeIf(! $isDriversLicense), 'required', 'string', 'max:500'],
+            'dl_codes' => [Rule::excludeIf(! $isDriversLicense), 'nullable', 'string', 'max:100'],
             'document_number' => [
                 Rule::requiredIf($isDriversLicense),
                 'nullable',

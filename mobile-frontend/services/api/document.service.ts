@@ -78,6 +78,7 @@ function buildDocumentBody(
     formData.append('ocr_consent', '1');
     formData.append('full_name', documents.driverLicenseFullName.trim());
     formData.append('address', documents.driverLicenseAddress.trim());
+    formData.append('dl_codes', documents.driverLicenseDlCodes?.trim() ?? '');
     formData.append('document_number', formatDriverLicenseNumber(documents.driverLicenseNumber));
     formData.append('expires_at', documents.driverLicenseExpirationDate);
     appendUpload(formData, 'front_file', documents.driverLicenseFront);

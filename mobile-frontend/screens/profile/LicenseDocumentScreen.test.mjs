@@ -9,7 +9,7 @@ const compiled = ts.transpileModule(readFileSync(new URL('./LicenseDocumentScree
 }).outputText;
 
 function screen(status, submitted = true) {
-  const document = submitted ? { fullName: 'SAMPLE CUSTOMER', address: '123 EXAMPLE ROAD', documentNumber: 'X99-11-123456', expiresAt: '2035-12-31', frontFileUrl: 'https://example.test/front.jpg', backFileUrl: 'https://example.test/back.jpg' } : null;
+  const document = submitted ? { fullName: 'SAMPLE CUSTOMER', address: '123 EXAMPLE ROAD', dlCodes: 'B, B1', documentNumber: 'X99-11-123456', expiresAt: '2035-12-31', frontFileUrl: 'https://example.test/front.jpg', backFileUrl: 'https://example.test/back.jpg' } : null;
   const customer = { submittedLicense: document, documentStatuses: { 'driver-license': status } };
   let editing = false, tree;
   const exports = {};
@@ -50,9 +50,11 @@ for (const status of ['verified', 'pending-review', 'rejected']) test(`${status}
   assert.equal(current.find('CaptureForm').length, 0);
   assert.equal(current.find('ImagePreview').length, 2);
   const details = current.find('Details')[0].props.items;
-  assert.equal(details.length, 4);
+  assert.equal(details.length, 5);
   assert.equal(details[0].value, 'SAMPLE CUSTOMER');
   assert.equal(details[1].value, '123 EXAMPLE ROAD');
+  assert.equal(details[4].label, 'DL Codes');
+  assert.equal(details[4].value, 'B, B1');
   if (status === 'pending-review') assert.equal(current.tree.props.action, undefined);
   else assert.equal(current.tree.props.action.props.label, 'Edit & resubmit');
 });
@@ -70,7 +72,8 @@ test('Edit & resubmit opens capture; Cancel restores the existing submission wit
 test('new submissions start capture and historical missing name/address are never copied from the profile', () => {
   assert.equal(screen('not-submitted', false).tree.type, 'CaptureForm');
   const current = screen('verified');
-  current.document.fullName = null; current.document.address = null; current.render();
+  current.document.fullName = null; current.document.address = null; current.document.dlCodes = null; current.render();
   assert.equal(current.find('Details')[0].props.items[0].value, '—');
   assert.equal(current.find('Details')[0].props.items[1].value, '—');
+  assert.equal(current.find('Details')[0].props.items[4].value, '—');
 });

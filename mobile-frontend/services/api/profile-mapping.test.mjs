@@ -93,6 +93,8 @@ test('sign-in, registration verification, restoration and email updates retain t
   };
   const auth = loadModule('./auth.service.ts', { './profile-mapping': mapping, '@/services/http': http, 'react-native': { Platform: { OS: 'android' } },
     '@/services/telematics/native-recorder': { nativeRecorder: { lock: async () => {} } },
+    '@/services/telematics/rental-drive-monitoring': { lockRentalDriveMonitoring: async () => {} },
+    '@/services/telematics/ios-research-recorder': { lockIosResearchRecorder: async () => {} },
   });
   const account = loadModule('./account.service.ts', { './profile-mapping': mapping, '@/services/http': http });
   const loginResult = await auth.login({});

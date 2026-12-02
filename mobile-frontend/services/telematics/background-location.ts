@@ -7,7 +7,8 @@ export const BACKGROUND_LOCATION_READINESS_TASK = 'jamjade-telematics-background
 // This definition is deliberately inert. It makes the native task infrastructure
 // available for a later active-trip phase without registering location updates,
 // collecting data, creating trips, or uploading any locations during setup.
-if (Platform.OS === 'android' && !TaskManager.isTaskDefined(BACKGROUND_LOCATION_READINESS_TASK)) {
+const supported = Platform.OS === 'android' || Platform.OS === 'ios';
+if (supported && !TaskManager.isTaskDefined(BACKGROUND_LOCATION_READINESS_TASK)) {
   TaskManager.defineTask(BACKGROUND_LOCATION_READINESS_TASK, async () => undefined);
 }
 
@@ -23,7 +24,7 @@ export async function getBackgroundLocationReadiness() {
     canAskAgain: backgroundPermission.canAskAgain,
     backgroundLocationAvailable,
     taskManagerAvailable,
-    taskDefined: Platform.OS === 'android' && TaskManager.isTaskDefined(BACKGROUND_LOCATION_READINESS_TASK),
+    taskDefined: supported && TaskManager.isTaskDefined(BACKGROUND_LOCATION_READINESS_TASK),
     platform: Platform.OS,
     checkedAt: new Date().toISOString(),
   } as const;

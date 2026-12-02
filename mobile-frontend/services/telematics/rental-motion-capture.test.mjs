@@ -8,6 +8,7 @@ import * as calibration from '../../lib/telematics/calibration.ts';
 const source = readFileSync(new URL('./rental-motion-capture.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const settings = {
+  protocolVersion: 4,
   captureSeconds: { stationary_calibration: 6, forward_calibration: 3 },
   stationaryLimits: { linearRms: 0.35, rotationPeak: 6, tiltDegrees: 10, yawDegrees: 10, maxGapMs: 500 },
   forwardLimits: { acceleration: 0.5, durationMs: 120, samples: 7, coherence: 0.9 },
@@ -43,8 +44,8 @@ function harness(step, launch, abortOnReady = false, gyro = () => 0.02, abortAt 
   vm.runInNewContext(compiled, {
     exports, setTimeout: (callback) => queueMicrotask(callback),
     require(name) {
-      if (name === 'react-native') return { AppState: { currentState: 'active', addEventListener: () => ({ remove: () => { listening = false; } }) } };
-      if (name === '@/modules/rc-recorder') return { default: recorder };
+      if (name === 'react-native') return { Platform: { OS: 'android' }, AppState: { currentState: 'active', addEventListener: () => ({ remove: () => { listening = false; } }) } };
+      if (name === '@/modules/rc-recorder/rental-motion') return { default: recorder, assertRentalMotionBuild() {} };
       if (name === '@/lib/telematics/calibration') return calibration;
       throw new Error(`Unexpected dependency: ${name}`);
     },

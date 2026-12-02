@@ -54,6 +54,8 @@ class SelfDriveVerificationController extends Controller
         $customer->load(['customerProfile', 'emergencyContacts', 'documents' => fn ($query) => $query
             ->whereIn('document_type', CustomerDocument::ALLOWED_DOCUMENT_TYPES)
             ->with(['reviewer', 'files'])]);
+        // Reuse the loaded account/profile for each document's comparison facts.
+        $customer->documents->each(fn (CustomerDocument $document) => $document->setRelation('user', $customer));
 
         return $this->success('Self-drive customer fetched successfully.', new SelfDriveCustomerResource($customer));
     }

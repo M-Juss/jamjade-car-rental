@@ -46,6 +46,7 @@ export type CustomerAddress = {
 export type CustomerDocumentUploads = {
   driverLicenseFullName: string;
   driverLicenseAddress: string;
+  driverLicenseDlCodes?: string | null;
   driverLicenseNumber: string;
   driverLicenseExpirationDate: string;
   driverLicenseFront: string;

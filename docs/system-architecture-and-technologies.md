@@ -19,7 +19,7 @@ application has its own dependencies and commands.
 ```mermaid
 flowchart TD
     W[Next.js website: Owner, Admin and Staff] -->|HTTP services; session cookies and CSRF| B[Laravel API and domain services]
-    M[Android Expo / React Native app: Customer and Driver flows] -->|HTTP services; Sanctum bearer token| B
+    M[Expo / React Native: Android maintained; iOS foundation experimental] -->|HTTP services; Sanctum bearer token| B
     R[Android Kotlin RC recorder] -->|Local Expo module interface| M
     B --> D[Relational database through Eloquent]
     B --> F[Private research files and derived artifacts]
@@ -30,10 +30,58 @@ flowchart TD
 RC research uses owner-bound mobile collection and shared Admin web review. Its native
 module and development/standalone Android builds extend the mobile codebase;
 recording a research trial does not require a rental booking.
+
+iPhone/iPad parity was reopened on 2026-12-01. The existing mobile codebase now
+declares iOS builds, native permission purpose strings and tablet support. Its
+app shell accepts iOS, maps select native Apple Maps, and PayPal selects an iOS
+native authentication session with order-bound callback verification. Android
+keeps Google Maps and Custom Tabs. No packages were added. Rental GPS now uses
+the existing Expo location/task APIs on both platforms, with iOS Always access,
+system location visibility and explicit consent/session cleanup; physical iOS
+acceptance remains pending. Full collection/upload, rental recording and calibration remain Android
+implementations; Laravel's native
+recording protocol still identifies Android sources. Full physical parity
+remains pending. The local recorder package also contains a separate iOS Swift/
+Core Motion diagnostic module for explicit, bounded sensor timing checks. It
+returns in-memory counts/gaps only and does not expose the recording module or
+upload originals. Diagnostic v2 uses a continuous clock for elapsed time, expiry
+and callback gaps, keeping sensor timestamps separate so system sleep is included.
+Diagnostic v3 adds a separately consented Core Location mode alongside motion,
+with native background-location visibility, a bounded lifetime, and count/accuracy
+summaries only. It has no coordinates, rental API calls, trip creation or upload.
+The Admin iOS research screen owns that experimental check;
+see the [native boundary](telematics-master-plan.md#bounded-ios-motion-feasibility-check--2026-12-01).
+The first ARM64 native simulator
+Release build passed and rendered the public welcome screen in the
+iOS 18.4 simulator with bundled JavaScript/assets, Xcode 16.3 and macOS 15.2;
+the operator's iOS 26.5 phone is recognized with Developer Mode enabled. This
+does not validate authenticated flows or sensor/background behavior. The ARM64
+physical-device Release build also passed free Personal Team signing and installed
+with the existing public API configuration. After developer trust, the operator
+confirmed standalone launch and a loaded vehicle catalog on the iPhone.
+Authenticated flows and other physical acceptance remain pending. See
+[platform status, source paths and gates](android-only-mobile.md#ios-foundation-and-full-parity-target--2026-12-01).
 The Android Admin collection UI also provides local setup previews for 4-seater,
 7-seater and 12+ seater vehicles. Only RC Pilot reaches the current native
 recording contract; the preview adds no real-vehicle backend/native profile.
 See the [vehicle-first UI boundary](telematics-master-plan.md#android-admin-vehicle-first-collection-ui--2026-11-15).
+
+The shared iOS rental adapter now uses Swift Core Motion behind the existing
+Customer/Driver calibration and monitoring services. Explicit protocol-5 source
+conversion feeds the same ordered 35 features and pinned Laravel forest; private
+CryptoKit/Keychain feature queues and ephemeral URLSession handle transfer. Android
+protocols remain unchanged. Backend rollout and physical acceptance remain pending;
+see the [shared iOS contract](telematics-master-plan.md#shared-ios-calibration-and-existing-model-integration--2026-12-02).
+The standalone Admin recording entry has been removed; its retained native storage
+code preserves any existing local originals.
+
+The earlier iOS Admin local recorder uses Swift Core Motion, CryptoKit AES-GCM,
+private backup-excluded files and owner-specific Keychain keys. It retains original
+iOS measurements under a distinct local protocol, marks timing/segment breaks and
+recovers authenticated prefixes without automatic resume. It uses the existing
+owner-bound research lease read; Android ingestion, rental calibration and model
+contracts remain unchanged. This pilot has no upload or web-inspection path; see
+the [iOS local recording boundary](telematics-master-plan.md#ios-local-recording-pilot-originals-gaps-and-encrypted-recovery--2026-12-02).
 
 Rental setup is a separate server-owned flow: six device checks followed by
 stationary and forward reference captures, then explicit authorized release. Owner/Staff can release both rental types; the current assigned Driver can also release an arrived, eligible With Assigned Driver rental. The captures
@@ -54,8 +102,9 @@ for runtime behavior, source paths and verification limits.
 | Web frontend | Next.js App Router composes management modules. Forms and Zod schemas provide client feedback; domain services use the shared HTTP client for Laravel requests. | [App routes](../web-frontend/src/app), [modules](../web-frontend/src/modules), [forms](../web-frontend/src/forms), [services](../web-frontend/src/services) |
 | Management dashboard | Calendar-centered Next.js module reads the shared Laravel dashboard response. `ReportService` owns calendar/receipt metrics; `DashboardOverviewService` supplies permission-scoped daily operations, balances and fleet/maintenance summaries. | [Dashboard implementation and checks](web-ui-refinement.md#calendar-centered-dashboard--2026-11-11) |
 | Management report exports | `ReportAnalyticsService` owns scoped aggregates and record queries. `ReportCsvExportService` streams one sectioned CSV for all permitted report tabs, with summaries, chart data and all matching records. Next.js requests the selected period/filters through its report service. | [Combined CSV](web-ui-refinement.md#combined-report-csv--2026-11-25) |
-| Mobile frontend | Expo Router composes Android screens; domain services isolate API calls and device behavior. The secure-storage abstraction persists authentication tokens. | [Routes](../mobile-frontend/app), [services](../mobile-frontend/services), [token storage](../mobile-frontend/services/http/auth-storage.ts) |
+| Mobile frontend | Expo Router composes shared screens; Android is maintained and iOS foundation code is experimental. Domain services isolate API calls/device behavior; the secure-storage abstraction persists authentication tokens. | [Routes](../mobile-frontend/app), [services](../mobile-frontend/services), [token storage](../mobile-frontend/services/http/auth-storage.ts) |
 | Native RC recorder | A local Expo module bridges TypeScript to Kotlin. An Android foreground service and SensorManager collect original streams into encrypted local files. Explicit upload transfers them to Laravel. | [TypeScript adapter](../mobile-frontend/services/telematics/native-recorder.ts), [Kotlin implementation](../mobile-frontend/modules/rc-recorder/android/src/main/java/com/jamjade/rcrecorder) |
+| iOS local recording pilot | A separate Swift/Core Motion module stores encrypted protocol-3 originals with CryptoKit, owner-bound Keychain keys and interrupted-prefix recovery. No upload, accepted calibration or inference. | [Native implementation](../mobile-frontend/modules/rc-recorder/ios), [service](../mobile-frontend/services/telematics/ios-research-recorder.ts) |
 
 Android PayPal checkout uses the installed `expo-web-browser` Custom Tabs API
 through [`paypal-browser.ts`](../mobile-frontend/services/payments/paypal-browser.ts),
@@ -310,3 +359,34 @@ Staff review displays them within its existing document metadata section.
 Apply `2026_11_30_000001_add_license_holder_details_to_customer_documents_table`
 before deploying the updated application code. See the
 [guided flow, source ownership, checks and physical limits](user-roles-and-access.md#guided-license-submission-and-saved-details--2026-11-30).
+
+### License OCR column recognition — 2026-12-01
+
+`LicenseOcrService` retains its plain-text fast path and retries incomplete reads
+once with Tesseract's TSV word boxes and confidence values. Both subprocesses
+share the existing 15-second budget. `LicenseOcrLayoutParser` associates printed
+headings with nearby value rows using relative geometry; bounded heading typo
+tolerance never changes customer values. Conflicting readings remain incomplete.
+The same service runs during initial extraction and final upload, preserving the
+four-field gate, request cleanup, response contract and mobile review flow.
+No dependency, schema or client change is required. See
+[implementation, verification and accuracy limits](user-roles-and-access.md#license-ocr-column-recognition--2026-12-01).
+
+### License DL Codes — 2026-12-02
+
+License extraction also returns optional `dl_codes`. A final, bounded automatic
+layout pass can read the smaller DL Codes area after the four required fields
+are complete; all OCR processes share the existing timeout. Mobile Review adds
+one editable field and the submitted viewer shows its saved value. Laravel
+validates the corrected value and stores nullable encrypted `dl_codes` on the
+license document; the Resource exposes `dlCodes` to mobile and the existing web
+Self-Drive Verification details. Historical records retain null. Apply
+`2026_12_02_000001_add_dl_codes_to_customer_documents_table` before deployment.
+See [contract and verification](user-roles-and-access.md#license-dl-codes--2026-12-02).
+
+Self-Drive Verification also shows registered identity beside submitted license
+facts. Its detail controller reuses the loaded customer/profile as each document's
+parent, filling the existing Resource's registered name, age, birthdate and
+address without additional queries. Age remains a Laravel profile calculation;
+Staff compares the two sources manually. See
+[identity comparison and checks](user-roles-and-access.md#registered-identity-comparison--2026-12-02).

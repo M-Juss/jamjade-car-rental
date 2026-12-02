@@ -16,6 +16,32 @@ use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
+it('uses an explicit iOS calibration source with the existing stationary and forward checks', function () {
+    $booking = calibrationReadyBooking();
+    $session = $booking->fresh('telematicsSetupSession')->telematicsSetupSession;
+    $permission = $session->steps()->where('step_type', 'motion_permission')->latest('id')->firstOrFail();
+    $permission->update(['evidence' => ['platform' => 'ios']]);
+    Sanctum::actingAs($booking->user);
+    $this->getJson("/api/mobile/bookings/{$booking->booking_code}/telematics-setup")->assertOk()
+        ->assertJsonPath('data.calibration.protocolVersion', 5);
+    postCalibration($booking, 'stationary_calibration')->assertUnprocessable();
+    postCalibration($booking, 'stationary_calibration', ['protocol_version' => 5])->assertUnprocessable();
+    postCalibration($booking, 'stationary_calibration', ['protocol_version' => 5, 'sensor_source' => TelematicsCalibrationService::IOS_SOURCE])
+        ->assertOk()->assertJsonPath('data.calibration.nextStep', 'forward_calibration');
+    postCalibration($booking, 'forward_calibration', ['protocol_version' => 4])->assertUnprocessable();
+    postCalibration($booking, 'forward_calibration', ['protocol_version' => 5, 'sensor_source' => TelematicsCalibrationService::IOS_SOURCE])
+        ->assertOk()->assertJsonPath('data.setup.status', 'ready_for_release');
+    expect($session->steps()->whereIn('step_type', TelematicsCalibrationService::STEPS)->latest('id')->first()->evidence)
+        ->toMatchArray(['protocol_version' => 5, 'sensor_source' => TelematicsCalibrationService::IOS_SOURCE]);
+});
+
+it('does not accept iOS provenance under Android protocol or Android permission setup', function () {
+    $booking = calibrationReadyBooking();
+    Sanctum::actingAs($booking->user);
+    postCalibration($booking, 'stationary_calibration', ['sensor_source' => TelematicsCalibrationService::IOS_SOURCE])->assertUnprocessable();
+    postCalibration($booking, 'stationary_calibration', ['protocol_version' => 5, 'sensor_source' => TelematicsCalibrationService::IOS_SOURCE])->assertUnprocessable();
+});
+
 beforeEach(function () {
     $this->seed(RoleAndPermissionSeeder::class);
     Storage::fake('local');

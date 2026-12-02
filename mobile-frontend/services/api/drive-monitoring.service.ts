@@ -1,7 +1,7 @@
 import { apiGet, apiPost } from '@/services/http';
 import { driveMonitoringBatchSchema, driveMonitoringWindowsSchema, driveMonitoringReferenceQuerySchema, startDriveMonitoringSchema, type DriveMonitoringBatch, type DriveMonitoringWindows, type StartDriveMonitoring } from '@/validation/research/drive-monitoring';
 
-export type DriveReference = { rotation_rfu: number[][]; acceleration_mean: number[]; gyroscope_mean: number[] };
+export type DriveReference = { rotation_rfu: number[][]; acceleration_mean: number[]; gyroscope_mean: number[]; sensor_source?: 'android_sensor_manager_v2' | 'ios_core_motion_canonical_v1' };
 export async function getDriveMonitoringReference(researchSessionId: string, mountVersionId: string) {
   const query = driveMonitoringReferenceQuerySchema.parse({ research_session_id: researchSessionId, mount_version_id: mountVersionId });
   return (await apiGet<{ reference_run_id: string; reference: DriveReference }>(

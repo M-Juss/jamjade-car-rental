@@ -40,6 +40,7 @@ export function LicenseDocumentScreen({ isOnboardingFlow = false }: { isOnboardi
         { label: 'Address', value: document?.address || '—' },
         { label: 'License number', value: document?.documentNumber || '—' },
         { label: 'Expiration date', value: document?.expiresAt ? formatDisplayDate(document.expiresAt) : '—' },
+        { label: 'DL Codes', value: document?.dlCodes || '—' },
       ]} /></View>
       <DocumentImagePreview label="Front" uri={document?.frontFileUrl || document?.fileUrl || ''} />
       <DocumentImagePreview label="Back" uri={document?.backFileUrl || ''} />

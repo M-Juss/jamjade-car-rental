@@ -1,5 +1,7 @@
 import { ensureMotionNotificationPermission } from './native-recorder';
-import nativeRecorder from '@/modules/rc-recorder';
+import nativeRecorder, { assertRentalMotionBuild } from '@/modules/rc-recorder/rental-motion';
+import { AppState, Platform } from 'react-native';
+import { prepareIosRentalMotion } from './ios-rental-motion-access';
 import { getRentalMotion, startRentalMotion, stopRentalMotion } from '@/services/api/rental-motion.service';
 import { getApiAuthToken } from '@/services/http/auth-token';
 import { API_BASE_URL } from '@/services/http/config';
@@ -19,8 +21,10 @@ async function transfer(owner: number, booking: string, session: string) {
   return { owner_id: String(owner), booking_code: booking, session_id: session, api_url: url.toString(), token };
 }
 export async function beginRentalDriveMonitoring(owner: number, booking: string, isCurrent: () => boolean = () => true): Promise<void> {
-  if (!nativeRecorder?.rentalMonitoringPrepare || !nativeRecorder.rentalMonitoringStart) throw new Error('Install the updated Android build to use rental motion monitoring.');
-  await ensureMotionNotificationPermission('monitoring');
+  assertRentalMotionBuild();
+  if (!nativeRecorder?.rentalMonitoringPrepare || !nativeRecorder.rentalMonitoringStart) throw new Error('Install the updated app to use rental motion monitoring.');
+  if (Platform.OS === 'ios') await prepareIosRentalMotion(isCurrent);
+  else await ensureMotionNotificationPermission('monitoring');
   if (!isCurrent()) throw new Error('Monitoring start was cancelled.');
   const previous = await rentalMotionStatus(owner);
   for (const pending of previous?.unfinished ?? []) {
@@ -30,9 +34,9 @@ export async function beginRentalDriveMonitoring(owner: number, booking: string,
   }
   if (!isCurrent()) throw new Error('Monitoring start was cancelled.');
   const clientId = await nativeRecorder.rentalMonitoringPrepare(String(owner), booking);
-  if (!isCurrent()) throw new Error('Monitoring start was cancelled.');
+  if (!isCurrent()) { await nativeRecorder.rentalMonitoringDiscardStart?.(); throw new Error('Monitoring start was cancelled.'); }
   const session = await startRentalMotion(booking, { client_session_id: clientId,
-    consent_version: 'rental-rc-motion-v1', consent: true, same_mount_confirmed: true });
+    consent_version: Platform.OS === 'ios' ? 'rental-rc-motion-ios-v1' : 'rental-rc-motion-v1', consent: true, same_mount_confirmed: true });
   if (session.status !== 'active') {
     await nativeRecorder.rentalMonitoringDiscardStart?.();
     throw new Error('The previous start was closed. Resume monitoring to try again.');
@@ -48,7 +52,7 @@ export async function beginRentalDriveMonitoring(owner: number, booking: string,
       if (status?.active && status.booking_code === booking) return;
       await new Promise(resolve => setTimeout(resolve, 200));
     }
-    throw new Error('Motion capture could not start. Check notifications and retry.');
+    throw new Error('Motion capture could not start. Check device access and retry.');
   } catch (error) {
     await nativeRecorder.rentalMonitoringStop?.();
     const pending = await rentalMotionStatus(owner).catch(() => null);
@@ -61,9 +65,9 @@ export async function beginRentalDriveMonitoring(owner: number, booking: string,
 export async function pauseRentalDriveMonitoring(): Promise<void> { await nativeRecorder?.rentalMonitoringStop?.(); }
 export async function lockRentalDriveMonitoring(): Promise<void> { await nativeRecorder?.rentalMonitoringLock?.(); }
 export async function recoverRentalDriveMonitoring(owner: number, booking: string, id: string, isCurrent: () => boolean = () => true): Promise<void> {
-  if (!nativeRecorder?.rentalMonitoringRecover) throw new Error('Install the updated Android build first.');
+  if (!nativeRecorder?.rentalMonitoringRecover) throw new Error('Install the updated app first.');
   const destination = await transfer(owner, booking, id);
-  if (!isCurrent()) return;
+  if (!isCurrent() || AppState.currentState !== 'active') return;
   await nativeRecorder.rentalMonitoringRecover(JSON.stringify(destination));
 }
 

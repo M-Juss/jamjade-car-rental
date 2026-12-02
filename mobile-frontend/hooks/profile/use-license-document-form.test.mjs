@@ -17,7 +17,7 @@ function compile(path, imports) {
 }
 const schemas = compile('../../validation/profile/license-ocr.ts', { zod });
 const flow = compile('../../lib/customer/license-document-flow.ts', { '@/validation/profile/license-ocr': schemas });
-const fields = { full_name: 'CUSTOMER SAMPLE', address: '123 EXAMPLE ROAD', document_number: 'X99-11-123456', expires_at: '2035-12-31' };
+const fields = { full_name: 'CUSTOMER SAMPLE', address: '123 EXAMPLE ROAD', document_number: 'X99-11-123456', expires_at: '2035-12-31', dl_codes: 'A, A1, B' };
 class ApiError extends Error { constructor(message, status, errors) { super(message); this.status = status; this.errors = errors; } }
 function deferred() { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; }
 
@@ -80,6 +80,7 @@ test('front scanning precedes the back, and both images are required before subm
   assert.equal(h.current.capture.step, 'back');
   assert.equal(h.values.driverLicenseFullName, fields.full_name);
   assert.equal(h.values.driverLicenseAddress, fields.address);
+  assert.equal(h.values.driverLicenseDlCodes, fields.dl_codes);
   await h.current.onSubmit();
   assert.equal(h.uploads.length, 0);
   await accept(h, 'back');
@@ -107,24 +108,29 @@ test('review fields stay editable and saved corrections are sent only after both
   await review(h);
   h.current.form.setValue('driverLicenseFullName', 'CORRECTED NAME');
   h.current.form.setValue('driverLicenseAddress', 'CORRECTED ADDRESS');
+  h.current.form.setValue('driverLicenseDlCodes', 'B, B1');
   await h.current.onSubmit();
   assert.equal(h.uploads[0][1].driverLicenseFullName, 'CORRECTED NAME');
   assert.equal(h.uploads[0][1].driverLicenseAddress, 'CORRECTED ADDRESS');
+  assert.equal(h.uploads[0][1].driverLicenseDlCodes, 'B, B1');
 });
 
 test('returning through front and back preserves images and manual corrections without rescanning unchanged bytes', async () => {
   const h = harness();
   await review(h);
   h.current.form.setValue('driverLicenseFullName', 'CORRECTED NAME');
+  h.current.form.setValue('driverLicenseDlCodes', 'B, B1');
   h.current.dispatch({ type: 'showFront' }); h.render();
   await accept(h, 'front');
   assert.equal(h.current.capture.back, 'file:///back.jpg');
   await accept(h, 'back');
   assert.equal(h.values.driverLicenseFullName, 'CORRECTED NAME');
+  assert.equal(h.values.driverLicenseDlCodes, 'B, B1');
   assert.equal(h.calls.length, 1);
   await accept(h, 'front', 'file:///replacement.jpg');
   assert.equal(h.calls.length, 2);
   assert.equal(h.values.driverLicenseFullName, fields.full_name);
+  assert.equal(h.values.driverLicenseDlCodes, fields.dl_codes);
 });
 
 for (const cancel of ['blur', 'withdraw', 'unmount']) {
@@ -156,10 +162,11 @@ test('a server scan rejection returns to the front and requires a new successful
 });
 
 test('server field errors appear on their review inputs without a duplicate dialog', async () => {
-  const h = harness({ upload: async () => { throw new ApiError('Invalid', 422, { full_name: ['Use at most 200 characters.'] }); } });
+  const h = harness({ upload: async () => { throw new ApiError('Invalid', 422, { full_name: ['Use at most 200 characters.'], dl_codes: ['Use at most 100 characters.'] }); } });
   await review(h); await h.current.onSubmit(); h.render();
   assert.equal(h.current.capture.step, 'review');
   assert.equal(h.errors.driverLicenseFullName.message, 'Use at most 200 characters.');
+  assert.equal(h.errors.driverLicenseDlCodes.message, 'Use at most 100 characters.');
   assert.equal(h.alerts.length, 0);
 });
 

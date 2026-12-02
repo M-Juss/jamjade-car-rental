@@ -8,6 +8,7 @@ import { LocationMonitoringIssue } from './location-monitoring-session';
 import { readRentalBackgroundAccess } from './background-location-access';
 
 export const RENTAL_LOCATION_TASK = 'jamjade-rental-latest-location';
+const supported = Platform.OS === 'android' || Platform.OS === 'ios';
 
 type Receiver = {
   id: number;
@@ -29,7 +30,7 @@ async function stopNative() {
 }
 
 // The session and token remain in memory. A cold/headless restart cannot resume consent.
-if (Platform.OS === 'android' && !TaskManager.isTaskDefined(RENTAL_LOCATION_TASK)) {
+if (supported && !TaskManager.isTaskDefined(RENTAL_LOCATION_TASK)) {
   TaskManager.defineTask<{ locations: Location.LocationObject[] }>(RENTAL_LOCATION_TASK, async ({ data, error }) => {
     const current = receiver;
     if (!current) { await serial(async () => { if (!receiver) await stopNative(); }).catch(() => {}); return; }
@@ -53,7 +54,7 @@ export async function prepareBackgroundCollection(isCurrent: () => boolean) {
 }
 
 export async function watchBackgroundLocation(interval: number, reading: Receiver['reading'], error: Receiver['error']) {
-  if (Platform.OS !== 'android') throw new LocationMonitoringIssue('Location sharing requires the Android app.');
+  if (!supported) throw new LocationMonitoringIssue('Location sharing requires the Android or iOS app.');
   const id = ++generation;
   await serial(async () => {
     if (generation !== id) return;
@@ -63,16 +64,22 @@ export async function watchBackgroundLocation(interval: number, reading: Receive
     try {
       await Location.startLocationUpdatesAsync(RENTAL_LOCATION_TASK, {
         accuracy: Location.Accuracy.High,
-        timeInterval: interval * 1000,
         distanceInterval: 0,
         deferredUpdatesInterval: interval * 1000,
         deferredUpdatesDistance: 0,
-        foregroundService: {
-          notificationTitle: 'JamJade location sharing',
-          notificationBody: 'Sharing your latest rental location. Open Telematics to stop.',
-          notificationColor: themeColors.primary,
-          killServiceOnDestroy: true,
-        },
+        ...(Platform.OS === 'ios' ? {
+          activityType: Location.ActivityType.AutomotiveNavigation,
+          showsBackgroundLocationIndicator: true,
+          pausesUpdatesAutomatically: false,
+        } : {
+          timeInterval: interval * 1000,
+          foregroundService: {
+            notificationTitle: 'JamJade location sharing',
+            notificationBody: 'Sharing your latest rental location. Open Telematics to stop.',
+            notificationColor: themeColors.primary,
+            killServiceOnDestroy: true,
+          },
+        }),
       });
     } catch (failure) {
       if (receiver?.id === id) receiver = null;
@@ -90,6 +97,6 @@ export async function watchBackgroundLocation(interval: number, reading: Receive
 export function stopBackgroundCollection() {
   receiver = null;
   generation++;
-  if (Platform.OS !== 'android') return Promise.resolve();
+  if (!supported) return Promise.resolve();
   return serial(stopNative);
 }

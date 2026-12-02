@@ -1,10 +1,79 @@
 # JamJade Mobile
 
-Android-only Expo application for Customers and assigned Drivers using the JamJade Laravel API. iOS and mobile-browser targets are retired; the separate Next.js management website remains supported. See [Android-only mobile scope](../docs/android-only-mobile.md).
+Expo application for Customers and assigned Drivers using the JamJade Laravel API. Android remains maintained; the iPhone/iPad parity target was reopened on 2026-12-01. iOS native Release compilation passed and the public welcome screen launched in the simulator; maps, checkout and other flows remain experimental until physical acceptance. Mobile-browser support remains retired; the separate Next.js management website remains supported. See [mobile platform scope](../docs/android-only-mobile.md).
 
 Use the repository [documentation map](../docs/README.md) to locate the current
 booking, delivery, verification, geofence, and telematics contracts before
 changing a cross-application flow.
+
+## iOS development status
+
+Shared iOS calibration and rental motion now reuse the existing model and screens.
+Protocol 5 declares canonical Core Motion input; Android retains protocol 4.
+Encrypted feature transfer is separate from the old local-original pilot, whose
+standalone screen entry is removed. Hosted API rollout and physical acceptance
+remain pending; see the [shared iOS contract](../docs/telematics-master-plan.md#shared-ios-calibration-and-existing-model-integration--2026-12-02).
+
+The source now declares iOS and tablet builds and uses native Apple Maps on iOS;
+only Android needs the Google Maps SDK key. The iOS PayPal adapter validates the
+native browser's returned order/callback and supports interruption/retry. The shared
+native rental calibration/model adapter is implemented with pending physical
+acceptance. Historical local-original pilot files remain preserved; they are not
+part of this rental feature-transfer contract.
+The consented iOS rental GPS adapter is implemented with platform-specific permissions and system visibility, while native
+resume/calibration prerequisites and physical GPS acceptance remain pending. See
+the [GPS implementation and limits](../docs/telematics-master-plan.md#ios-rental-gps-adapter--2026-12-01).
+The iOS Admin research screen provides consented 60-second native timing checks
+with Motion only or GPS + motion, plus a separate 10-minute GPS + motion action.
+GPS modes require Always location access and report counts/accuracy without
+retaining coordinates. These diagnostics save/upload no raw readings and do not
+enable research recording or calibration. See the [diagnostic scope and physical test](../docs/telematics-master-plan.md#bounded-ios-motion-feasibility-check--2026-12-01).
+See the [full parity gates and current checks](../docs/android-only-mobile.md#ios-foundation-and-full-parity-target--2026-12-01).
+
+The current local toolchain is Xcode 16.3 with the iOS 18.4 simulator on Sequoia
+15.2. macOS is intentionally not upgraded. Installation, standalone launch and
+public vehicle browsing were confirmed on the iPhone 14 Pro Max running iOS 26.5.
+If Xcode is installed on the
+Desktop and Command Line Tools remain the system default, select the full Xcode
+for the terminal before preparing/building the generated project:
+
+```bash
+export DEVELOPER_DIR="$HOME/Desktop/Xcode.app/Contents/Developer"
+export LANG=en_US.UTF-8
+export LC_ALL=en_US.UTF-8
+npx expo prebuild --platform ios --no-install
+npm run ios:device
+```
+
+Adjust `DEVELOPER_DIR` if Xcode is moved. Apple Account signing is needed for
+physical-device testing, not simulator builds. See the platform guide for the
+remaining parity gates and current native build/launch evidence.
+
+The iOS adapter's native clock/statistics regression can run on the Mac:
+
+```bash
+sh modules/rc-recorder/ios-tests/run.sh
+```
+
+The first simulator Release build launched with bundled JavaScript/assets and
+no Metro. The physical-device Release build also passed free Personal Team
+signing and installed with the existing HTTPS API configuration. After trusting
+the developer entry in iPhone Settings → General → VPN & Device Management, the
+operator confirmed standalone launch and a loaded vehicle catalog. Authenticated
+flows and other physical acceptance remain pending; these checks do not establish
+native GPS/motion parity.
+
+`npm run ios` targets a simulator by default. `npm run ios:standalone` creates a
+local Release build with JavaScript/assets bundled, so Metro is not needed after
+installation. A free Apple Account can sign limited local test devices through
+Xcode, with seven-day provisioning. EAS `build:ios:development` and
+`build:ios:preview` use the existing internal profiles and require paid Apple
+signing plus registered devices. The `ios-simulator` EAS profile cannot be
+installed on an iPhone. Neither approach requires App Store publication.
+
+For an installed build configure a reachable HTTPS Laravel API ending in `/api`.
+Do not uninstall/clear device data as routine build maintenance. A JavaScript
+export or successful signing is not physical calibration/background acceptance.
 
 ## Setup
 
@@ -201,7 +270,7 @@ The splash plugin uses the same solid-blue JamJade logo as the website header on
 
 `web-frontend/public/JamJadeLogo-solid.png` is the branding source. Website headers, login, footer, mobile headers, and booking PDFs use that artwork. Run `npm run branding:sync` from `web-frontend/` after updating it to copy the mobile and backend PDF logos and export the browser favicon, Apple touch icon, opaque app icon, and Android adaptive/themed icon layers. It uses the image tooling already installed with Next.js, applies the web primary color, and preserves the artwork's silhouette, transparency, and proportions.
 
-`app.json` references the mobile icon and splash exports. Android uses a white background and a transparent foreground with padding for launcher masks; the launcher determines the outer icon shape. The monochrome layer preserves the same silhouette for themed icons. The shared sync command still creates website favicon and Apple touch-icon assets for the separate Next.js website. Native icon and splash changes require rebuilding the Android app. If a generated `android/` project exists, synchronize it with `npx expo prebuild --platform android --no-install` before the next native build; do not use a destructive clean as routine maintenance. Expo SDK 54 can recreate an iOS launch script during generation; run `npm pkg delete scripts.ios scripts.web` afterward and review the package diff.
+`app.json` references the mobile icon and splash exports. Android uses a white background and a transparent foreground with padding for launcher masks; the launcher determines the outer icon shape. The monochrome layer preserves the same silhouette for themed icons. The shared sync command still creates website favicon and Apple touch-icon assets for the separate Next.js website. Native icon and splash changes require a new native build. Synchronize the applicable generated project with `npx expo prebuild --platform android --no-install` or `npx expo prebuild --platform ios --no-install` before building; do not use a destructive clean as routine maintenance. Preserve the maintained Android/iOS scripts and remove only an unintended browser script with `npm pkg delete scripts.web`.
 
 ## Settlement Payments
 

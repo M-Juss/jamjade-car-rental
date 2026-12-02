@@ -1,5 +1,11 @@
 # Project status and roadmap
 
+The shared iOS calibration/monitoring integration now uses the existing frozen
+35-feature model through the Customer/Driver workflow. Protocol 5 explicitly
+identifies canonical Core Motion; Android protocols remain unchanged. Backend
+rollout and physical acceptance remain pending. See the
+[shared integration contract](telematics-master-plan.md#shared-ios-calibration-and-existing-model-integration--2026-12-02).
+
 Last reconciled for telematics: **2026-11-10**. Phase 1 definitions are complete;
 **Phase 2 pilot collection is implemented** in native/mobile/Laravel code, with
 Collect/Recordings, durable sessions/mount versions, consented bounded setup evidence,
@@ -78,9 +84,40 @@ The [deployment guide](deployment-berrypanel.md) records setup and pending host
 capabilities; this is not a completed public deployment.
 
 JamJade uses Laravel for its authoritative API/domain layer, Next.js for Admin/Staff
-management, and an Android-only Expo app for Customers and assigned Drivers.
-iOS and mobile-browser targets are retired; the Next.js website remains supported.
-See [Android-only scope](android-only-mobile.md).
+management, and an Expo app for Customers and assigned Drivers. Android remains
+maintained. Full iPhone/iPad parity was reopened on 2026-12-01; initial iOS
+configuration, native map-provider selection and a PayPal browser adapter are
+implemented in source. An ARM64 native Release build installed and rendered the
+public welcome screen in the iOS 18.4 simulator using Xcode 16.3 on the unchanged
+Sequoia 15.2 host. The iPhone 14 Pro Max on iOS 26.5 is recognized with Developer
+Mode enabled. The physical-device Release build then passed free Personal Team
+signing and installed with the existing public API configuration. After developer
+trust, the operator confirmed standalone launch and a loaded vehicle catalog on
+the iPhone. Authenticated and other functional acceptance remains pending.
+The iOS foreground/background GPS adapter is implemented with 93 focused checks;
+physical permission/lifecycle acceptance remains pending. Shared native iOS rental
+calibration and model feature transfer are now implemented using protocol 5 and
+the existing forest. Hosted contract rollout and physical rental/model acceptance
+remain pending. The earlier local-original pilot's standalone UI was removed;
+existing encrypted files are preserved. Mobile-browser
+support remains retired; the Next.js website
+remains supported. See [mobile platform scope](android-only-mobile.md).
+
+The first iPhone motion diagnostic produced operator-reported samples on all
+three channels through a 20-second lock interval. Its original awake-time clock
+limits that result to availability evidence. Diagnostic v2 corrected elapsed/gap
+timing to include system sleep. The operator's completed 60-second repeat reported
+1,547 samples per channel and approximately 29.2-second delivery gaps, so
+motion-only background continuity is not verified. The separately consented
+Diagnostic v3 GPS + motion check subsequently completed 60 seconds with
+3,007–3,008 samples per motion channel, 35 ms maximum motion gaps, no motion gaps
+over 250 ms and 29 background GPS fixes. This verifies the bounded combined-mode
+delivery check on this phone. The subsequent 10-minute run delivered about
+49.8 motion samples/second but reported three motion gaps over 250 ms, the largest
+about 1.68 seconds; GPS delivered 441 background fixes with an 8.063-second largest
+gap. Sustained combined delivery is observed, with interruption handling,
+recording and calibration acceptance still pending. See
+the [central guide](telematics-master-plan.md#diagnostic-v3-explicit-gps--motion-comparison--2026-12-02).
 
 The capstone's agreed telematics direction is an RC-validated motion-classification
 prototype: reliable collection, inspectable raw/processed recordings, supervised

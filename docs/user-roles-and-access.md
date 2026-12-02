@@ -1159,3 +1159,149 @@ message or consented image was supplied for diagnosis. Real-license layout and
 OCR accuracy acceptance remain pending. The current strict parser can reject
 clear images when Tesseract's text layout does not match its field patterns;
 no parser accuracy improvement is claimed by the UI change.
+
+### License OCR column recognition — 2026-12-01
+
+A consented local image reproduced the reported rejection: the existing plain-text
+parser found the number but could not associate the name, address and expiration
+date with their printed headings. Security-pattern artifacts damaged headings
+and mixed unrelated column text into Tesseract's line output.
+
+`backend/app/Services/LicenseOcrService.php` now retains the existing plain-text
+fast path and makes one TSV fallback pass only when a required field is missing
+or ambiguous. Both host processes use English/PSM 6 and share the existing
+15-second timeout budget; a complete first pass launches no retry. Engine failures
+still return the safe 503 response. Successful but incomplete/ambiguous reads
+still return 422 and require another front image.
+
+`backend/app/Support/LicenseOcrLayoutParser.php` reads bounded, page-one TSV word
+boxes in memory. Ordered name-part headings, Address and the expiration heading
+anchor nearby value rows. Relative positions, subsequent field headings,
+word-size limits and separated text clusters exclude neighboring columns and
+portrait/security artifacts. Small spelling errors are tolerated only in known
+printed headings. Selected value words require minimum confidence 35 and mean
+confidence 60; the major heading anchors require 60. These are conservative
+heuristics, not calibrated accuracy scores. Numbers retain the exact existing
+format, dates must be calendar-valid and year-first, and no character substitution
+is performed in customer values. Different candidates within or between passes
+remain ambiguous rather than choosing one.
+
+The extraction API and final-upload recheck use the same service. All four fields
+remain mandatory before advancing, corrections remain available at Review, and
+only a successful final submission becomes Pending. Existing consent, throttling,
+temporary-image cleanup, private response headers and persistence behavior are
+unchanged. No new dependency, environment variable, migration, mobile API contract
+or APK rebuild is required. Raw text/geometry remain private and transient; the
+supplied image and its identity values were not added to source or fixtures.
+
+Verification uses entirely synthetic TSV in
+`backend/tests/Support/LicenseOcrLayoutFixture.php`, with parser regressions in
+`backend/tests/Unit/LicenseOcrLayoutParserTest.php` and API/submission cases in
+`backend/tests/Feature/Api/Mobile/LicenseOcrTest.php` and
+`LicenseSubmissionDetailsTest.php`. The focused run passed 61 tests / 211
+assertions, covering damaged headings, multiline addresses, neighboring columns,
+relative scaling, low-confidence values, invalid dates, conflicting readings,
+malformed output, fallback failure, request cleanup and final Pending submission.
+The real local Tesseract 5.5.4 check read all four fields from the supplied image
+in approximately one second, preserving the original and creating no document
+record. The connected Android phone, development API and Metro were reachable.
+The completed backend suite passed 1,635 tests / 12,388 assertions. Scoped Pint
+and `git diff --check` passed; global Pint still reports only the pre-existing
+formatting issue in
+`backend/database/migrations/2026_11_11_210000_add_owner_and_admin_invitations.php`.
+
+This validates one supplied front image and synthetic failure cases. Other card
+layouts, glare, rotation and device capture conditions still need physical
+acceptance; readable suggestions may need manual correction at Review. Interactive
+front/back/review/submit testing of this fix on Android remains pending.
+
+### License DL Codes — 2026-12-02
+
+DL Codes is an optional license document fact. Initial extraction attempts to
+transcribe the explicitly labelled codes from plain text or the existing word-box
+fallback. When the four required fields are complete but codes remain unreadable,
+one optional PSM 3 automatic-layout pass reads only code candidates. It shares the
+existing 15-second deadline, preserves conflicting candidates as uncertain and
+does not turn an otherwise complete scan into an error when unavailable. Printed
+codes are not repaired with guessed letters/digits. This transcribes the document;
+it does not implement a vehicle-category eligibility policy.
+
+The existing Front → Back → Review form adds **DL Codes (optional)** using the
+existing `FormInput`. OCR fills it when available; customers can correct or enter
+it manually. Unchanged accepted front images preserve corrections, while a new
+front resets the draft from its scan. The four required OCR fields remain name,
+address, number and expiration. Missing codes alone never block scanning or final
+submission. The submitted mobile viewer and web Self-Drive Verification document
+details display the saved codes, using an empty marker for historical/missing data.
+
+`UploadDocumentRequest` accepts license-only `dl_codes` as an optional nullable
+string, trims it and limits it to 100 Unicode characters. Other document types
+exclude the field. Mobile `documentVerificationSchema` and
+`getCustomerDocumentSchema('driver-license')` mirror those client-verifiable rules;
+the document service maps `driverLicenseDlCodes` to `dl_codes`, and server field
+errors map back to that input. No allowed-code enum or extra manual-entry format
+restriction is imposed. The final front-image recheck still requires the original
+four fields before persistence.
+
+`2026_12_02_000001_add_dl_codes_to_customer_documents_table` adds nullable TEXT;
+`CustomerDocument` encrypts it like name/address and `DocumentVerificationService`
+saves the corrected submitted value, normalizing blanks to null. `DocumentResource`
+returns `dlCodes`. Mobile API types/customer-store hydration and the web verification
+types/service carry it to their existing details layouts. Existing rows are not
+backfilled. No package, native permission or APK rebuild is added.
+
+Verification: the full backend suite passed 1,653 tests / 12,439 assertions.
+The 79 focused backend tests / 262 assertions passed, covering labelled
+code extraction, low confidence, conflicts, optional-pass failure/timeout,
+corrected encrypted persistence, nullable historical records, validation and
+exclusion from other document types. The 28 focused mobile checks cover mapping,
+manual corrections, unchanged-image reuse, field errors, optional values and
+Unicode length limits; the web verification mapping regression passed. Both
+frontends passed lint and TypeScript; the web production build and Android export
+passed. Changed PHP files passed scoped Pint; global Pint still reports only the
+pre-existing invitation-migration formatting issue noted above. The targeted
+migration was applied to the local development database.
+
+A private local Tesseract check on the supplied image read all five fields,
+including four DL Codes, in approximately 1.6 seconds. Only presence/count/timing
+were reported; no identity text or image fixture was saved and the original file
+was unchanged. This is one-image acceptance, not a general accuracy measurement.
+Interactive Android form/verification acceptance remains pending: the Android
+phone was disconnected and the earlier development servers were no longer
+running at the final device check. Native/iOS parity is not established by these
+JavaScript and export checks.
+
+### Registered identity comparison — 2026-12-02
+
+The Self-Drive Verification license section now places **Registered details**
+beside **License details** using the existing responsive metadata layout. The
+registered group shows the account name, current age, registered birthdate and
+profile address. The license group shows the submitted name, address, number,
+expiration and DL Codes, followed by the existing front/back viewers. Small
+screens stack the groups; missing facts show an empty marker. Registered age is
+calculated from the profile birthdate by Laravel; license birthdate/age OCR is
+not added by this change, and Staff can compare the displayed birthdate with the
+license image. Comparison is manual and does not change approval or eligibility.
+
+`SelfDriveVerificationController::show` now attaches the already-loaded customer
+and profile to each document's `user` relation before serialization. Previously,
+the existing `DocumentResource.customer` shape could be null on this route because
+the inverse relation was not hydrated. Reusing the loaded parent supplies its
+name, age, birthdate and address without another query per document. No request,
+schema, response-key or mobile contract changes are required. Registered facts
+remain separate from the editable, encrypted submitted license facts.
+
+Sources: `backend/app/Http/Controllers/Web/Admin/SelfDriveVerificationController.php`,
+`backend/app/Http/Resources/DocumentResource.php`, and
+`web-frontend/src/modules/management/verification/VerificationModule.tsx`.
+The completed backend suite passed 1,655 tests / 12,453 assertions.
+The backend review regressions verify Staff access, correct registered age and
+address, distinct submitted identity, nullable profile facts and unchanged
+document state. The web service regression verifies independent profile/license
+mapping, including age and birthdate. The focused backend run passed 17 tests /
+156 assertions; scoped Pint and `git diff --check` passed. Web lint, TypeScript,
+the service regression and production build passed. Synthetic component renders
+confirmed the populated and missing-profile groups keep registered and license
+values separate; these are not live browser or responsive-layout acceptance.
+Global Pint still reports the same unrelated invitation-migration formatting
+issue. Live browser comparison and physical document review remain pending.

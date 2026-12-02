@@ -44,6 +44,7 @@ export const emptyCustomerAddress: CustomerAddress = {
 const emptyDocuments = {
   driverLicenseFullName: '',
   driverLicenseAddress: '',
+  driverLicenseDlCodes: '',
   driverLicenseNumber: '',
   driverLicenseExpirationDate: '',
   driverLicenseFront: '',
@@ -244,6 +245,7 @@ function getDocumentUploadValues(document: MobileDocument): Partial<DocumentVeri
     return {
       driverLicenseFullName: document.fullName ?? '',
       driverLicenseAddress: document.address ?? '',
+      driverLicenseDlCodes: document.dlCodes ?? '',
       driverLicenseNumber: document.documentNumber ?? '',
       driverLicenseExpirationDate: document.expiresAt ?? '',
       driverLicenseFront: needsReplacement ? '' : frontUrl,

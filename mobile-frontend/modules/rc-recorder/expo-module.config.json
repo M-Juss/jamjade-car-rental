@@ -1,1 +1,1 @@
-{"platforms":["android"],"android":{"modules":["com.jamjade.rcrecorder.RcRecorderModule"]}}
+{"platforms":["android","ios"],"android":{"modules":["com.jamjade.rcrecorder.RcRecorderModule"]},"ios":{"modules":["IosMotionCheckModule","IosResearchRecorderModule","IosMotionRuntimeModule"]}}

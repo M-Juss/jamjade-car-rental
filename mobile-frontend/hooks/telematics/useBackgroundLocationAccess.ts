@@ -1,6 +1,7 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import { isLocationForeground } from '@/lib/telematics/location-monitoring';
 
 import { prepareRentalBackgroundAccess, readRentalBackgroundAccess, type BackgroundAccess } from '@/services/telematics/background-location-access';
 
@@ -41,7 +42,7 @@ export function useBackgroundLocationAccess(ensureAvailable: () => Promise<boole
     working.current = true;
     setBusy(true);
     setError(null);
-    const isCurrent = () => generation.current === current && AppState.currentState === 'active';
+    const isCurrent = () => generation.current === current && isLocationForeground(AppState.currentState, Platform.OS);
     try {
       if (!await eligible.current()) {
         if (isCurrent()) setError('Background access is unavailable for this rental.');

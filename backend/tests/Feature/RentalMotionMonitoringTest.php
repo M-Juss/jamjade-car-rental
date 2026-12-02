@@ -76,6 +76,28 @@ it('requires release, RC mode, fresh motion consent and unchanged mount confirma
     expect(DriveMonitoringSession::count())->toBe(0);
 });
 
+it('uses the existing pinned forest and trip with iOS-specific motion consent', function () {
+    $reference = [...$this->reference, 'sensor_source' => TelematicsCalibrationService::IOS_SOURCE];
+    app()->instance(RentalMotionReferenceService::class, Mockery::mock(RentalMotionReferenceService::class)
+        ->shouldReceive('reference')->andReturn($reference)->getMock());
+    $this->postJson($this->url.'/start', $this->input)->assertUnprocessable();
+    expect(DriveMonitoringSession::count())->toBe(0);
+    $input = [...$this->input, 'consent_version' => 'rental-rc-motion-ios-v1'];
+    $id = $this->postJson($this->url.'/start', $input)->assertOk()
+        ->assertJsonPath('data.runtime_reference.sensor_source', TelematicsCalibrationService::IOS_SOURCE)
+        ->assertJsonPath('data.model_sha256', RcDemoInferenceService::MODEL_SHA256)->json('data.id');
+    $this->postJson($this->url.'/start', $input)->assertOk()->assertJsonPath('data.id', $id);
+    $this->postJson($this->url.'/start', $this->input)->assertConflict();
+    expect($this->booking->telematicsTrips()->count())->toBe(1)
+        ->and(DriveMonitoringSession::sole()->consent_version)->toBe('rental-rc-motion-ios-v1');
+});
+
+it('does not use iOS consent to start motion with Android calibration', function () {
+    $this->postJson($this->url.'/start', [...$this->input, 'consent_version' => 'rental-rc-motion-ios-v1'])
+        ->assertUnprocessable();
+    expect(DriveMonitoringSession::count())->toBe(0);
+});
+
 it('starts motion before any GPS fix and lets GPS join the same trip later', function () {
     $this->trip->delete();
     $id = $this->postJson($this->url.'/start', $this->input)->assertOk()->json('data.id');
@@ -274,6 +296,25 @@ it('refuses to silently reinterpret legacy Expo calibration as native rental ali
     expect(fn () => (new RentalMotionReferenceService)->reference(new TelematicsSetupSession))
         ->toThrow(ValidationException::class);
 });
+
+it('reuses the rental frame for declared iOS source and rejects mixed phone calibration', function (bool $mixed) {
+    $this->mock(TelematicsCalibrationService::class)->shouldReceive('projection')->once()->andReturn([
+        'profile' => ['id' => 'rc_demo'], 'parkedAcceleration' => [0, 0, 9.80665],
+        'reference' => ['down' => [0, 0, -1], 'forward' => [0, 1, 0]],
+    ])->getMock()->shouldReceive('latestSteps')->once()->andReturn(collect([
+        'stationary_calibration' => new TelematicsSetupStep(['evidence' => ['protocol_version' => 5,
+            'sensor_source' => TelematicsCalibrationService::IOS_SOURCE, 'rotation_mean_x' => 0, 'rotation_mean_y' => 0, 'rotation_mean_z' => 0]]),
+        'forward_calibration' => new TelematicsSetupStep(['evidence' => ['protocol_version' => $mixed ? 4 : 5,
+            'sensor_source' => TelematicsCalibrationService::IOS_SOURCE]]),
+    ]));
+    if ($mixed) {
+        expect(fn () => (new RentalMotionReferenceService)->reference(new TelematicsSetupSession))->toThrow(ValidationException::class);
+    } else {
+        $result = (new RentalMotionReferenceService)->reference(new TelematicsSetupSession);
+        expect($result['sensor_source'])->toBe(TelematicsCalibrationService::IOS_SOURCE)
+            ->and($result['rotation_rfu'])->toBe([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+    }
+})->with([false, true]);
 
 it('shows trip-scoped driving events to authorized fleet viewers without exposing feature receipts', function () {
     $id = $this->postJson($this->url.'/start', $this->input)->assertOk()->json('data.id');

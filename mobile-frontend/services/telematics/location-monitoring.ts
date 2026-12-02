@@ -1,5 +1,6 @@
 import { pauseRentalDriveMonitoring } from './rental-drive-monitoring';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import { isLocationForeground } from '@/lib/telematics/location-monitoring';
 
 import { getLocationMonitoring, pauseLocationMonitoring, startLocationMonitoring, updateLatestLocation } from '@/services/api/location-monitoring.service';
 import { prepareForegroundLocation, watchForegroundLocation } from './foreground-location';
@@ -22,7 +23,7 @@ export const locationMonitoring = new LocationMonitoringSession({
   cleanup: stopBackgroundCollection,
   onRentalUnavailable: stopMotion,
   connected: getNetworkReadiness,
-  foreground: () => AppState.currentState === 'active',
+  foreground: () => isLocationForeground(AppState.currentState, Platform.OS),
   now: Date.now,
 });
 

@@ -316,6 +316,27 @@ device. Live sandbox approval/cancellation/retry, Chrome task behavior, small/la
 screen layout and physical Android callback timing remain unverified. No payment
 was created or captured during these checks.
 
+### iOS PayPal browser adapter — 2026-12-01
+
+As part of the reopened iPhone/iPad parity target, the same
+`mobile-frontend/services/payments/paypal-browser.ts` service now selects the
+SDK 54 native `openAuthSessionAsync` session on iOS while retaining Android
+Custom Tabs. The native result is checked against the exact Customer/Driver
+callback path and a single current-order token. Invalid/stale results and native
+sheet dismissal are interruptions, preserving the existing retry/capture rules.
+Screen exit dismisses the iOS session; a serial queue waits for its native close
+before opening another. iOS does not use Android browser discovery or the
+Android AppState return timer. The existing hook, Laravel callbacks, Form Requests,
+capture verification and abandonment contracts are unchanged.
+
+Verification: all 26 focused browser/checkout lifecycle checks passed, including
+iOS approval/cancellation, invalid callbacks, launch failure/retry, replacement,
+queued cancellation and screen exit. Mobile lint, TypeScript and Android/iOS
+JavaScript exports passed; Expo Doctor passed 18/18. Full mobile Node checks
+passed 431/432, with the unchanged vehicle-image mapping-count failure. Full
+Xcode/native compilation and live iPhone PayPal acceptance remain pending. No
+payment was created/captured. See [platform prerequisites and parity gates](android-only-mobile.md#ios-foundation-and-full-parity-target--2026-12-01).
+
 ### Remaining balance restrictions
 
 An unresolved Customer-responsible balance blocks only creation of a new booking. The Customer can still authenticate, browse, inspect bookings/notifications, and pay. It does not cancel unrelated future bookings.

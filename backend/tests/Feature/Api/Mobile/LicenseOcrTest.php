@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use Tests\Support\LicenseOcrLayoutFixture;
 
 uses(RefreshDatabase::class);
 
@@ -34,7 +35,7 @@ it('requires authentication and customer authorization', function () {
 
 it('returns suggestions without saving documents or raw text and removes the request image', function () {
     Sanctum::actingAs(documentCustomerUser());
-    Process::fake(['*' => Process::result(output: "LICENSE NO. X99-11-000001\nEXPIRATION DATE 2035-12-31\nFull Name: CUSTOMER SAMPLE\nAddress: 123 EXAMPLE ROAD\nNationality: PHL")]);
+    Process::fake(['*' => Process::result(output: "LICENSE NO. X99-11-000001\nEXPIRATION DATE 2035-12-31\nFull Name: CUSTOMER SAMPLE\nAddress: 123 EXAMPLE ROAD\nNationality: PHL\nDL Codes: A, A1, B")]);
     $payload = licenseOcrPayload();
     $path = $payload['document']->getRealPath();
     $this->postJson('/api/mobile/documents/license-extraction', $payload)->assertOk()
@@ -42,11 +43,13 @@ it('returns suggestions without saving documents or raw text and removes the req
         ->assertJsonPath('data.fields.expires_at', '2035-12-31')
         ->assertJsonPath('data.fields.full_name', 'CUSTOMER SAMPLE')
         ->assertJsonPath('data.fields.address', '123 EXAMPLE ROAD')
+        ->assertJsonPath('data.fields.dl_codes', 'A, A1, B')
         ->assertJsonMissingPath('data.text')->assertHeader('Cache-Control', 'no-store, private');
     expect(file_exists($path))->toBeFalse();
     $this->assertDatabaseCount('customer_documents', 0);
     $this->assertDatabaseCount('document_privacy_acceptances', 0);
     Process::assertRan(fn ($process) => $process->timeout === 15 && $process->command[2] === 'stdout');
+    Process::assertRanTimes(fn () => true, 1);
 });
 
 it('requires consent and rejects unsupported or oversized images before OCR', function (string $invalid) {
@@ -70,6 +73,98 @@ it('requires consent and rejects unsupported or oversized images before OCR', fu
     $this->postJson('/api/mobile/documents/license-extraction', $payload)->assertUnprocessable();
     Process::assertNothingRan();
 })->with(['consent', 'notice', 'pdf', 'large', 'dimensions']);
+
+it('uses one private layout retry when plain text cannot associate the columns', function () {
+    Sanctum::actingAs(documentCustomerUser());
+    Process::fake(['*' => Process::sequence()
+        ->push(Process::result(output: 'X99-11-000001'))
+        ->push(Process::result(output: LicenseOcrLayoutFixture::tsv()))]);
+    $payload = licenseOcrPayload();
+    $path = $payload['document']->getRealPath();
+    $this->postJson('/api/mobile/documents/license-extraction', $payload)->assertOk()
+        ->assertJsonPath('data.fields.document_number', 'X99-11-000001')
+        ->assertJsonPath('data.fields.expires_at', '2035-12-31')
+        ->assertJsonPath('data.fields.full_name', 'SAMPLE, CUSTOMER SECOND TEST')
+        ->assertJsonPath('data.fields.address', '123 EXAMPLE ROAD SAMPLE CITY 1000')
+        ->assertJsonPath('data.fields.dl_codes', 'A, A1, B, B1')
+        ->assertJsonMissingPath('data.text')->assertHeader('Cache-Control', 'no-store, private');
+    Process::assertRanTimes(fn () => true, 2);
+    Process::assertRan(fn ($process) => end($process->command) === 'tsv' && $process->timeout > 0 && $process->timeout < 15);
+    expect(is_file($path))->toBeFalse();
+    $this->assertDatabaseCount('customer_documents', 0);
+    $this->assertDatabaseCount('document_privacy_acceptances', 0);
+});
+
+it('preserves conflicting readings from either pass instead of accepting a layout candidate', function (string $text) {
+    Sanctum::actingAs(documentCustomerUser());
+    Process::fake(['*' => Process::sequence()
+        ->push(Process::result(output: $text))
+        ->push(Process::result(output: LicenseOcrLayoutFixture::tsv()))]);
+    $this->postJson('/api/mobile/documents/license-extraction', licenseOcrPayload())
+        ->assertUnprocessable()->assertJsonValidationErrors('document');
+})->with([
+    'different pass number' => 'X99-11-000002',
+    'initial number conflict' => 'X99-11-000001 X99-11-000002',
+    'different pass name' => 'FULL NAME: OTHER SAMPLE',
+    'initial name conflict' => "NAME: FIRST SAMPLE\nNAME: SECOND SAMPLE",
+    'different pass address' => 'ADDRESS: 456 DIFFERENT STREET',
+    'initial address conflict' => "ADDRESS: FIRST ROAD\nADDRESS: SECOND ROAD",
+    'different pass date' => 'EXPIRATION DATE: 2036-01-01',
+    'initial date conflict' => 'EXPIRATION DATE: 2035-12-31 EXPIRATION DATE: 2036-01-01',
+]);
+
+it('handles a failed layout retry without exposing diagnostics and removes the upload', function () {
+    Sanctum::actingAs(documentCustomerUser());
+    Process::fake(['*' => Process::sequence()
+        ->push(Process::result(output: 'X99-11-000001'))
+        ->push(Process::result(errorOutput: 'sensitive diagnostics', exitCode: 1))]);
+    $payload = licenseOcrPayload();
+    $path = $payload['document']->getRealPath();
+    $this->postJson('/api/mobile/documents/license-extraction', $payload)
+        ->assertStatus(503)->assertDontSee('sensitive');
+    expect(is_file($path))->toBeFalse();
+});
+
+it('reads optional codes with automatic layout without replacing already readable identity fields', function () {
+    Sanctum::actingAs(documentCustomerUser());
+    Process::fake(['*' => Process::sequence()
+        ->push(Process::result(output: "FULL NAME: CUSTOMER SAMPLE\nADDRESS: 123 EXAMPLE ROAD\nLICENSE NO. X99-11-000001\nEXPIRATION DATE: 2035-12-31"))
+        ->push(Process::result(output: LicenseOcrLayoutFixture::tsv()))]);
+    $this->postJson('/api/mobile/documents/license-extraction', licenseOcrPayload())->assertOk()
+        ->assertJsonPath('data.fields.dl_codes', 'A, A1, B, B1')
+        ->assertJsonPath('data.fields.full_name', 'CUSTOMER SAMPLE')
+        ->assertJsonPath('data.fields.address', '123 EXAMPLE ROAD');
+    Process::assertRanTimes(fn () => true, 2);
+    Process::assertRan(fn ($process) => $process->command[6] === '3' && $process->timeout > 0 && $process->timeout < 15);
+});
+
+it('keeps a complete scan usable when the optional codes pass fails', function (string $failure) {
+    Sanctum::actingAs(documentCustomerUser());
+    $calls = 0;
+    Process::fake(function () use (&$calls, $failure) {
+        if (++$calls === 1) {
+            return Process::result(output: "FULL NAME: CUSTOMER SAMPLE\nADDRESS: 123 EXAMPLE ROAD\nLICENSE NO. X99-11-000001\nEXPIRATION DATE: 2035-12-31");
+        }
+        if ($failure === 'timeout') {
+            throw new RuntimeException('sensitive diagnostics');
+        }
+
+        return Process::result(errorOutput: 'sensitive diagnostics', exitCode: 1);
+    });
+    $payload = licenseOcrPayload();
+    $path = $payload['document']->getRealPath();
+    $this->postJson('/api/mobile/documents/license-extraction', $payload)->assertOk()
+        ->assertJsonPath('data.fields.dl_codes', null)->assertDontSee('sensitive');
+    expect(is_file($path))->toBeFalse();
+})->with(['failure', 'timeout']);
+
+it('does not resolve conflicting codes by choosing a later reading', function () {
+    Sanctum::actingAs(documentCustomerUser());
+    Process::fake(['*' => Process::result(output: "FULL NAME: CUSTOMER SAMPLE\nADDRESS: 123 EXAMPLE ROAD\nLICENSE NO. X99-11-000001\nEXPIRATION DATE: 2035-12-31\nDL Codes: A\nDL Codes: B")]);
+    $this->postJson('/api/mobile/documents/license-extraction', licenseOcrPayload())->assertOk()
+        ->assertJsonPath('data.fields.dl_codes', null);
+    Process::assertRanTimes(fn () => true, 1);
+});
 
 it('rejects unreadable text instead of accepting empty suggestions', function () {
     Sanctum::actingAs(documentCustomerUser());

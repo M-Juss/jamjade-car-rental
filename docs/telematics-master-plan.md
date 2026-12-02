@@ -1,5 +1,691 @@
 # Telematics and RC Research: central implementation guide
 
+### Shared iOS calibration and existing-model integration — 2026-12-02
+
+The Customer/assigned-Driver calibration and rental-monitoring services now select
+`JamJadeIosMotionRuntime` on iOS and the maintained Kotlin recorder on Android.
+The iOS Admin screen retains the timing diagnostic only; the separate recording
+screen entry was removed. No new training collection or model is introduced.
+Existing local pilot files are preserved, with the native storage/lock code retained.
+
+#### Measurement and backend contract
+
+New iOS calibration uses protocol **5**, source **`ios_core_motion_canonical_v1`**.
+Android calibration remains protocol 4 and original recording protocol 2; the
+experimental local iOS originals remain protocol 3 and are not uploaded here.
+Laravel selects the expected calibration protocol from the latest motion-permission
+step's platform, rejects mismatches and requires the iOS source on protocol 5.
+Both accepted stationary and forward attempts must use the same protocol/source.
+Released historical setup remains readable. Existing profile settings, summaries,
+operator eligibility, authorized release and the one-trip rule remain authoritative.
+No database migration is needed.
+
+Core Motion device-motion supplies user acceleration and down-pointing gravity
+in g. The explicit adapter computes proper acceleration `(user - gravity) * 9.80665`
+and up `-gravity * 9.80665` in m/s², retaining native device XYZ. Raw gyroscope XYZ
+remains rad/s. Foreground summary/Stationary-resume adapters use the existing
+accumulator's degree/s XYZ aliases deliberately, rather than Expo iOS's different
+alpha/beta/gamma ordering. These conversions still require physical sign/mount
+acceptance; numerical compatibility does not establish classification accuracy.
+
+Native source timestamps are anchored to sleep-inclusive receipt intervals without
+subtracting independent absolute clock epochs. Duplicate/backward readings are
+rejected; source/receipt gaps above 250 ms re-anchor and reset pairing, filters and
+windows. The existing 50 Hz grid permits at most 60 ms interpolation, applies the
+same 5 Hz filter and 500 ms warm-up, and emits the unchanged ordered 35 features
+and braking evidence at the existing window sizes/stride. No model window spans
+a known gap. Missing-channel delivery beyond three seconds stops capture; callbacks
+are bounded, rental capture is capped at eight hours, and bounded foreground
+calibration cancels on app backgrounding. These remain experimental runtime budgets.
+
+The frozen forest identity remains
+`4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18`.
+The existing released-rental start/batch/stop APIs perform inference and event/report
+processing. iOS uses explicit consent `rental-rc-motion-ios-v1`; Android retains
+`rental-rc-motion-v1`. Backend consent must match the accepted reference source.
+Motion start requires foreground action, Motion & Fitness and ready Always location
+access. The existing confirmation explains background location support; native
+Core Location shows its system indicator. That helper retains/uploads no coordinates;
+ordinary latest-location sharing remains its own separately consented flow.
+
+#### Feature transfer and recovery
+
+Only feature batches and stable client/session bindings enter the new private
+owner-specific encrypted queue, not raw readings, coordinates, URLs or tokens.
+It uses the existing AES-GCM frame utility and non-synchronizing owner Keychain
+key, atomic replacement, backup exclusion and file protection. Limits are 20 MiB,
+100 batches/session bindings/start identities and a 64 MiB free-space reserve.
+Approximately one-second checkpoints can lose the uncommitted tail on process loss.
+The queue never deletes originals or manufactures replacement readings.
+
+Ephemeral native URLSession sends bounded HTTPS requests without cookies, cache,
+credential storage or redirects. Acknowledgments must match every ordered window
+ID and the pinned model before exact session/batch removal. Tokens stay in memory;
+account changes lock sensors and transfer before replacing credentials. Native
+runtime loss seals prior sessions for explicit/foreground transfer recovery only;
+opening status does not restart sensors. Storage or authorization failure stops
+capture and retains available pending windows. Server-confirmed report closure is
+required by the shared service before discarding a completed queue.
+
+Sources: `modules/rc-recorder/ios/Ios{CanonicalMotion,DriveMotionPipeline,MotionQueue,MotionUploader,MotionRuntimeModule}.swift`,
+`modules/rc-recorder/rental-motion.ts`, `services/telematics/{rental-motion-capture,calibration-workflow,calibration-capture,ios-resume-motion,ios-rental-motion-access,rental-drive-monitoring}.ts`,
+and Laravel `StoreSetupAttemptRequest`, `StartRentalMotionRequest`,
+`TelematicsCalibrationService`, `RentalMotionReferenceService` and
+`RentalMotionMonitoringService`. The existing mobile schemas/API read types and
+consent controls change with those contracts; web pages do not submit calibration.
+
+Verification: the Swift pipeline matches all 35 features in all 181 existing
+Android/PHP fixture windows within 1e-9. Native tests also cover units, independent
+clocks, gap resets, encrypted owner isolation, atomic corruption, destination
+validation and exact model/window acknowledgments. The focused backend suite
+passed 128 tests/921 assertions. The full backend suite passed 1,620 tests/12,363 assertions; scoped Pint passed,
+while full Pint reported only the existing invitations-migration formatting issue.
+After unused standalone recording UI removal, mobile's full suite passed 557/558,
+with only the pre-existing vehicle-image count mismatch (42 versus 7). TypeScript
+and lint passed cleanly, Expo Doctor passed 18/18 and Android JavaScript export
+passed. No Android native/device acceptance was performed. The signed ARM64 Release build passed and installed in place without
+clearing data; the launch checks were blocked by the phone lock. Final native objects were newer
+than their source files; signed-app privacy resources and matching Release
+Hermes/React identities were verified. Primary CocoaPods regeneration, lint and
+TypeScript passed, and scoped source synchronization preserved unrelated work.
+
+**Acceptance still pending:** hosted backend rollout of protocol 5/consent support,
+updated-app startup confirmation, physical stationary/forward axes and mount checks,
+classified maneuver correctness, locked/background rental transfer, offline/restart
+recovery, interruptions, battery use, iPad and Android regression smoke tests.
+No sensors, rental release or model-training collection were started by the agent.
+Do not claim full iOS parity or Android-equivalent model accuracy from this increment.
+
+### iOS parity target and native boundary — 2026-12-01
+
+The operator reopened full iPhone/iPad feature parity. The initial platform
+configuration, app shell, map provider and PayPal adapter are implemented in
+source; see [mobile platform scope](android-only-mobile.md#ios-foundation-and-full-parity-target--2026-12-01)
+for source paths, build/distribution prerequisites and verification. This does
+not port the Kotlin recorder, native rental calibration, motion pipeline,
+encrypted recovery/transfer to iOS. Those remain separate implementation and
+physical-acceptance gates. Consented rental GPS now has an iOS adapter as described
+below; physical acceptance remains pending. First validate iOS lock/background
+sensor behavior, then define explicit source/units/coordinates/time contracts
+with Laravel and every inspector/processing consumer. Preserve Android original
+protocol 2 and calibration protocol 4 semantics; never label iOS readings as
+`android_sensor_manager_v2`. Android evidence/model accuracy does not establish
+iOS reliability or classification accuracy. No rental release, operator, consent,
+single-trip, geofence, model or historical-recording rules changed in this increment.
+
+### iOS rental GPS adapter — 2026-12-01
+
+Foreground and explicit background latest-location sharing now accept iOS through
+the installed Expo SDK 54 location/task APIs. Setup defines only the inert readiness
+task; it does not register updates or create a trip. Background preparation still
+requires foreground permission followed by granted background access (`Always` on
+iOS). `Allow Once`, denial and restricted access do not pass that check; Settings
+guidance uses the iOS permission label. Expo Go remains unavailable for background
+sharing.
+
+The existing released-rental task uses iOS automotive activity, a visible system
+location indicator and no automatic stationary pause. Android keeps its existing
+foreground-service notification. iOS owns native fix timing; the shared session
+still bounds uploads by server policy and retains only the latest valid fix.
+Authorization, operator/release checks, frozen zones, consent version, payloads,
+pause/logout cleanup and in-memory session/token handling are unchanged. A cold
+task without its consented receiver stops native updates instead of restoring a
+session. No route-history queue or automatic restart was added.
+
+iOS permission sheets can temporarily make the app inactive without moving it to
+the background. The location lifecycle preserves an explicit start through that
+state; actual background entry still stops foreground-only sharing. Disclosure
+continuations wait for native iOS modal dismissal before presenting permission
+requests or confirmation alerts. Cancellation/navigation clears pending actions;
+a delayed preference save cannot start a cancelled action.
+
+Sources under `mobile-frontend/`: `services/telematics/{foreground-location,
+background-location,background-location-access,background-location-collector,
+location-monitoring}.ts`, `lib/telematics/location-monitoring.ts`,
+`hooks/telematics/{useLocationMonitoring,useBackgroundLocationAccess}.ts` and the
+location/device setup disclosure and control components in `components/telematics/`.
+The Laravel latest-location Form Requests already accept the same platform-neutral
+DTO, so no backend or website contract change is required.
+
+Verification: 93 focused GPS/API/consent/modal-transition checks, mobile lint and
+TypeScript passed. Physical background GPS, system indicators, permission prompts,
+network interruptions, lock/unlock and stop/logout remain acceptance gates. Native
+calibration and resume checks still block flows that require the unported recorder;
+this GPS adapter does not bypass them or establish full iOS monitoring parity.
+See [SDK 54 location](https://github.com/expo/expo/blob/sdk-54/docs/pages/versions/v54.0.0/sdk/location.mdx)
+for permission and background limits.
+
+### Bounded iOS motion feasibility check — 2026-12-01
+
+The Admin research screen on iOS now offers an explicitly consented 60-second
+motion check while the recording port is incomplete. Existing restricted Admin
+access still gates the screen. The Android collection UI and native recorder are
+unchanged. This check is not a research original, rental calibration, accepted
+alignment or classifier input, and it cannot satisfy recording/release capability
+checks: its native module is named `JamJadeIosMotionCheck`, not
+`JamJadeRcRecorder`.
+
+The iOS adapter uses Core Motion accelerometer, gyroscope and processed device
+motion callbacks with requested 50 Hz delivery and an arbitrary-z-vertical attitude
+reference. It validates finite values but exposes only bounded counts and timing
+summaries. Motion-only mode uses no GPS. No vectors, attitude values, device
+identifiers, files, session tokens, network transfer or persisted results are
+produced. The separately agreed GPS comparison is described below. Timestamp checks reject
+pre-start, future, stale, duplicate and backward samples. A 250 ms gap limit is a
+diagnostic reporting cutoff, not a validated calibration or sensor-quality rule.
+Background callback counts describe delivery while the app was backgrounded;
+delayed/batched callbacks are not proof of uninterrupted physical acquisition.
+
+Starting requires a foreground user action and Motion & Fitness access. Native
+callbacks run on one serial operation queue, independent of screen JavaScript.
+Stop, screen exit, logout/unmount and module destruction stop the check and screen
+exit clears its in-memory results. Native elapsed-time expiry stops at 60 seconds
+when execution is available; after suspension it expires before accepting another
+sample. Motion-only mode adds no background execution assertion, location session
+or automatic restart. The initial UI asked for 10 seconds open and 20 seconds
+locked; the corrected comparison uses 40 seconds locked within the 60-second test.
+iOS suspension/gaps remain expected
+possibilities, not a passing background-recording claim. Future rental motion
+alongside legitimate GPS needs its own physical acceptance and lifecycle design.
+
+Sources: `mobile-frontend/modules/rc-recorder/ios/` (podspec, native module and
+statistics), `modules/rc-recorder/ios-motion-check.ts`,
+`services/telematics/ios-motion-check.ts`,
+`components/research/IosMotionCheckPanel.tsx` and
+`screens/research/RcResearchScreen.tsx` (paths after the first are relative to
+`mobile-frontend/`). Android original protocol 2 and calibration protocol 4 are
+unchanged; an iOS original/units/frame/time contract is still required before
+recording or model integration.
+
+Checks completed: CocoaPods links the new iOS adapter (117 pods), lint, TypeScript,
+18/18 Expo Doctor checks and eight diagnostic service/UI tests passed. Native Swift statistics checks passed for
+invalid/stale/duplicate/backward timestamps, background counts and empty/tail gaps.
+The full mobile suite passed 507/508 tests; the remaining vehicle-image catalog
+expectation is the same pre-existing failure, not changed for this increment.
+The first signed ARM64 physical Release build passed and its signature, bundled
+JavaScript, module registration and purpose/background configuration were checked.
+Final ARM64 Release rebuilds passed for simulator and physical iPhone. The update
+installed over the existing app on both devices without clearing data; physical
+launch succeeded and the simulator rendered the normal welcome screen. The final
+physical bundle was checked to be newer than the edited runtime sources and to
+contain the diagnostic module. No motion check or location sharing was started
+by the agent. The operator will run the explicit physical motion check next.
+The final Android JavaScript export passed. No Android device was connected for
+a physical regression smoke test.
+Physical sensor/lock-screen acceptance remains pending. See
+[Apple Core Motion guidance](https://developer.apple.com/documentation/coremotion/getting-processed-device-motion-data)
+and [iOS background execution](https://developer.apple.com/documentation/uikit/about-the-background-execution-sequence).
+
+#### First physical iPhone timing check — 2026-12-01
+
+The operator reported an approximately 46-second run with 2,330 samples and a
+20 ms longest gap, then confirmed that it included 20 seconds with the phone
+locked and that all three channels showed similar results. The approximate
+aggregate rate on the original diagnostic's awake clock is 50.7 samples/second,
+consistent with the requested 50 Hz. These
+are operator-reported rounded UI values, not exported originals or an automated
+timing audit. Per-channel exact counts, background callback counts, stop reason,
+power use and repeat/interruption tests were not supplied.
+
+This supports short-run physical accelerometer, gyroscope and processed-motion
+availability on this iPhone. The operator reported delivery through the lock
+interval, but the v1 timing limitation below prevents accepting its gap/elapsed
+values as a sleep-inclusive continuity audit. It does not establish
+long-duration background execution, cold restart, rental GPS, measurement/frame
+equivalence, calibration acceptance, RC recording or model accuracy. Continue the
+native calibration/original-data contract work while retaining those gates.
+
+#### Diagnostic v2: sleep-inclusive timing correction — 2026-12-01
+
+Review after the first physical result found that v1 used `systemUptime` for its
+duration and Core Motion timestamps for gaps. The timer excludes system sleep,
+and sensor timestamps alone do not measure callback delivery stalls. Sleep or
+suspension could therefore be absent from the reported elapsed time or gap.
+The first result is retained as operator-reported availability evidence only.
+
+Diagnostic version 2 uses `mach_continuous_time` for elapsed duration, expiry,
+callback receipt gaps and the final missing-delivery tail. Original sensor
+timestamps remain separate for stale/future/duplicate checks. The reported gap
+is the greater of sensor-time separation and continuous callback separation;
+sleep/suspension cannot disappear merely because the sensor clock paused.
+After a suspended deadline, no further sample is accepted when execution resumes.
+No raw data or persistent compatibility layer is added. The local pod declares
+the elapsed-event/timer reason `35F9.1` for boot-time APIs in its privacy resource.
+
+Sources: `modules/rc-recorder/ios/MotionCheckClock.swift`,
+`MotionCheckStatistics.swift`, `IosMotionCheckModule.swift`, `PrivacyInfo.xcprivacy`,
+the native podspec and the diagnostic schema/service tests. Native regressions
+include a 20-second continuous receipt gap with only a 20 ms sensor-time advance,
+tail gaps and bounded expiry; eight diagnostic service/UI checks also passed.
+Updated native build/install and physical timing acceptance are tracked separately.
+See [Apple's continuous clock](https://developer.apple.com/documentation/kernel/1646199-mach_continuous_time)
+and [awake-time definition](https://developer.apple.com/documentation/foundation/processinfo/systemuptime).
+
+Follow-up verification — 2026-12-02: the corrected diagnostic passed the native
+clock/statistics regressions, eight diagnostic service/UI tests, mobile lint and
+TypeScript. Both ARM64 native Release rebuilds passed. The physical update passed
+deep/strict signature verification, included the elapsed-timer privacy resource
+and current diagnostic schema, and installed over the existing iPhone app without
+clearing data. The simulator update installed and its launch command succeeded.
+No sensor check was started by the agent. Operator results from the subsequent
+corrected physical timing test are recorded below.
+
+The next native calibration port requires an explicit iOS measurement contract.
+`StoreSetupAttemptRequest::calibrationEvidenceRules` currently accepts only
+protocol 4, the mobile schema binds that version, and
+`TelematicsCalibrationService` reconstructs the parked reference using Android
+gravity semantics. `rental-motion-capture.ts` consumes a native Android-compatible
+row format. The iOS adapter, source/frame/unit/time definition, server validation
+and summary/reference calculation must change together; a successful diagnostic
+does not permit relabeling Core Motion values as Android protocol 4 evidence.
+
+#### Corrected physical check: delivery gap reported — 2026-12-02
+
+After the requested v2 repeat, the operator reported identical sample counts
+across the three channels: 1,547 samples. The operator subsequently confirmed
+Completed at 60 seconds (approximately 25.8 samples/second across the full interval).
+Accelerometer and gyroscope each showed 62 background callbacks and a 29,176 ms
+longest gap; processed motion showed 63 background callbacks and a 29,171 ms
+longest gap.
+These are reported UI summaries, not exported originals or an automated audit.
+
+The approximately 29.2-second gap means continuous delivery is not established;
+some background callbacks do not establish complete locked-screen coverage. The
+similar gaps across all channels are consistent with a common delivery
+interruption, but the summaries alone do not identify the precise cause.
+Do not fill the missing interval, count it as sensor coverage, accept a reference
+from it or treat the motion-only diagnostic as background recording parity.
+
+Next investigation: evaluate the supported, explicitly consented background
+location lifecycle alongside motion, matching the combined rental-monitoring use
+case. Any separate diagnostic must disclose GPS access before permission/start,
+remain bounded, stop all collectors on exit/expiry, retain no coordinates or raw
+motion, and avoid creating trips or bypassing rental release. GPS-assisted motion
+continuity was untested at that checkpoint; the subsequent combined-mode result
+is recorded below. Adding a location mode alone is not proof of continuity.
+
+#### Diagnostic v3: explicit GPS + motion comparison — 2026-12-02
+
+The Admin iOS check retains Motion only and adds a separate **Agree and check
+GPS + motion** action. It discloses the on-device GPS check, Always access and
+system location indicator before permission preparation. The installed native
+protocol is checked before requesting access, so older clients cannot request GPS
+for an unsupported mode. Denied/Allow Once/background access, cancellation,
+navigation and an already running check cannot start another collector.
+
+The new main-thread Core Location owner starts standard updates in the foreground
+with automotive activity, background delivery, system visibility and automatic
+pausing disabled. Its permission state and required background configuration are
+checked natively as well. All callbacks feed bounded count/accuracy summaries on
+the existing serial state queue. Coordinate values are never read into summaries,
+stored in files, logged or exposed to JavaScript. No Laravel API, trip, recording,
+route history or original-data upload is involved.
+
+Both collectors share the 60-second continuous deadline. Stop, expiry, native
+sensor/location errors, screen exit, logout and destruction clean up collection.
+Generation checks prevent an old stop or callback from affecting a new run.
+Motion-only start never starts Core Location. GPS output contains only enabled
+mode, fix/background-fix counts, largest delivery gap and latest reported accuracy;
+motion gaps remain visible. No GPS fix is fabricated to keep the test running.
+
+Sources under `mobile-frontend/`: `modules/rc-recorder/ios/GpsMotionCheck.swift`,
+`GpsCheckStatistics.swift`, `IosMotionCheckModule.swift`, the native podspec,
+`modules/rc-recorder/ios-motion-check.ts`, `services/telematics/ios-motion-check.ts`,
+`components/research/IosMotionCheckPanel.tsx` and the updated location purpose text
+in `app.json`. Rental eligibility, release, frozen zones, original protocol 2,
+calibration protocol 4 and Android collectors are unchanged.
+
+Checks: 13 focused diagnostic service/UI tests, native clock/motion/GPS statistics
+regressions, mobile lint, TypeScript and 18/18 Expo Doctor passed. The isolated
+sensor-only mobile suite passed 512/513 tests, retaining the existing vehicle-image
+catalog expectation failure. The signed physical Release build passed and its
+signature, current UI/permission gate, production API configuration and GPS purpose
+text were verified before update installation and successful launch. The simulator
+ARM64 Release rebuild, installation and launch also passed. Primary-checkout lint
+and TypeScript passed after source integration. The agent did not start GPS/motion.
+The Android JavaScript export passed; no Android device was connected for a native
+smoke test. The subsequent bounded physical combined-mode result is recorded below;
+broader rental and recording acceptance remain pending.
+The iPhone build deliberately excludes other
+in-progress license edits in the original working tree; those edits were preserved.
+
+This tests the supported location runtime alongside motion; success would not
+prove motion-only background operation, long-duration recording, calibration,
+model accuracy or full iOS parity. See
+[Apple background-location behavior](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates).
+
+### Clarified iOS product target: reuse the existing model and workflow — 2026-12-02
+
+The operator clarified that iPhone support must make the existing trained model
+useful through the existing mobile workflow. A separate permanent iPhone collection
+workflow, new iPhone training dataset or replacement model is not requested. The
+local recording pilot above was an engineering implementation/test slice, not an
+additional product direction; do not expand it as a separate research program or
+ask the operator to repeat the completed model-training collection. Preserve any
+local originals already created; this clarification does not authorize deleting
+research files.
+
+Next implementation should put iOS-native acquisition behind the shared
+calibration/monitoring interfaces and reuse the pinned runtime forest and its
+ordered 35-feature contract. Core Motion units, gravity/axis conventions and
+independent timestamp domains must be explicitly adapted and validated. The
+same reference normalization, 50 Hz grid, filter, feature windows and gap-reset
+semantics must match the existing Android/PHP pipeline. Use the existing synthetic
+`drive-pipeline-parity.json` fixture for numerical regression before physical
+validation; adapter compatibility is not evidence of iPhone classification accuracy.
+The existing model is unchanged. No extra model training is planned in this scope.
+
+Reviewed sources: `DriveMotionPipeline.kt` (bounded resampling, filter warm-up,
+35 ordered features and gap resets), `RentalMotionCapture.kt`,
+`services/telematics/rental-motion-capture.ts`, `RentalMotionReferenceService.php`
+(current protocol-4 calibration gate), and `RcRuntimeForestService.php` (pinned
+35-feature runtime identity). The shared workflow cannot accept iOS readings by
+relabeling them as Android protocol 2/4. Any needed source/calibration contract
+extension must update authoritative Laravel validation and every affected client
+in the same increment. The temporary iOS recording screen has not been merged
+into the shared workflow yet; no code was changed during this clarification review.
+
+### iOS local recording pilot: originals, gaps and encrypted recovery — 2026-12-02
+
+Historical engineering slice: its separate screen entry and unused UI were removed
+when the operator selected shared rental/model integration above. Native storage
+and account cleanup remain to preserve existing originals. The dated implementation
+and verification below describe that earlier slice, not the current product entry.
+
+The operator authorized the next iOS slice after the 10-minute diagnostic showed
+sustained delivery with interruptions. A separate Admin-only **Recordings** mode
+now provides bounded original capture, encrypted local retention, saved summaries,
+explicit file verification/deletion and interrupted-record recovery. This is an
+experimental local recorder, not the full collection/session workflow, rental
+calibration, upload/web inspection or classification. The Android implementation
+and stored Android protocols are unchanged. The diagnostic remains available in
+its separate mode; native mutual exclusion prevents concurrent collectors.
+
+#### Local measurement contract
+
+The new logical original format uses `protocol_version = 3`,
+`source = ios_core_motion_v3`, `coordinate_frame = core_motion_device`, independent
+per-channel sequence numbers and native Core Motion readings before JamJade
+filtering/resampling/conversion. This is a local contract; Laravel still accepts
+Android native original protocol 2 and calibration protocol 4 only. The iOS
+module is named `JamJadeIosResearchRecorder`, not `JamJadeRcRecorder`, and cannot
+satisfy rental/calibration/Android upload capability checks.
+
+| Channel | Original values, in stored order |
+| --- | --- |
+| Accelerometer | XYZ from `CMAccelerometerData.acceleration`, in g, including the native gravity response |
+| Gyroscope | XYZ from `CMGyroData.rotationRate`, in rad/s |
+| Processed motion | Gravity XYZ in g, user acceleration XYZ in g, rotation rate XYZ in rad/s, then attitude quaternion XYZW, unitless; `.xArbitraryZVertical` |
+
+There is no sign/axis conversion to Android or a vehicle frame. Physical mounting,
+axis signs, unit/frame conversion and reference acceptance remain unvalidated.
+Each row retains the original Core Motion `Double` timestamp in seconds since
+boot (`sensor_timestamp_s`) and an independent sleep-inclusive receipt interval
+from this recording's start (`received_elapsed_ns`, decimal integer string).
+Mach continuous ticks are subtracted before integer timebase conversion. Do not
+subtract these two clock domains or assume a common boot epoch. UTC strings are
+coarse display/correlation metadata, not synchronized feature timing. A new
+process/recording always gets a new UUID and cannot append to an old clock domain.
+
+Finite duplicate/backward readings are retained and flagged. Nonfinite, negative
+timestamps or malformed value arrays are rejected with channel/sequence metadata;
+no zero replacement is written. Gaps over the experimental 250 ms boundary in
+either source separation or continuous receipt timing add an encrypted journal
+entry and a per-channel segment break. Duplicate/backward timestamps and rejected
+rows also break continuity. Stop adds any missing delivery tail. These are
+engineering interruption markers, not accepted calibration or maneuver thresholds.
+The aggregate summaries do not assert exact hardware loss counts or coverage.
+No filtering, interpolation across gaps, reference acceptance or inference occurs.
+
+#### Access and collection lifecycle
+
+Opening the library and every Start revalidate the existing no-store
+`GET /mobile/rc-research/native-access` read, matching the authenticated owner and
+conservatively subtracting request time from its bounded token lease. This read
+issues no new token. Its protocol-2/upload advertisement still belongs to the
+existing Android ingestion contract; the iOS service neither advertises nor calls
+an original-data upload API. Start requires a current foreground action, Motion &
+Fitness access, explicit GPS + motion agreement and ready Always location access.
+Core Location runs visibly to support background delivery; coordinate values are
+never retained. Original motion is now saved only after the new recording action;
+the older timing checks remain summary-only.
+
+Native runtime state owns sensors, one-second health/checkpoints and the
+600-second continuous deadline. Expiry is checked when callbacks/activation resume
+if iOS suspends execution. Missing required startup delivery after three seconds,
+a five-second required-channel stall, a callback backlog above 256 operations,
+location/sensor failure, lease expiry or storage error stop collection and preserve
+available files. These budgets remain experimental. Stop, screen exit, account
+lock and module destruction also stop collection. Login/sign-out revoke the iOS
+permit before token replacement/revocation; delayed permission/start replies are
+cancelled, and cleanup targets the exact recording ID so it cannot stop a newer
+recording. No permit, automatic GPS start or collection resumption is persisted.
+
+#### Files, verification and recovery
+
+Private Application Support files are grouped by owner hash and recording UUID,
+excluded from backup and protected until first device authentication. The
+owner-specific AES-256 key is held in non-synchronizing Keychain storage with
+`AfterFirstUnlockThisDeviceOnly` accessibility; key loss never regenerates a key
+over existing originals. Keys, account tokens, coordinates and device identifiers
+are absent from manifests and the JS boundary.
+
+Channel streams and the lifecycle/gap journal use UTF-8 NDJSON logical rows inside
+a separate `JJIOS3\n` authenticated-frame container. A four-byte big-endian combined
+length precedes the fresh 12-byte nonce, ciphertext and 16-byte AES-GCM tag. AAD
+binds owner, recording, channel and frame index. Plaintext per frame is bounded at
+65,536 bytes; active channel buffers target at most 32 KiB, with approximately
+one-second encrypted checkpoints and `FileHandle.synchronize()`. The encrypted
+manifest is atomically replaced and binds exact-plaintext SHA-256 hashes and frame
+counts for each stream. Verification authenticates every frame and checks that
+inventory/hash; it does not certify data quality or alignment.
+
+The native privacy resource retains the elapsed-clock reason `35F9.1` and adds
+Disk Space reason `E174.1` for the observable low-space write/stop guard. Capacity
+values are used only on device and are neither saved in research output nor sent
+to Laravel. The native resource is checked in the final signed app.
+
+Current pilot budgets are ten minutes, 64 MiB logical payload per recording,
+256 MiB per owner, 100 records and a 64 MiB free-space reserve. Account/free-space
+checks occur on health ticks; in-flight writes can exceed a budget before stop.
+They never auto-delete originals. A full-frame authentication failure makes the
+record unavailable rather than accepting altered data. A truncated last frame
+allows recovery of its authenticated complete prefix. On a later authorized
+library open, a still-recording manifest is marked Interrupted with unknown tail,
+unknown UTC end and a lower-bound duration to the last verified receipt. It is
+never resumed or appended to. Complete originals remain on the phone until the
+operator explicitly confirms Delete. Missing/corrupt files are preserved.
+
+The UI exposes bounded counts/gaps and saved-record metadata only, with ten-row
+pagination, explicit Verify saved files and confirmed Delete actions. Original
+vectors/files never cross React state, ordinary API payloads or logs. Source paths
+under `mobile-frontend/`: `modules/rc-recorder/ios/IosRecording{Protocol,Frames,Key,Store}.swift`,
+`IosResearchRecorderModule.swift`, `modules/rc-recorder/ios-research-recorder.ts`,
+`services/telematics/ios-research-recorder.ts`, `services/api/auth.service.ts`,
+`components/research/IosRecordingPanel.tsx`, `IosResearchPanel.tsx` and
+`screens/research/RcResearchScreen.tsx`. The module config/podspec register this
+separate Swift implementation and the system CryptoKit/Security frameworks.
+
+Verification so far: native clock/duration plus authenticated-frame, anomaly/gap,
+owner isolation, tampering, truncated-tail recovery, new-ID and deletion regressions
+passed using `sh modules/rc-recorder/ios-tests/run.sh`. All 36 focused diagnostic,
+recording service/UI and account-cleanup checks passed; lint, TypeScript and 18/18
+Expo Doctor passed. The full mobile suite passed 535/536; the existing vehicle-image
+mapping count expectation remains unchanged. Signed ARM64 iPhone Release builds
+passed, including the permission/lifecycle and saved-file UI refinements. The
+final update installed without clearing data, including verified native privacy
+resources for elapsed timing and local disk-capacity checks. The initial launch
+attempt was denied because the phone was locked; after unlock, two fresh launches
+each remained running for 15 seconds. The final Android JavaScript export passed.
+Primary CocoaPods/source synchronization and primary checkout lint/TypeScript
+passed. All 25 scoped runtime/test/resource files matched both checkouts and
+passed whitespace review. Primary source integration
+preserved unrelated in-progress license changes. Backend/web contracts were not
+changed; no backend/web checks were required for this local-only slice. The agent
+has not started collection. Physical save/reopen/verify, locked recording,
+termination/recovery, permissions/storage failure, battery and all rental/model
+acceptance remain pending. No fresh simulator or Android native build was run.
+
+Sources: [Core Motion acceleration units](https://developer.apple.com/documentation/coremotion/cmacceleration),
+[CryptoKit authenticated encryption](https://developer.apple.com/documentation/cryptokit/aes/gcm/seal(_:using:nonce:authenticating:)),
+and [Keychain background accessibility](https://developer.apple.com/documentation/security/restricting-keychain-item-accessibility).
+
+### Physical 10-minute GPS + motion result: interruptions observed — 2026-12-02
+
+The operator reported completion and supplied two result screenshots from the
+installed diagnostic v4 on the iPhone 14 Pro Max. Status was Completed, mode
+GPS + motion, elapsed 600 seconds and duration 10 minutes. Visible values were:
+
+| Channel | Samples/fixes | Background callbacks/fixes | Longest gap | Gaps over 250 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Accelerometer | 29,898 | 21,990 | 1,677 ms | 3 |
+| Gyroscope continuation | Not visible | 21,990 | 1,677 ms | 3 |
+| Processed motion | 29,896 | 21,988 | 1,675 ms | 3 |
+| GPS | 587 | 441 | 8,063 ms | Not reported |
+
+The gyroscope sample-count row was outside the supplied screenshots; do not copy
+another channel's count into it. GPS latest reported accuracy was ±2 m, a provider
+estimate rather than independently measured error. Acceleration and processed
+motion averaged approximately 49.8 delivered samples/second across 600 seconds.
+Background counters establish delivery in the background, but the screenshots
+do not independently timestamp the lock/app-switch phases or confirm their exact
+durations. The requested procedure was 1 minute open, 7 locked, 1 using another
+app and 1 back in JamJade; no battery measurements or interruption timestamps
+were supplied.
+
+This is evidence of sustained combined-mode delivery with interruptions, not
+uninterrupted recording. Each visible motion summary reports three gaps over
+250 ms and a largest gap around 1.68 seconds; GPS has an 8.063-second largest
+delivery gap. The aggregate summaries cannot locate those gaps, identify their
+cause, prove simultaneous gaps across channels, calculate total missing duration
+or establish location/drive-classification accuracy. A near-nominal average rate
+must not be turned into a coverage percentage or used to hide interruptions.
+The earlier 60-second no-gap result does not override these longer-run gaps.
+
+The feasibility evidence supports further iOS porting work while retaining a
+physical reliability gate. Before accepting iOS calibration or connecting
+classification, define explicit source/frame/unit/time contracts and gap/segment
+validity; do not fabricate or interpolate across missing intervals to satisfy a
+model window. Explicit stop, permission loss, app termination/restart, recovery,
+longer rentals and battery behavior still need separate acceptance. Motion-only
+background operation and the full iOS recorder/storage/calibration/model pipeline
+remain unverified or unimplemented as described in the platform boundary.
+
+Only documentation changed for this result review. Values were reviewed against
+the screenshots, and both checkouts passed `git diff --check`; application tests
+or builds were not rerun. The agent did not initiate collection.
+
+### Diagnostic v4: separately agreed 10-minute check — 2026-12-02
+
+Following the completed 60-second GPS + motion check, the operator authorized a
+longer diagnostic. The two existing 60-second actions remain. A third action,
+**Agree and start 10-minute GPS + motion check**, explicitly agrees to 600 seconds
+of the same coordinate-free, summary-only delivery check. Before starting, the
+screen describes Always access, location visibility, Stop, screen-exit cleanup
+and the procedure: 1 minute open, 7 minutes locked, 1 minute using another app,
+then return for the final minute. Do not leave the diagnostic screen within
+JamJade, force-quit the app or initiate collection on the operator's behalf.
+
+Native diagnostic schema 4 takes the explicit duration. `MotionCheckDuration`
+accepts only 60 seconds, or 600 seconds with GPS consent; arbitrary durations and
+long motion-only runs are rejected before native startup. The service rejects an
+old native version before permission requests and verifies that the returned mode
+and duration match the agreement. The response schema rejects elapsed time beyond
+the selected bound. Clear resets the idle duration so a completed long run cannot
+leave an invalid GPS-disabled idle summary. Existing generation guards, native
+continuous-time expiry, errors and stop/cleanup ownership remain. If iOS suspends
+execution, the deadline is checked on resumed callbacks/status/activation; this is
+not an independent OS guarantee of a wake exactly at the deadline.
+
+Sources under `mobile-frontend/`: `modules/rc-recorder/ios/MotionCheckDuration.swift`,
+`IosMotionCheckModule.swift`, `modules/rc-recorder/ios-motion-check.ts`,
+`services/telematics/ios-motion-check.ts`, `components/research/IosMotionCheckPanel.tsx`
+and their focused JS/native tests. Rental contracts, release/calibration gates,
+Android collectors and stored original protocols are unchanged. No coordinates,
+raw motion, server calls, files or uploads were added.
+
+Verification: 17 focused service/UI checks, native duration/continuous-clock/
+motion/GPS statistics regressions, mobile lint, TypeScript and 18/18 Expo Doctor
+passed. CocoaPods integrated the additional Swift source in the isolated build
+checkout and primary checkout. Android JavaScript export passed; no Android device
+was available for a native smoke test. The signed ARM64 iPhone Release build
+passed. Its final React/Hermes UUIDs matched the Release archives; deep/strict
+signature verification and presence of the new agreement action in the bundled
+JavaScript passed. The update installed without clearing data, and two fresh
+launches each remained running after 15 seconds. Both checkouts passed
+`git diff --check`. The isolated build continues to exclude unrelated in-progress
+license changes. No fresh simulator build was run for this increment. The physical
+10-minute run was pending at that build checkpoint; the subsequent screenshot
+result above records sustained delivery with interruptions. Broader interruption
+acceptance remains pending. The agent did not start collection; build/startup
+checks alone do not establish longer-duration reliability.
+
+### Physical GPS + motion diagnostic result — 2026-12-02
+
+After the Hermes cache repair, the operator confirmed the app runs and supplied
+two screenshots of Completed, GPS + motion, 60 seconds on the iPhone 14 Pro Max.
+The displayed results were:
+
+| Channel | Samples/fixes | Background callbacks/fixes | Longest gap | Gaps over 250 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Accelerometer | 3,007 | 1,691 | 35 ms | 0 |
+| Gyroscope | 3,008 | 1,691 | 35 ms | 0 |
+| Processed motion | 3,008 | 1,691 | 35 ms | 0 |
+| GPS | 51 | 29 | 5,445 ms | Not reported |
+
+GPS latest reported horizontal accuracy was ±3 m; this is the provider estimate,
+not independently measured positioning error. Motion delivery averaged about
+50.1 samples/second over the displayed interval. Compared with the earlier
+motion-only result (1,547 samples/channel, approximately 29.2-second longest gap),
+this combined-mode run shows near-requested-rate motion delivery with background
+callbacks and no observed motion gap above 250 ms. It passes this bounded
+combined-mode delivery check on this phone. The summaries do not establish the
+exact lock duration or independently audit every original sample; 40 seconds
+locked was the requested procedure, not a duration measured by these screenshots.
+
+This is screenshot-observed diagnostic evidence, not saved research originals,
+accepted calibration or classifier validation. It does not prove motion-only
+background support, that GPS alone caused the improvement, longer-duration
+reliability, interruption/battery behavior, rental-GPS acceptance or full iOS
+parity. The separate GPS agreement remains required; do not silently start GPS
+for motion collection. Native recording, encrypted storage/recovery, calibration
+contracts and model integration remain outstanding. Next validation should cover
+longer explicitly consented combined runs and interruptions before integration.
+No runtime code or contract changed for this result update. Documentation content
+and `git diff --check` were reviewed; no new application tests/builds were needed.
+
+### iPhone launch crash: mismatched generated Hermes cache — 2026-12-02
+
+The operator reported that the updated app closed immediately on opening. Two
+app-specific physical crash reports showed a startup EXC_BAD_ACCESS on the React
+JavaScript runtime thread, before diagnostic collection. Binary UUID comparison
+against the installed React Native 0.81.5 archives found a Release React framework
+paired with the Debug Hermes framework. The generated Pods configuration marker
+said Release despite that Debug payload, so the vendor replacement script skipped
+repair. Earlier successful launch commands did not establish sustained startup.
+
+The scoped fix invalidates only the stale generated
+`mobile-frontend/ios/Pods/.last_build_configuration` marker, then runs the installed
+`react-native/sdks/hermes-engine/utils/replace_hermes_version.js` from the Pods
+directory with Release, version 0.81.5 and the matching Pods root. This restores
+Hermes from the existing Release archive without application-source, dependency,
+API or sensor-contract changes. Verify the framework UUID in the final signed
+app against that archive before installation. Keep native builds serial when they
+share generated Pods; a copied configuration marker alone is not evidence of the
+framework payload. Preserve app data and encrypted originals during updates.
+
+Verification: the signed ARM64 physical Release rebuild passed. Both final
+Hermes and React framework UUIDs matched their Release archives; deep/strict code
+signature verification passed. The update installed over the existing app without
+clearing data. Two fresh launches each retained the same running process after
+15 seconds, unlike the earlier immediate startup crash. This confirms sustained
+process startup. The operator subsequently confirmed launch and supplied the
+completed GPS + motion result recorded above. Both checkouts passed `git diff --check`. No application source or
+dependency version changed, so JS tests/lint and Android builds were not rerun
+for this generated-cache repair. No GPS or motion was started by the agent.
+Full iOS parity remains pending; the subsequent bounded diagnostic result above
+does not establish recording or rental acceptance.
+
 ### Android Admin vehicle-first collection UI — 2026-11-15
 
 Data Collection starts with RC Pilot, 4-seater, 7-seater or 12+ seater selection.

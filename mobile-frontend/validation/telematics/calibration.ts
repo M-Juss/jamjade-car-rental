@@ -10,7 +10,8 @@ const bounded = (min: number, max: number, integer = false) => z.preprocess(
 // Mirrors StoreSetupAttemptRequest::calibrationEvidenceRules. Server state,
 // freshness, recording quality and release readiness remain Laravel decisions.
 export const calibrationEvidenceSchema = z.object({
-  protocol_version: bounded(4, 4, true),
+  protocol_version: bounded(4, 5, true),
+  sensor_source: z.preprocess(value => value === '' ? undefined : value, z.literal('ios_core_motion_canonical_v1').optional()),
   context: z.string().regex(/^[a-f0-9]{64}$/),
   consent: acceptedBoolean,
   supervised: acceptedBoolean,
@@ -46,6 +47,9 @@ export const calibrationEvidenceSchema = z.object({
   gravity_y: bounded(-20, 20),
   gravity_z: bounded(-20, 20),
 }).strict().superRefine((values, context) => {
+  if ((values.protocol_version === 5) !== (values.sensor_source === 'ios_core_motion_canonical_v1')) {
+    context.addIssue({ code: 'custom', path: ['sensor_source'], message: 'Motion source does not match this calibration version.' });
+  }
   if (Date.parse(values.ended_at) <= Date.parse(values.started_at)) context.addIssue({ code: 'custom', path: ['ended_at'], message: 'Recording must end after it starts.' });
   if (values.longitudinal_max < values.longitudinal_min) context.addIssue({ code: 'custom', path: ['longitudinal_max'], message: 'Motion summary is inconsistent.' });
 });

@@ -34,7 +34,8 @@ class StoreSetupAttemptRequest extends BaseFormRequest
     public static function calibrationEvidenceRules(): array
     {
         return [
-            'protocol_version' => ['required', 'integer', 'in:'.TelematicsCalibrationService::PROTOCOL_VERSION],
+            'protocol_version' => ['required', 'integer', 'in:4,5'],
+            'sensor_source' => ['required_if:evidence.protocol_version,5', 'prohibited_unless:evidence.protocol_version,5', 'string', 'in:'.TelematicsCalibrationService::IOS_SOURCE],
             'context' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/'],
             'consent' => ['required', 'boolean', 'accepted'],
             'supervised' => ['required', 'boolean', 'accepted'],

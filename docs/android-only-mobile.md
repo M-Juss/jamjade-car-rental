@@ -1,13 +1,292 @@
-# Android-only mobile scope
+# Mobile platform scope
 
-Decision date: 2026-10-24. `mobile-frontend` supports Android only, using the
-existing Expo SDK 54 / React Native 0.81.5 application. iOS and mobile-browser
-support are retired. The separate Next.js management website and Laravel API
-remain supported.
+The shared iOS calibration/monitoring integration now uses the existing frozen
+35-feature model through the Customer/Driver workflow. Protocol 5 explicitly
+identifies canonical Core Motion; Android protocols remain unchanged. Backend
+rollout and physical acceptance remain pending. See the
+[shared integration contract](telematics-master-plan.md#shared-ios-calibration-and-existing-model-integration--2026-12-02).
+
+Current decision — 2026-12-01: preserve Android and implement full feature parity
+on compatible iPhones and iPads in the existing Expo SDK 54 / React Native 0.81.5
+application. Android remains maintained; iOS standalone launch and catalog browsing
+are verified on the first phone, while broader feature acceptance remains pending.
+Mobile-browser support remains retired. The
+separate Next.js management website and Laravel API remain supported.
+
+The original 2026-10-24 Android-only decision and dated evidence remain below
+as history. This filename is retained to preserve existing documentation links.
 
 Telematics and RC pipeline decisions are maintained only in the
 [central implementation guide](telematics-master-plan.md). This document records
 platform configuration and dated build verification, not an alternate AI roadmap.
+
+## iOS foundation and full parity target — 2026-12-01
+
+The operator requested every implemented Android Customer, assigned Driver and
+Admin research capability on iOS, including standalone installation. The first
+reported test device is iPhone 14 Pro Max on iOS 26.5; the target is a supported
+device range, not that model alone. The installed React Native helper sets an
+iOS 15.1 minimum; dependency/native-build validation owns the final supported
+range. iPad layouts and hardware capabilities require separate acceptance.
+
+Implemented source changes:
+
+- `mobile-frontend/app.json` declares Android and iOS, an iOS bundle identifier,
+  build number and tablet support. Portrait/full-screen iPad configuration
+  matches the current portrait app. Camera, photo selection, receipt saving,
+  motion and foreground/background location have explicit iOS purpose strings;
+  microphone access is not declared. Configuring a background mode does not start
+  a collector or establish background recording reliability.
+- `app/_layout.tsx` accepts Android and iOS and still rejects browser runtimes.
+  Existing authentication, role guards, consent and native-capability checks
+  remain. Missing iOS native recording cannot pass rental calibration.
+- `components/bookings/DeliveryPointMap.tsx` and
+  `components/telematics/TelematicsMap.tsx` retain Android Google Maps and use
+  native Apple Maps on iOS. iOS maps do not depend on an Android SDK key. Pin-only
+  delivery, recentering and server-owned delivery quote behavior are preserved.
+- `services/payments/paypal-browser.ts` retains Android Custom Tabs and adds an
+  iOS native authentication session. Its returned URL must match the Customer or
+  Driver callback path and the current order's single token. Closing/interruption
+  retains the retry behavior; screen exit dismisses the native session. Sessions
+  are serialized so a dismissed sheet finishes before the next opens. Laravel
+  remains responsible for payment verification/capture. Node regressions cover
+  both platforms; real iOS PayPal behavior is still unverified.
+- `package.json` adds local iOS simulator/device/standalone commands and EAS
+  iOS commands using the existing development/preview profiles. `eas.json` adds
+  an explicitly simulator-only profile. No dependency or backend contract changes
+  were made in this foundation increment.
+
+Parity gates and current progress:
+
+1. Compile/sign the native app and install it on the reported iPhone. The initial
+   review found macOS 15.2 with Command Line Tools selected. The operator has
+   since installed Xcode 16.3 and the iOS 18.4 simulator while explicitly keeping
+   Sequoia 15.2. This is a supported host/Xcode combination; using the latest
+   iOS SDK is not a prerequisite for attempting this SDK 54 build. Physical
+   installation and standalone launch on the reported iOS 26.5 phone passed;
+   authenticated and native feature acceptance remain separate.
+   Use the selected Xcode through `DEVELOPER_DIR` where Command Line Tools remain
+   the system default. Do not upgrade macOS as an assumed setup step.
+2. Physically prototype sensor delivery, lock/background behavior, gaps,
+   interruptions and power use before promising continuous motion parity. See
+   the [bounded native iOS motion check](telematics-master-plan.md#bounded-ios-motion-feasibility-check--2026-12-01)
+   prepared for the Admin research screen. No Android background-service assumption may
+   be applied to iOS without evidence.
+3. Verify all account/onboarding/profile flows, camera/library selection,
+   document OCR/uploads, catalog/booking/delivery, payment callbacks, receipts,
+   cancellation/feedback, notifications and Driver actions. Keyboard avoidance,
+   modal continuation and safe areas still need iOS adaptation/physical review.
+4. Implement native iOS calibration, rental motion and RC collection, encrypted
+   storage/recovery and explicit resumable transfer. Define the iOS measurement
+   source/units/coordinates/time contract together with Laravel validation,
+   Resources, mobile schemas/types and web inspection/processing. Preserve
+   Android v2 originals and historical calibration semantics. Current native
+   manifest validation and Resources explicitly describe Android measurements.
+5. Consented iOS foreground/background rental GPS is implemented in source; see
+   the [GPS adapter and acceptance limits](telematics-master-plan.md#ios-rental-gps-adapter--2026-12-01).
+   Verify it physically and complete native motion, pause/resume and
+   interrupted-transfer recovery. Preserve existing
+   setup/release/operator rules, the single trip and frozen geofences. Normal
+   release cannot be bypassed to demonstrate an incomplete iOS collector.
+6. Validate processing against reference fixtures and physical iPhone trials;
+   Android classifier accuracy does not establish iOS accuracy. Run both-platform
+   regressions and physical failure-path tests, then verify standalone launch
+   with Metro stopped. Every remaining gap stays explicit until resolved.
+
+Existing in-app notifications/reports are included. Remote phone push, automatic
+realignment and other unimplemented Android targets are not new parity features.
+
+### Local testing and distribution
+
+After full Xcode setup, sign in with an Apple Account for physical-device signing
+and prepare the generated iOS project without deleting existing native files.
+With Xcode installed on the Desktop rather than in `/Applications`, select it
+for the current terminal without changing system-wide developer tools:
+
+```bash
+export DEVELOPER_DIR="$HOME/Desktop/Xcode.app/Contents/Developer"
+export LANG=en_US.UTF-8
+export LC_ALL=en_US.UTF-8
+npx expo prebuild --platform ios --no-install
+npm run ios:device
+```
+
+Adjust `DEVELOPER_DIR` if Xcode is moved. CocoaPods requires a UTF-8 Ruby process;
+the local direct-pod invocation also needed `RUBYOPT=-EUTF-8` to read dependency
+package metadata. These are process settings, not changes to installed packages.
+For simulator builds, Apple Account/device signing is not required. The iOS 18.4
+simulator does not change the physical phone's OS or the Mac's OS.
+
+Local Xcode Personal Team testing is free but limited; Apple provisioning expires
+after seven days and requires rebuilding/reinstalling. For a bundled app without
+Metro use `npm run ios:standalone`. This still requires valid local signing and
+does not make an unsigned IPA shareable. Never uninstall/clear app data as routine
+build maintenance while originals must be retained.
+
+EAS internal distribution (`npm run build:ios:preview`) uses paid Apple signing
+and an ad hoc profile containing registered tester devices. A newly registered
+device requires rebuilding or re-signing. Store publication and Expo Go are not
+required for these standalone internal builds. Simulator builds cannot install
+on an iPhone. Build/install is not proof of full feature parity.
+
+Sources: [Apple account limits](https://developer.apple.com/help/account/basics/about-your-developer-account),
+[Xcode compatibility](https://developer.apple.com/xcode/system-requirements/),
+[Xcode 16.3 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-16_3-release-notes),
+[Expo internal distribution](https://docs.expo.dev/build/internal-distribution/),
+[SDK 54 location](https://github.com/expo/expo/blob/sdk-54/docs/pages/versions/v54.0.0/sdk/location.mdx),
+[SDK 54 browser](https://github.com/expo/expo/blob/sdk-54/docs/pages/versions/v54.0.0/sdk/webbrowser.mdx),
+and [maps 1.20.1 installation](https://github.com/react-native-maps/react-native-maps/blob/v1.20.1/docs/installation.md).
+
+### Initial foundation verification
+
+Using the installed Node 24.22.1 runtime, mobile lint, TypeScript, all 26 focused
+browser/checkout lifecycle checks, Expo Doctor (18/18), Expo dependency validation
+and Android/iOS JavaScript bundle exports passed. Expo iOS config introspection
+verified identity/tablet support, the location background mode, camera/photo/
+motion/location purpose strings and the absence of microphone permission.
+Exports used temporary directories with dotenv loading disabled; no native
+project was regenerated or uploaded. The full Node suite passed 431/432 tests;
+the unchanged vehicle-image mapping test expects 7 entries while the catalog
+contains 42. No test expectation was weakened. Whitespace verification passed.
+
+Native compilation, simulator/device launch and physical user flows were not
+verified in this initial source-only checkpoint. No IPA was produced and no
+location/motion was collected. Full feature parity is not complete.
+
+### Native simulator launch and phone readiness — 2026-12-01
+
+Xcode 16.3 (16E140), first-launch setup and the iOS 18.4 simulator were verified
+on the existing macOS Sequoia 15.2 host. `DEVELOPER_DIR` selected the installed
+full Xcode without changing the system's Command Line Tools selection. No macOS
+upgrade was performed.
+
+`npx expo prebuild --platform ios --no-install` refreshed the existing ignored
+native project without a clean/delete and preserved the maintained package
+scripts. The generated AppDelegate/Podfile no longer contain the retired iOS
+Google Maps integration. CocoaPods installed 116 pods successfully using UTF-8
+process settings; dependency versions and application contracts were not changed.
+
+The ARM64 Release simulator build passed with the iOS 18.4 SDK, signing disabled
+and `ARCHS=arm64 ONLY_ACTIVE_ARCH=YES` for the Apple silicon host. The app installed
+and launched in the iPhone 16 Pro Max simulator. Its public welcome screen was
+visually verified, including the existing branding, vehicle artwork, copy and
+actions. JavaScript/assets are bundled; Metro and Expo Go were not required.
+Dotenv loading was disabled for this simulator build, so this checkpoint does
+not verify hosted API connectivity, authenticated flows, payments or uploads.
+
+Xcode subsequently recognized the connected iPhone 14 Pro Max on iOS 26.5 as
+paired, connected and Developer Mode enabled. The previous Developer Mode warning
+was resolved by the operator. Physical app signing/installation still needs the
+operator's Apple Account/Personal Team; the phone build is a separate checkpoint.
+Simulator launch and device recognition do not validate native sensor delivery,
+background monitoring, classification accuracy or full feature parity.
+
+The separate ARM64 Release build for physical iPhone also passed with SDK
+`iphoneos18.4`, minimum OS 15.1, app version 1.0.9/build 1 and bundle identifier
+`com.anonymous.jamjadecarrental`. The executable and bundled Hermes JavaScript
+were verified, including the existing production-mode public API configuration
+without printing its values. A bounded unauthenticated public vehicle read from
+the Mac returned HTTP 200 with the expected data array; this is not an iPhone
+network/authentication check. Build logs masked URLs and device/account identifiers.
+
+At that unsigned-build checkpoint, no signing identity was available and Xcode's
+Accounts pane was empty. The sign-in window was prepared for the operator to
+complete privately. The signing/install follow-up below supersedes that blocker.
+
+### Free Personal Team signing and phone installation — 2026-12-01
+
+The operator signed into Xcode and the free Personal Team became available.
+Xcode automatic signing/provisioning completed the ARM64 Release build using
+the existing Xcode 16.3/iOS 18.4 SDK on macOS 15.2. The development signing key
+and profile remain in local Apple/Xcode storage; account identifiers, Team IDs,
+private keys and profiles are not added to repository source.
+
+Deep/strict code-signature verification passed. The embedded provisioning profile
+was checked against the signing team, app identifier, connected phone and expiry.
+Version 1.0.9/build 1 installed successfully on the iPhone 14 Pro Max through
+Apple's device tooling without uninstalling or clearing app data. The profile
+expires at `2026-12-08T12:13:01Z`; renewal/re-signing is required after the free
+test provisioning expires. No App Store, TestFlight or paid membership was used.
+
+The first launch was denied by iOS because the new developer profile had not yet
+been trusted, matching the operator-reported Untrusted Developer dialog. After
+the developer-trust step, the operator confirmed that JamJade opens and that
+Browse Available Cars loads the vehicle catalog on the physical iPhone. This
+establishes standalone launch and a public API read on that phone. Authenticated
+flows, maps, checkout, native GPS/motion and interruption behavior still require
+acceptance. No location/motion was collected or booking/payment action performed
+during these checks; full parity remains pending.
+
+Further simulator review confirmed public catalog images/details and visible
+focused fields with the software keyboard open in the price filter, sign-in and
+registration forms. No credentials were entered or forms submitted. A previously
+open Customer tab showed its header overlapping the status bar/Dynamic Island;
+the public catalog after a cold launch had correct top spacing. The operator
+subsequently confirmed that the Browse Cars header sits correctly below the
+Dynamic Island on the physical iPhone. No safe-area code change was made for the
+simulator observation. Small-screen, larger-text and interruption checks remain
+pending.
+
+### GPS adapter and bounded motion-check update — 2026-12-01
+
+The follow-up iOS update adds the consented foreground/background GPS adapter and
+an Admin-only, explicitly started 60-second native Core Motion diagnostic. The
+[central guide](telematics-master-plan.md#ios-rental-gps-adapter--2026-12-01) owns
+their source paths, lifecycle, privacy boundaries and remaining acceptance gates.
+The diagnostic exposes counts/timing only, with no GPS, raw-data storage or upload;
+it does not implement iOS research originals, calibration or motion inference.
+
+Mobile lint, TypeScript, 18/18 Expo Doctor, 93 focused GPS/consent/modal tests,
+eight diagnostic service/UI tests and native Swift statistics checks passed.
+The full mobile suite passed 507/508, retaining the unrelated vehicle-image
+catalog expectation failure. Native simulator and signed physical ARM64 Release
+rebuilds passed, installed over existing apps and launched. The simulator welcome
+screen rendered; physical launch returned success. The final Android JavaScript
+export also passed after the diagnostic addition. The physical iOS sensor check
+remains pending with the central guide. No Android device was connected, and
+the agent did not start GPS/motion or perform booking/payment actions.
+
+### Corrected motion timing and GPS comparison — 2026-12-02
+
+The operator's corrected 60-second motion-only check reported 1,547 samples per
+channel and approximately 29.2-second delivery gaps. Motion-only locked-screen
+continuity is therefore not verified. The subsequent diagnostic v3 retains Motion
+only and offers a separately consented GPS + motion check with Always access,
+a visible location indicator and bounded count/accuracy results. It saves/uploads
+no coordinates or raw motion and does not create rental trips. The
+[central guide](telematics-master-plan.md#diagnostic-v3-explicit-gps--motion-comparison--2026-12-02)
+owns its implementation and checks. The operator subsequently supplied a completed
+60-second result with 3,007–3,008 motion samples per channel, 35 ms maximum motion
+gaps, zero motion gaps over 250 ms and 29 background GPS fixes. This passes the
+bounded combined-mode delivery check; longer-duration and interruption reliability
+remain pending.
+
+Signed physical and simulator ARM64 Release builds passed; both updates installed
+and launched. The phone build excludes unrelated in-progress license changes.
+The primary generated iOS project and CocoaPods were synchronized after source
+integration; mobile lint, TypeScript and Android JavaScript export passed. No
+Android device was available for a native smoke test. Full iOS native recording,
+calibration and feature acceptance remain pending.
+
+The separately agreed [10-minute GPS + motion diagnostic](telematics-master-plan.md#diagnostic-v4-separately-agreed-10-minute-check--2026-12-02)
+was subsequently implemented, signed, installed and checked through two sustained
+physical launches. The original 60-second actions remain. The subsequent completed
+600-second screenshot result showed about 49.8 motion samples/second, three motion
+gaps over 250 ms with the largest about 1.68 seconds, and 441 background GPS fixes
+with an 8.063-second largest GPS gap. This demonstrates sustained delivery with
+interruptions; gap handling, recovery, battery and broader physical acceptance
+remain pending. See the [dated result](telematics-master-plan.md#physical-10-minute-gps--motion-result-interruptions-observed--2026-12-02).
+
+### iOS local recording pilot — 2026-12-02
+
+A separate Admin Recordings mode now implements ten-minute native Core Motion
+capture, explicit GPS + motion consent, encrypted owner-bound local files,
+interruption markers, saved-file verification/deletion and authenticated-prefix
+recovery. It uses a distinct iOS local protocol and cannot satisfy Android upload,
+rental calibration or classification gates. See the
+[central runtime contract and checks](telematics-master-plan.md#ios-local-recording-pilot-originals-gaps-and-encrypted-recovery--2026-12-02).
+Physical recording/recovery acceptance remains pending. The full collection,
+transfer, web inspection, calibration and model ports remain separate work.
 
 ## Google Play internal test preparation — 2026-11-12
 
@@ -156,7 +435,12 @@ under the network sandbox. The APK build passed. The build log was sanitized of
 configured environment values; no APK/source/recording was uploaded to a new service.
 See the [local standalone workflow](../mobile-frontend/README.md#standalone-android-demonstrations).
 
-## Baseline and boundaries
+## Android-only retirement record — 2026-10-24
+
+The implementation/configuration bullets in this historical section describe the
+2026-10-24 retirement. The current iOS target and implementation are recorded above.
+
+### Baseline and boundaries
 
 The prior cross-platform checkpoint is commit `f1ef1e4`, tagged
 `checkpoint/pre-android-only-2026-10-23`. Dated iOS/browser evidence in older
@@ -168,7 +452,7 @@ staff release, calibration thresholds and consent versions are unchanged.
 Research read types still accept historical `ios` metadata from the shared API.
 No database migration or platform-based backend rejection is introduced.
 
-## Maintained implementation
+### Maintained implementation at retirement
 
 - Expo explicitly declares `platforms: ["android"]`; the root layout rejects
   unsupported runtimes before session restoration. Build scripts explicitly
@@ -212,10 +496,9 @@ npx expo export --platform android
 Native configuration/dependency changes require a new APK. To synchronize an
 existing generated Android project, use
 `npx expo prebuild --platform android --no-install`; do not clean or uninstall
-an existing app as a routine step. Expo SDK 54 prebuild adds an `ios` launch
-script even when generating Android only. After native generation, run
-`npm pkg delete scripts.ios scripts.web` and review `package.json` before committing;
-keep the declared platforms and maintained scripts Android-only.
+an existing app as a routine step. Expo SDK 54 prebuild can add launch scripts.
+Preserve maintained Android/iOS scripts and platforms; remove only an unintended
+browser launch script with `npm pkg delete scripts.web` and review the diff.
 Use `npm run build:development` for a
 development client or `npm run build:preview` for a standalone internal APK.
 An update must use the same signing certificate to preserve installed data.
