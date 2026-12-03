@@ -73,8 +73,8 @@ it('flags only below-threshold final averages and orders lowest first with exact
         ->assertJsonPath('data.operatorAttention.operators.1.monitored_rentals', 2)
         ->assertJsonPath('data.operatorAttention.operators.1.latest_score', 80)
         ->assertJsonPath('data.operatorAttention.operators.1.harsh_events', 6)
-        ->assertJsonPath('data.operatorAttention.operators.1.incomplete_grades', 1)
-        ->assertJsonPath('data.operatorAttention.operators.1.latest_sync_incomplete', true);
+        ->assertJsonPath('data.operatorAttention.operators.1.incomplete_grades', 0)
+        ->assertJsonPath('data.operatorAttention.operators.1.latest_sync_incomplete', false);
 });
 
 it('separates Customer and Driver roles and uses the recorded operator instead of the booking owner', function () {

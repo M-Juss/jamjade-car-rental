@@ -86,7 +86,7 @@ export function DrivingAnalysisOverview({ portal }: { portal: string }) {
   const kpis = [
     { label: "Completed rentals", value: ready ? summary.completed_rentals : "—", icon: ClipboardCheck },
     { label: "Operators monitored", value: ready ? summary.operators_monitored : "—", icon: Users },
-    { label: "Average grade", value: ready && summary.average_score !== null ? `${summary.average_score.toFixed(1)} / 100` : "—", icon: Gauge, description: ready && summary.remarks ? <DrivingRemarkBadge remark={summary.remarks} /> : undefined },
+    { label: "Average grade", value: ready && summary.average_score !== null ? `${summary.average_score.toFixed(1)} / 100` : "—", icon: Gauge },
     { label: "Confirmed harsh events", value: ready ? summary.harsh_events : "—", icon: Activity },
   ];
   const reset = () => { setPage(1); setSearch(""); setLoading(true); };

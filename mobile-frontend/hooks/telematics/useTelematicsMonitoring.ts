@@ -1,9 +1,10 @@
 import { beginRentalDriveMonitoring, pauseRentalDriveMonitoring, rentalMotionStatus, type RentalMotionStatus } from '@/services/telematics/rental-drive-monitoring';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { ReleaseMonitoringPreparation, type ReleaseMonitoringContext } from '@/lib/telematics/release-monitoring';
+import { isLocationForeground } from '@/lib/telematics/location-monitoring';
 import type { MobileTelematicsHandover } from '@/services/api';
 import { getLocationSharingConsent, rememberLocationSharingConsent } from '@/services/telematics/location-sharing-consent';
 import { isLocationSharingActive } from '@/services/telematics/location-monitoring-session';
@@ -20,7 +21,7 @@ export function useTelematicsMonitoring(bookingCode: string, userId: number | un
   const [motionStatus, setMotionStatus] = useState<RentalMotionStatus | null>(null);
   const [motionError, setMotionError] = useState<string | null>(null);
   const [motionStarting, setMotionStarting] = useState(false);
-  const motionIntent = useRef<object | null>(null);
+  const motionIntent = useRef<{ cancelled: boolean } | null>(null);
   const released = handover?.eligibility.state === 'released';
   const ended = handover?.eligibility.state === 'rental_ended';
   const checkMotionStatus = released || ended || !handover;
@@ -31,7 +32,9 @@ export function useTelematicsMonitoring(bookingCode: string, userId: number | un
   stopRef.current = () => {
     motionIntent.current = null;
     setMotionStarting(false);
-    void pauseRentalDriveMonitoring().catch(() => setMotionError('Motion could not be stopped from this screen. Use Stop readings in the Android notification.'));
+    void pauseRentalDriveMonitoring().catch(() => setMotionError(Platform.OS === 'ios'
+      ? 'Motion could not be stopped. Close JamJade before trying again.'
+      : 'Motion could not be stopped from this screen. Use Stop readings in the Android notification.'));
     return monitoring.stop();
   };
   const { refresh, snapshot } = monitoring;
@@ -55,7 +58,10 @@ export function useTelematicsMonitoring(bookingCode: string, userId: number | un
   }, [accessLost, ended, gpsActive, motionActive]);
 
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
+    const subscription = AppState.addEventListener('change', (state) => {
+      setForeground(state === 'active');
+      if (state === 'background' && motionIntent.current) motionIntent.current.cancelled = true;
+    });
     const pending = preparation.current;
     return () => { subscription.remove(); pending.clear(); };
   }, []);
@@ -93,10 +99,11 @@ export function useTelematicsMonitoring(bookingCode: string, userId: number | un
     if (!gpsActive) void startRef.current(code, consent);
     setMotionError(null);
     if (!includeMotion || !userId || handover?.calibration.profile.id !== 'rc_demo') return;
-    const intent = {};
+    const intent = { cancelled: false };
     motionIntent.current = intent;
     setMotionStarting(true);
-    const isCurrent = () => motionIntent.current === intent && focused.current && AppState.currentState === 'active';
+    const isCurrent = () => motionIntent.current === intent && !intent.cancelled && focused.current
+      && isLocationForeground(AppState.currentState, Platform.OS);
     void (async () => {
       try {
         const status = await rentalMotionStatus(userId);

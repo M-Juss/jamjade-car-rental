@@ -101,21 +101,26 @@ it('returns empty and ungraded summaries without inventing scores', function () 
         ->assertJsonPath('meta.summary.completed_rentals', 0);
 });
 
-it('identifies incomplete saved grades in booking details and aggregate views', function () {
+it('treats completed reports as closed while preserving older saved grades and coverage', function () {
     $booking = overviewRental($this->owner, $this->operator, true, completedAt: '2026-11-02 10:00:00');
     $report = RentalDrivingReport::where('booking_id', $booking->id)->firstOrFail();
     $snapshot = $report->snapshot;
     $snapshot['grading']['sync_incomplete'] = true;
+    $snapshot['sync_pending'] = true;
     $report->update(['snapshot' => $snapshot]);
     overviewRental($this->owner, $this->operator, true, completedAt: '2026-11-01 10:00:00');
 
     $this->getJson('/admin/bookings/'.$booking->id.'/driving-analysis')->assertOk()
-        ->assertJsonPath('data.grading.sync_incomplete', true);
+        ->assertJsonPath('data.grading.sync_incomplete', false)
+        ->assertJsonPath('data.sync_pending', false)
+        ->assertJsonPath('data.grading.score', $report->score)
+        ->assertJsonPath('data.coverage', $snapshot['coverage']);
     $this->getJson('/admin/driving-analysis')->assertOk()
-        ->assertJsonPath('meta.driving_grades.'.$booking->id.'.sync_incomplete', true)
-        ->assertJsonPath('meta.summary.incomplete_grades', 1);
+        ->assertJsonPath('meta.driving_grades.'.$booking->id.'.sync_incomplete', false)
+        ->assertJsonPath('meta.summary.incomplete_grades', 0);
     $this->getJson('/admin/driving-analysis/operators')->assertOk()
-        ->assertJsonPath('data.0.incomplete_grades', 1)->assertJsonPath('data.0.latest_sync_incomplete', true);
+        ->assertJsonPath('data.0.incomplete_grades', 0)->assertJsonPath('data.0.latest_sync_incomplete', false);
+    expect($report->fresh()->snapshot)->toBe($snapshot);
 });
 
 it('validates filters and requires both management permissions', function () {

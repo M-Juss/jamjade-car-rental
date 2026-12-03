@@ -1,5 +1,230 @@
 # Telematics and RC Research: central implementation guide
 
+### Completed-rental monitoring cutoff — 2026-12-03
+
+The authorized Complete action is the final cutoff for monitoring, uploads and
+grading. The existing booking transaction ends GPS/trip access and finalizes only
+motion windows already received by Laravel. Closing an active capture at this
+cutoff is a normal stop, not incomplete synchronization. New batches and new
+monitoring starts are rejected after completion; exact retries of an accepted
+batch remain idempotent and do not add evidence or alter the grade. The scheduler
+still catches up completed bookings without reports. No received batches means
+Not graded; uncertain maneuvers still do not deduct points. Coverage remains the
+actual received-window coverage, including uncovered periods, rather than an
+assumed 100% because a rental completed. The existing model and weights are unchanged.
+
+`RentalDrivingReportService` closes active sessions normally and writes a final
+received-data grade. `RentalDrivingAnalysisService` presents completed reports
+without pending/incomplete-sync flags, including older immutable snapshots;
+saved scores, coverage and original snapshots are not rewritten.
+`RentalDrivingOverviewService` retains legacy API fields as zero/false for
+installed clients. Driving Analysis, Operators needing attention and combined
+CSV exports no longer label completed grades as incomplete sync. New report
+notifications describe received events and coverage without a synchronization
+warning. Previously saved notification text is historical and is not rewritten.
+
+The mobile `RentalMotionMonitoring` card hides live/sync controls once the server
+confirms `report_sync_closed`. Existing account-bound pending-transfer cleanup
+checks that server flag before stopping native capture/uploader and discarding
+the completed rental queue on both Android and iOS. Offline/failed checks preserve
+data; a disconnected phone learns completion on its next successful check, not
+instantaneously. Return/vehicle receipt before completion remains distinct and
+can still finish earlier eligible uploads. This change adds no new sensor,
+consent, location retention, role, request payload, migration or model contract.
+
+Sources: the three rental-report services above, `ReportCsvExportService`,
+`RentalDrivingEvents.tsx`, `OperatorsNeedingAttention.tsx`,
+`components/telematics/RentalMotionMonitoring.tsx`, and the existing
+`usePendingRentalMotionSync` / `discardCompletedRentalMotion` lifecycle.
+
+Verification: full `composer test` passed 1,661 tests (12,496 assertions), covering
+completion cutoff, accepted-duplicate idempotency, rejected new readings/starts,
+normal session closure, absent-data grading, notifications, older-snapshot
+presentation without stored changes, aggregates and CSV. Twenty-seven focused
+mobile lifecycle/component checks and five web component checks passed. Web and
+mobile lint/TypeScript, the Next.js production build, both Android/iOS JavaScript
+exports and `git diff --check` passed. The broader mobile source selection passed
+544/545 checks; the existing vehicle-image fixture still expects 7 uploads while
+the current catalog contains 42. Scoped Pint passed; full Pint still fails only
+the existing `2026_11_11_210000_add_owner_and_admin_invitations.php` formatting.
+An isolated browser preview of the actual report components with built CSS and
+explicit demo/legacy-sync fixtures showed no sync warnings, retained measured
+coverage and aligned pagination at desktop width and 390px without overflow.
+No data-submitting forms, Laravel Form Requests or Zod schemas changed. Hosted
+rollout, updated installed apps and physical completion/cleanup acceptance remain
+pending; JavaScript exports are not device or background-runtime verification.
+
+### Bounded foreground iPhone setup GPS acquisition — 2026-12-03
+
+The operator reported an iPhone GPS uncertainty estimate of 8.1 km versus roughly
+27 m on Android, with JamJade Precise Location enabled and Apple Maps appearing
+to locate the phone correctly. The existing setup helper requested one High
+location result; installed Expo SDK 54's iOS requester returns the last point in
+its first callback without waiting for JamJade's quality threshold. A coarse first
+result is therefore a plausible app-side cause, not a confirmed hardware diagnosis.
+
+`services/telematics/location-readiness.ts` now uses a removable foreground-only
+Highest-accuracy watcher on iOS, bounded to 30 seconds. It ignores malformed,
+unknown/negative accuracy, out-of-contract accuracy above 10 km, out-of-range
+coordinates and points older/further in the future than five seconds at receipt.
+Only the best real candidate is held in memory. A point at or below the current
+50 m sampling target completes early; otherwise the best available valid point is
+returned at timeout for authoritative Laravel evaluation. No point is fabricated,
+and the target is a client sampling goal, not an authorization/pass decision.
+The backend's configured 50 m/60-second setup gates remain unchanged.
+
+The setup workflow forwards its current-action callback through `setup-readiness`.
+Background/inactive transitions, navigation cancellation, timeout and provider
+failure remove this watcher, lifecycle listener and timers. A delayed native
+registration is also removed after cancellation/completion. No background task,
+trip, continuous route history or rental collector is started. Native negative
+speed/course sentinels are mapped to the existing nullable request fields. Android
+retains its single High-accuracy request. The trained model and calibration rules,
+roles, API shape and existing screens are unchanged.
+
+Sixteen focused GPS/workflow regressions passed, including 8.1 km → 27 m delivery,
+bounded truthful poor-fix fallback, invalid/stale points, cancellation, late cleanup,
+provider errors and Android behavior. Lint and TypeScript passed. The full current
+mobile suite passed 577/578, with only the existing vehicle-image count mismatch
+(42 versus 7). The signed ARM64 standalone iPhone build passed; the final bundle
+was verified newer than the edited runtime files and contained the updated GPS
+flow. Its signature and Release Hermes/React identities passed verification. The
+update installed in place, and two fresh launches each remained running after
+15 seconds. Physical setup-quality acceptance still requires the operator's
+explicit retry; the agent did not start location collection. This change cannot
+force good GPS reception or override iOS privacy choices. No backend deployment
+or database migration is needed for this client-only acquisition fix. Android
+JavaScript export passed; no Android native/device smoke test was performed.
+
+Physical follow-up: after the replacement build, the operator reported that the
+GPS check now works and appears accurate. Record this as a reported iPhone setup
+GPS pass; no numerical post-update uncertainty, independently measured error or
+acquisition duration was supplied. It does not establish background reliability,
+iOS stationary/forward calibration acceptance or classified driving accuracy.
+The next gate is the existing iPhone-specific calibration/release/model workflow.
+
+The operator subsequently reported completing the guided iPhone calibration,
+movement detection while driving, and working fences. Read-only hosted UI
+verification found no ongoing rentals, then a new completed drive report for the
+corresponding test with current December 3 acceleration, braking and cornering
+detections and a current geofence membership entry. These are fresh website
+results, unlike the historical events shown before the iOS integration. The
+existing-model phone-to-backend-to-website path therefore has initial functional
+acceptance for this test.
+
+The original report flagged unconfirmed segment sync and incomplete analyzed
+coverage. The operator subsequently confirmed completing while monitoring was
+active. The completion-cutoff rule above now treats that as a normal end and
+grades only received evidence, without rewriting saved grades or coverage.
+`RentalDrivingReportService::acceptsLateReadings` still closes ingestion at
+Completed. Follow-up acceptance should verify that no new evidence changes the
+final report after completion and that the phone clears its closed queue after
+learning the server state. Physical completeness/classification accuracy is not
+established by this report or by removing the old synchronization label.
+
+No numerical post-update GPS uncertainty, locked/background phase duration,
+battery measurements or independent classification ground truth was supplied.
+No booking/vehicle/user identifiers, coordinates, geofence place names or personal
+grades are copied into this record. No new model or training-data collection was
+introduced; this initial test does not establish full platform parity or model
+classification accuracy.
+
+### Physical Customer GPS confirmation; motion consent rejected — 2026-12-03
+
+After rollout, the operator's iPhone reported “Review motion monitoring consent
+on the calibrated phone.” In current `RentalMotionMonitoringService::start`, this
+is the reference-source/consent match check after request validation: iOS sends
+`rental-rc-motion-ios-v1`, while a protocol-4/Android reference expects the older
+consent. This indicates the existing rental's reference is Android-compatible;
+its hosted evidence has not been directly queried. It is not a request to train
+a new model or to relabel the saved reference.
+
+The existing restart contract only accepts a Confirmed booking with completed
+ReadyForRelease setup. A released rental cannot repeat accepted stationary/forward
+calibration through Resume; its bounded stationary resume check is not replacement
+alignment. The next acceptance test needs an existing eligible, unreleased test
+booking whose normal device setup and both calibration steps run on the iPhone
+before the normal authorized release. No ongoing rental, history, consent version,
+calibration provenance or release boundary was changed to bypass this block.
+
+Follow-up: the operator reported updating the host. BerryPanel now shows deployment
+#46 Succeeded, and a fresh approved read-only `php artisan migrate:status` completed
+successfully with all seven newer migrations marked Ran, including the December 2
+DL-code migration. These deployment/schema checks supersede the earlier observed
+November 14 baseline below. The operator performed the update; the agent did not
+deploy, migrate, change permissions or regenerate keys. Authenticated iPhone motion
+startup still needs a retry to verify consent acceptance and calibration provenance;
+GPS success and deployment completion do not establish motion/model acceptance.
+
+The operator confirmed Customer iPhone GPS sharing and supplied a Fleet Monitoring
+screenshot showing a current location update and a newly timestamped geofence
+entry. The motion panel's latest received/events timestamps remained historical;
+those events do not verify current iPhone inference. This is evidence of the
+phone-to-hosted-API-to-Fleet GPS path, not locked/background GPS reliability or
+motion classification. No coordinates, contact details or screenshot copies are
+retained in this guide.
+
+The mobile Drive Monitoring card remained Paused. The operator reported the error
+“The selected consent version is invalid.” Current primary/origin main commit
+`193d061` accepts `rental-rc-motion-ios-v1` in `StartRentalMotionRequest`, matching
+the signed iOS client's payload. The mismatch points to older live validation or
+a stale/misdirected PHP deployment; the running server version is not yet verified.
+The displayed booking is not present in the local database, so local reads cannot
+establish its hosted calibration source. After rollout, its accepted reference
+must still declare iOS protocol 5 before motion can start. Never downgrade the
+consent to Android or relabel an Android reference to bypass those checks.
+BerryPanel access was subsequently provided. Read-only inspection of the JamJade
+site's latest saved deployment and an approved `php artisan migrate:status` command
+showed a hosted source/migration baseline ending November 14. The restricted console
+rejected `git log -1 --oneline`, so the exact hosted commit remains unverified.
+Compared with current main, seven migrations are absent: Driver pickup progress,
+feedback, management-role separation, charge-email records, inspection body diagram,
+license holder fields and DL codes. Normal full deployment therefore includes more
+than the iOS API contract; the role-separation migration changes live permissions
+and removes overlapping Owner/Admin membership after recording a rollback snapshot.
+A full rollout needs backup verification and explicit approval of that permission
+change before its migrations. No deploy, database migration, role change, key
+regeneration or data reset has been executed during this inspection.
+
+### iOS monitoring permission lifecycle compatibility — 2026-12-03
+
+The existing Customer/Driver monitoring hook now preserves a pending motion start
+through iOS's temporary `inactive` permission-sheet state, using the same foreground
+predicate already used by GPS. The permission service still waits for `active`
+before native preparation/capture. A real `background` event permanently cancels
+that attempt, including when the app returns before a delayed response arrives.
+Its startup ownership remains reserved until cleanup settles, so a second tap
+cannot race the cancelled attempt. Already-active consented native monitoring
+continues in the background. Navigation, Pause, rental end and access loss retain
+their existing cancellation behavior. iOS stop-failure copy now gives an applicable
+recovery action instead of referring to Android's notification.
+
+Source: `mobile-frontend/hooks/telematics/useTelematicsMonitoring.ts` and its focused
+regression harness. The pinned model, features, calibration thresholds, account
+roles, API contracts and screens are unchanged. No feature or training-data
+collection was added. The 24 focused hook/start/access tests, lint and TypeScript
+passed. The full current mobile suite passed 561/562; the only failure remains
+the existing vehicle-image count mismatch (42 versus 7). The signed ARM64 Release
+build passed with the final hook bundled, valid signature and matching Release
+Hermes/React identities. It includes the latest committed main application plus
+this scoped permission fix. After the operator connected the iPhone, the final
+update installed in place without clearing app data. Two fresh launches each
+remained running for 15 seconds. This verifies installation/startup only; no
+calibration, GPS/motion collection or rental release was started by the agent.
+No Android device was connected for a smoke check.
+
+A temporary native CLI compiled the production Swift pipeline and generated 181
+feature windows from the existing synthetic Android/PHP fixture. The authoritative
+Laravel `RcRuntimeForestService` loaded and checksum-verified the existing private
+encrypted forest. All 181 iOS-generated windows produced exactly the same
+predicted classes and confidence votes as the Android fixture windows. The pinned
+model and encrypted model file were unchanged. No physical sensor readings,
+training collection, backend mutations or remote uploads were involved. This
+establishes same-model synthetic parity, not iPhone classification accuracy.
+Physical permission/calibration/model-result acceptance and hosted contract rollout
+verification remain pending. The existing Admin RC research screen remains a
+diagnostic entry on iOS; its separate Drive Monitoring integration is not claimed.
+
 ### Shared iOS calibration and existing-model integration — 2026-12-02
 
 The Customer/assigned-Driver calibration and rental-monitoring services now select
@@ -5671,6 +5896,21 @@ API limits, whole-rental totals and the separate Fleet Monitoring ten-row
 presentation are unchanged. TypeScript and scoped ESLint passed; visual review
 remains manual.
 
+Pagination alignment follow-up — 2026-12-03: both Driving Analysis log cards in
+`RentalDrivingEvents.tsx` now let CardContent and the log region grow using flex
+layout. Their existing `TablePagination` controls stay at the card bottom when
+one log has fewer rows, with no fixed height or change to pagination behavior.
+The GPS log's unavailable-location-history message was removed at the user's
+request. No final coordinates are retained or added to the report; existing
+location consent, clearing and expiry rules remain unchanged.
+The neighboring Maneuver log, shared Card and TablePagination remain the visual
+precedents. Web lint, TypeScript, production build and `git diff --check` passed.
+An isolated local preview rendered the actual components with demo fixtures and
+built CSS: desktop footer bottoms matched for five-versus-one rows in either
+direction; at 390px the cards stacked without horizontal overflow and retained
+bottom pagination. Empty/loading states retained their messages without empty
+pagination controls. This was layout verification, not hosted/API verification.
+
 #### Historical provisional grading integration — 2026-11-11
 
 `GET /admin/driving-analysis` reuses `ListBookingsRequest` pagination/search,
@@ -6445,6 +6685,9 @@ The pinned private RC runtime model was installed through a temporary authentica
 
 ### Immediate driving reports on completion — 2026-11-13
 
+The incomplete-sync labeling in this dated implementation is superseded by
+[Completed-rental monitoring cutoff](#completed-rental-monitoring-cutoff--2026-12-03).
+
 Completing a booking now finalizes its report inside the booking transition using only server-received motion batches and confirmed events. Active sessions close as interrupted and the report records incomplete synchronization; unresolved candidate events remain uncertain. New batches are rejected after completion, while exact duplicates of accepted batches remain idempotent. The scheduled finalizer also processes older completed bookings without reports. A booking without motion sessions has no report; one without received batches is not graded. While the app is foregrounded and online and before a new capture starts, it checks each queued session against the server; only a confirmed closed report causes that booking’s locally queued batches and transfer intent to be deleted. Offline or failed checks preserve the queue. This Android change requires an updated installed app; old versions may retain rejected batches. Sources: `BookingService`, `RentalDrivingReportService`, and `RentalMotionMonitoringTest`.
 
 The immediate-report and closed-queue changes passed the targeted booking/report suite (148 tests), mobile lint and TypeScript, 14 mobile service tests, and the Android recorder unit suite. The full backend suite reported seven failures; six RC collection tests passed when rerun separately, while a PayPal confirmation-mail test still failed independently. Full PHP formatting also reported an unrelated existing migration issue. Hosted deployment and physical Android verification are pending.
@@ -6653,21 +6896,31 @@ was changed; hosted rollout and physical RC validation remain separate.
 
 ### Driving remarks in reports and notifications — 2026-11-25
 
-The same Laravel `DrivingGradeRemarks` bands now accompany the overall Driving
-Analysis average, rental-detail Grade, shared Total Grade calculation, operator
-rental dialog, and Reports Risk & Telematics attention table. The shared
-`ScoreCalculation` also supplies Fleet Monitoring's grade presentation. The
-average KPI receives nullable `meta.summary.remarks`; it classifies the scoped
-average, never an average of remark labels. Web components reuse the existing
-KPI description slot and `DrivingRemarkBadge` without adding a second grade
-formula. Pending and ungraded records have no remark.
+The same Laravel `DrivingGradeRemarks` bands accompany Driving Analysis,
+the operator rental dialog, and Reports Risk & Telematics attention table.
+Presentation follow-up — 2026-12-03: the Average grade KPI, rental-detail Grade,
+and shared Total Grade calculation now show only the numeric grade. The rental's
+existing `DrivingRemarkBadge` appears at the right end of the Drive summary
+heading instead. `DrivingAnalysisOverview.tsx`, `DrivingAnalysisModule.tsx`,
+`DrivingGradeDetails.tsx`, and `RentalDrivingEvents.tsx` own these changes,
+reusing the existing KPI, badge and section-heading layout. Table Remarks columns
+and the Grading dialog's bands remain available. The nullable API remarks,
+scoped-average calculation and backend scoring are unchanged. Pending and
+ungraded records have no remark.
+
+The December 3 presentation follow-up passed web lint, TypeScript, the three
+existing grade-component checks (updated for the numeric-only Total Grade),
+the production build and `git diff --check`. Source review confirms the existing
+responsive header and semantic badge are reused; browser visual verification
+was not performed. No forms, request contracts or scoring rules changed.
 
 Reports replaces Latest grade with Remarks after Harsh events. Its attention
 threshold remains below 70, independently of the Poor band below 60. Remarks
 derive from the operator's average within the selected completion period,
 vehicle, rental type and search scope. The combined CSV follows the same column
 order, writes a textual Remarks value, and retains the incomplete-sync rental
-count. Latest-grade and latest-sync columns are omitted from that export;
+count in this dated implementation. The December 3 completion-cutoff rule now
+omits the incomplete-sync column as well. Latest-grade and latest-sync columns are omitted from that export;
 the shared operator API still retains those fields for existing consumers.
 Four maneuver KPI cards remain counts without grade remarks. Existing report
 permissions, scope and independent ten-record pagination are unchanged.

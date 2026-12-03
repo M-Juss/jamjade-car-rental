@@ -62,15 +62,13 @@ class RentalDrivingReportService
                 return false;
             }
             $active = (clone $sessions)->where('status', 'active');
-            $incomplete = (clone $active)->exists()
-                || (clone $sessions)->where('sync_interrupted', true)->exists();
             $finalizedAt = now();
             foreach ($active->lockForUpdate()->get() as $session) {
                 $this->events->finish($session);
                 $session->update([
                     'status' => 'stopped',
                     'ended_at' => $finalizedAt,
-                    'sync_interrupted' => true,
+                    'sync_interrupted' => false,
                     'capture_closed_ms' => $session->capture_closed_ms
                         ?? ($booking->returnRecord?->vehicle_received_at ?? $trip->ended_at ?? $booking->completed_at ?? $booking->updated_at)->getTimestampMs(),
                 ]);
@@ -81,7 +79,8 @@ class RentalDrivingReportService
                 ...$grade,
                 'status' => $grade['score'] === null ? 'not_graded' : 'final',
                 'finalized_at' => $finalizedAt->toISOString(),
-                'sync_incomplete' => $incomplete,
+                // Completion is the upload cutoff; this grade covers received readings only.
+                'sync_incomplete' => false,
             ];
             RentalDrivingReport::create([
                 'booking_id' => $booking->id,
@@ -131,9 +130,6 @@ class RentalDrivingReportService
             : "Received RC readings included {$grade['confirmed_events']} confirmed harsh events. Uncertain maneuvers do not deduct points.";
         if ($score !== null && $snapshot['coverage']['percent'] !== null) {
             $summary .= " Received readings cover {$snapshot['coverage']['percent']}% of the released rental.";
-        }
-        if ($grade['sync_incomplete']) {
-            $summary .= ' Sync could not be confirmed for every segment. Some readings may be missing.';
         }
         $lines[] = '';
         $lines[] = 'Summary';

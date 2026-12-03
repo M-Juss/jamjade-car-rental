@@ -7,7 +7,7 @@ import ts from 'typescript';
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const consent = { consent: true, consent_version: 3, sharing_mode: 'foreground' };
 
-function harness({ phase = 'idle', motionActive = false, pending = [], motionFails = false } = {}) {
+function harness({ platform = 'android', phase = 'idle', motionActive = false, pending = [], motionFails = false } = {}) {
   const slots = [];
   const effects = [];
   const intervals = new Set();
@@ -19,9 +19,13 @@ function harness({ phase = 'idle', motionActive = false, pending = [], motionFai
   let ended = false;
   let releaseStart;
   let holdStart = false;
+  let startIsCurrent;
   let nativeStatus = { active: motionActive, booking_code: 'BK-1', unfinished: pending };
   const calls = [];
-  const appState = { currentState: 'active', addEventListener: () => ({ remove() {} }) };
+  const stateListeners = new Set();
+  const appState = { currentState: 'active', addEventListener: (_, callback) => {
+    stateListeners.add(callback); return { remove() { stateListeners.delete(callback); } };
+  } };
   const monitoring = {
     sharing: { phase }, loading: false,
     snapshot: { canMonitor: true, policy: { consentVersion: 3 } },
@@ -69,10 +73,13 @@ function harness({ phase = 'idle', motionActive = false, pending = [], motionFai
   };
   const dependencies = {
     react,
-    'react-native': { AppState: appState },
+    'react-native': { AppState: appState, Platform: { OS: platform } },
     '@react-navigation/native': { useFocusEffect: callback => effect(callback, [callback]) },
     './useLocationMonitoring': { useRentalLocationMonitoring: () => monitoring },
     '@/lib/telematics/release-monitoring': { ReleaseMonitoringPreparation: class { clear() {} } },
+    '@/lib/telematics/location-monitoring': {
+      isLocationForeground: (state, os) => state === 'active' || (os === 'ios' && state === 'inactive'),
+    },
     '@/services/telematics/location-sharing-consent': { getLocationSharingConsent: async () => consent },
     '@/services/telematics/location-monitoring-session': {
       isLocationSharingActive: value => ['starting', 'waiting', 'sharing', 'reconnecting'].includes(value),
@@ -81,6 +88,7 @@ function harness({ phase = 'idle', motionActive = false, pending = [], motionFai
       rentalMotionStatus: async () => nativeStatus,
       pauseRentalDriveMonitoring: async () => { calls.push('motion-stop'); nativeStatus = { ...nativeStatus, active: false }; },
       beginRentalDriveMonitoring: async (owner, booking, isCurrent) => {
+        startIsCurrent = isCurrent;
         calls.push('motion-start');
         assert.equal(owner, 7);
         assert.equal(booking, 'BK-1');
@@ -114,6 +122,8 @@ function harness({ phase = 'idle', motionActive = false, pending = [], motionFai
     setPhase(value) { monitoring.sharing.phase = value; render(); },
     holdMotionStart() { holdStart = true; },
     finishMotionStart: () => releaseStart(),
+    startIsCurrent: () => startIsCurrent?.(),
+    appState(state) { appState.currentState = state; for (const callback of stateListeners) callback(state); },
     denyAccess() { accessLost = true; render(); },
     endRental() { ended = true; render(); },
     tick: () => { for (const callback of intervals) callback(); },
@@ -197,4 +207,40 @@ test('Pause, leaving, rental end and access loss cancel delayed motion startup',
     if (action !== 'leave') assert(h.calls.includes('gps-stop'));
     if (action !== 'leave') h.leave();
   }
+});
+
+test('an iOS permission sheet preserves the current start until the app becomes active again', async () => {
+  const h = harness({ platform: 'ios' });
+  await settle(); h.holdMotionStart(); h.start(); await settle();
+  h.appState('inactive'); await settle();
+  assert.equal(h.startIsCurrent(), true);
+  assert.equal(h.current.motionStarting, true);
+  h.appState('active'); h.finishMotionStart(); await settle();
+  assert.equal(h.current.motionActive, true);
+  assert(!h.calls.includes('motion-cancelled'));
+  h.leave();
+});
+
+test('backgrounding invalidates a pending start even when the app returns before its response', async () => {
+  for (const platform of ['android', 'ios']) {
+    const h = harness({ platform });
+    await settle(); h.holdMotionStart(); h.start(); await settle();
+    h.appState('background'); h.appState('active'); await settle();
+    assert.equal(h.startIsCurrent(), false);
+    h.start(); await settle();
+    assert.equal(h.calls.filter(call => call === 'motion-start').length, 1);
+    h.finishMotionStart(); await settle();
+    assert(h.calls.includes('motion-cancelled'));
+    assert.equal(h.current.motionActive, false);
+    assert.equal(h.current.motionStarting, false);
+    h.leave();
+  }
+});
+
+test('backgrounding an already active collector does not pause consented native motion', async () => {
+  const h = harness({ platform: 'ios', motionActive: true });
+  await settle(); h.appState('inactive'); h.appState('background'); await settle();
+  assert.equal(h.current.motionActive, true);
+  assert(!h.calls.includes('motion-stop'));
+  h.leave();
 });

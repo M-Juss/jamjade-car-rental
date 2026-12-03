@@ -360,7 +360,7 @@ it('shows Driving Analysis only for completed rentals with booking and fleet acc
 
     $this->actingAs($admin, 'web')->getJson($path)->assertOk()
         ->assertHeader('Cache-Control', 'no-store, private')
-        ->assertJsonPath('data.sync_pending', true)
+        ->assertJsonPath('data.sync_pending', false)
         ->assertJsonPath('data.latest_received_at', null)
         ->assertJsonCount(0, 'data.events');
 
@@ -456,12 +456,17 @@ it('immediately finalizes received events and rejects new batches after completi
     $this->booking->update(['status' => BookingStatus::Completed, 'completed_at' => now()]);
     $reports = app(RentalDrivingReportService::class);
     expect($reports->process())->toBe(1)->and($reports->process())->toBe(0);
-    $this->getJson($this->url)->assertJsonPath('data.report_sync_closed', true);
+    $this->getJson($this->url)->assertJsonPath('data.report_sync_closed', true)
+        ->assertJsonPath('data.available', false)->assertJsonPath('data.active_session_id', null);
+    $this->postJson($this->url.'/start', $this->input)->assertUnprocessable();
     $this->postJson($path, $payload)->assertOk();
     $this->postJson($path, [...$payload, 'client_batch_id' => (string) Str::uuid()])->assertConflict();
     $report = RentalDrivingReport::sole();
-    expect($report->score)->toBe(98)->and($report->snapshot['grading']['sync_incomplete'])->toBeTrue()
-        ->and(DriveMonitoringSession::findOrFail($sessionId)->status)->toBe('stopped');
+    expect($report->score)->toBe(98)->and($report->snapshot['grading']['sync_incomplete'])->toBeFalse()
+        ->and($report->snapshot['sync_pending'])->toBeFalse()
+        ->and(DriveMonitoringSession::findOrFail($sessionId)->status)->toBe('stopped')
+        ->and((bool) DriveMonitoringSession::findOrFail($sessionId)->sync_interrupted)->toBeFalse()
+        ->and(DriveMonitoringBatch::where('session_id', $sessionId)->count())->toBe(1);
     $inbox = '/api/mobile/notifications?pagination=cursor&per_page=10';
     $message = $this->getJson($inbox)->assertOk()->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.data.event_type', 'driving_report_ready')
@@ -469,9 +474,10 @@ it('immediately finalizes received events and rejects new batches after completi
         ->assertJsonPath('data.0.data.driving_grade.remarks', 'great')
         ->assertJsonPath('data.0.message', "Overall grade: 98.0 / 100\nRemarks: Great\nBooking: ".$this->booking->booking_code)->json('data.0.fullMessage');
     expect($message)->toContain("Overall grade: 98.0 / 100\nRemarks: Great\nBooking:", 'Harsh braking: 1 × 2', 'Calculation: 100 − 2 = 98');
+    expect($message)->not->toContain('Some readings may be missing', 'Sync could not be confirmed');
 });
 
-it('closes an expired incomplete sync without inventing a grade', function () {
+it('closes completion without pending sync or an invented grade', function () {
     $sessionId = $this->postJson($this->url.'/start', $this->input)->assertOk()->json('data.id');
     $this->travel(3)->seconds();
     $this->trip->update(['status' => 'ended', 'ended_at' => now()]);
@@ -483,14 +489,14 @@ it('closes an expired incomplete sync without inventing a grade', function () {
             'braking_evidence' => ['peak_ms' => 0, 'vertical_peak' => 0, 'pitch_rate_peak' => 0]]]])->assertConflict();
     expect(app(RentalDrivingReportService::class)->process())->toBe(1);
     $grade = RentalDrivingReport::sole()->snapshot['grading'];
-    expect($grade['score'])->toBeNull()->and($grade['sync_incomplete'])->toBeTrue()
+    expect($grade['score'])->toBeNull()->and($grade['sync_incomplete'])->toBeFalse()
         ->and(DriveMonitoringSession::findOrFail($sessionId)->status)->toBe('stopped');
     $message = $this->getJson('/api/mobile/notifications?pagination=cursor')->assertOk()->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.data.driving_grade.score', null)->assertJsonPath('data.0.data.driving_grade.remarks', null)->json('data.0.fullMessage');
-    expect($message)->toContain('Not graded', 'Some readings may be missing')->not->toContain('Remarks:');
+    expect($message)->toContain('Not graded')->not->toContain('Remarks:', 'Some readings may be missing', 'Sync could not be confirmed');
 });
 
-it('preserves an interrupted sync and sends a single report to the renter and assigned operator', function () {
+it('finalizes received readings after an interrupted stop and notifies the renter and assigned operator once', function () {
     $driver = createDriverUser();
     $this->booking->update(['rental_type' => RentalType::OwnersDriver]);
     $this->booking->assignment()->create(['driver_id' => $driver->id, 'assigned_at' => now()]);
@@ -505,7 +511,7 @@ it('preserves an interrupted sync and sends a single report to the renter and as
     $this->postJson($path, ['reason' => 'interrupted'])->assertOk();
     $this->postJson($path)->assertOk();
     expect(app(RentalDrivingReportService::class)->process())->toBe(1)
-        ->and(RentalDrivingReport::sole()->snapshot['grading']['sync_incomplete'])->toBeTrue();
+        ->and(RentalDrivingReport::sole()->snapshot['grading']['sync_incomplete'])->toBeFalse();
     $inbox = '/api/mobile/notifications?pagination=cursor';
     $this->getJson($inbox)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.data.event_type', 'driving_report_ready');
     Sanctum::actingAs($this->customer);

@@ -24,7 +24,7 @@ export function OperatorsNeedingAttention({ data, onPageChange, onView }: {
         <TableBody>{data.operators.length ? data.operators.map(operator => <TableRow key={`${operator.id}:${operator.operator_type}`}>
           <ManagementTableCell data-label="Operator" className="font-medium">{operator.name ?? "Not recorded"}</ManagementTableCell>
           <ManagementTableCell data-label="Operator type">{operator.operator_type === "driver" ? "Driver" : "Customer"}</ManagementTableCell>
-          <ManagementTableCell data-label="Average grade" className="tabular-nums"><p className="font-medium text-warning">{operator.average_score?.toFixed(1)} / 100</p>{operator.incomplete_grades > 0 ? <p className="mt-1 text-xs text-muted-foreground">{operator.incomplete_grades} with incomplete sync</p> : null}</ManagementTableCell>
+          <ManagementTableCell data-label="Average grade" className="tabular-nums"><p className="font-medium text-warning">{operator.average_score?.toFixed(1)} / 100</p></ManagementTableCell>
           <ManagementTableCell data-label="Graded rentals" className="tabular-nums">{operator.monitored_rentals}</ManagementTableCell>
           <ManagementTableCell data-label="Harsh events" className="tabular-nums">{operator.harsh_events}</ManagementTableCell>
           <ManagementTableCell data-label="Remarks"><DrivingRemarkBadge remark={operator.remarks} /></ManagementTableCell>

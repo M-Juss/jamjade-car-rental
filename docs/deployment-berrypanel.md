@@ -6,6 +6,33 @@ These setup instructions are not a complete public deployment acceptance record.
 The dated [hosted RC private storage recovery](telematics-master-plan.md#hosted-rc-private-storage-recovery--2026-11-15)
 records the subsequent research-file restoration and production CLI checks.
 
+## Hosted schema update — 2026-12-03
+
+User-supplied SSH output confirmed the hosted checkout at `193d061` and seven
+pending migrations for Driver pickup progress, feedback, management roles,
+charge emails, inspection body diagrams and license-holder fields/codes. The
+first two migrations completed, then role synchronization failed because the
+loaded `management_permissions` configuration was null.
+
+The user cleared this project's configuration cache. A guarded recovery checked
+that the role configuration was loaded and the role migration was unrecorded,
+then removed its empty `management_role_snapshots` table left before the failed
+transaction. The retry completed the remaining five migrations. Final hosted
+`migrate:status` output showed all seven as Ran, including the role split.
+The recovery logic also passed a disposable SQLite reproduction with guards
+for missing configuration, populated snapshots and already completed migration
+history. Relevant sources are `ManagementRoleService`,
+`config/management_permissions.php` and
+`2026_11_23_000001_separate_management_role_permissions.php`.
+
+Clear stale configuration before migrations that introduce configuration files.
+If this role migration fails after table creation, inspect its migration record
+and snapshot contents before retrying. Retain populated snapshots for review.
+BerryPanel build/restart and authenticated website acceptance were still pending
+at this CLI verification checkpoint. The user subsequently confirmed that
+BerryPanel Deploy succeeded. Authenticated website acceptance has not been
+independently verified in this session.
+
 ## Project configuration
 
 Use BerryPanel's **Node + Laravel Hosting** project type:

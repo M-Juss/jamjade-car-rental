@@ -103,7 +103,7 @@ class ReportCsvExportService
     {
         $this->row($output, []);
         $this->row($output, ['Operators needing attention (Below '.RentalDrivingOverviewService::ATTENTION_GRADE_THRESHOLD.')']);
-        $this->row($output, ['Operator', 'Operator type', 'Average grade', 'Graded rentals', 'Harsh events', 'Remarks', 'Rentals with incomplete sync']);
+        $this->row($output, ['Operator', 'Operator type', 'Average grade', 'Graded rentals', 'Harsh events', 'Remarks']);
         $empty = true;
         $page = 1;
         do {
@@ -114,7 +114,7 @@ class ReportCsvExportService
                 $remark = DrivingGradeRemarks::forScore((float) $operator->average_score);
                 $this->row($output, [$operator->operator_name ?? 'Not recorded', $operator->operator_type === 'driver' ? 'Driver' : 'Customer',
                     number_format(DrivingGradeRemarks::rounded((float) $operator->average_score), 1, '.', '').' / 100', $operator->monitored_rentals,
-                    $operator->harsh_events, $remark === null ? '' : DrivingGradeRemarks::BANDS[$remark]['label'], $operator->incomplete_grades]);
+                    $operator->harsh_events, $remark === null ? '' : DrivingGradeRemarks::BANDS[$remark]['label']]);
             }
         } while (++$page <= $operators->lastPage());
         if ($empty) {

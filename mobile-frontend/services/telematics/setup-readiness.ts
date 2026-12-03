@@ -6,7 +6,7 @@ import { requestBackgroundLocationAccess } from './background-location';
 import { getFreshLocationFix, requestForegroundLocation } from './location-readiness';
 import { requestMotionAccess } from './motion-readiness';
 
-export async function collectSetupReadiness(step: DeviceSetupStep, phoneMounted?: boolean): Promise<TelematicsSetupAttemptEvidence> {
+export async function collectSetupReadiness(step: DeviceSetupStep, phoneMounted?: boolean, isCurrent: () => boolean = () => true): Promise<TelematicsSetupAttemptEvidence> {
   if (step === 'device_check') {
     const result = await checkDeviceCapabilities();
     return { accelerometer_available: result.accelerometerAvailable, gyroscope_available: result.gyroscopeAvailable, location_services_available: result.locationServicesAvailable, platform: result.platform, build_context: result.buildContext, checked_at: result.checkedAt };
@@ -20,7 +20,7 @@ export async function collectSetupReadiness(step: DeviceSetupStep, phoneMounted?
     return { permission_state: result.permissionState, background_location_available: result.backgroundLocationAvailable, task_manager_available: result.taskManagerAvailable, task_defined: result.taskDefined, platform: result.platform, checked_at: result.checkedAt };
   }
   if (step === 'gps_check') {
-    const fix = await getFreshLocationFix();
+    const fix = await getFreshLocationFix(isCurrent);
     return { latitude: fix.latitude, longitude: fix.longitude, accuracy: fix.accuracy, speed: fix.speed, heading: fix.heading, captured_at: fix.capturedAt, location_services_enabled: fix.locationServicesEnabled };
   }
   if (phoneMounted === undefined) throw new Error('Phone mount requires your explicit confirmation.');

@@ -12,6 +12,7 @@ const jsx = (type, props) => ({ type, props });
 vm.runInNewContext(source, { exports, require(name) {
   if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
   if (name === 'lucide-react') return { Eye: 'Eye' };
+  if (name === '@/modules/management/driving-analysis/components/DrivingRemarkBadge') return { DrivingRemarkBadge: 'Remark' };
   if (name === '@/components/common/tables/ManagementTable') return { ManagementTable: 'Table', ManagementTableCell: 'Cell', TableCard: 'Card' };
   if (name === '@/components/common/tables/TablePagination') return { TablePagination: 'Pagination' };
   if (name === '@/components/ui/button') return { Button: 'Button' };
@@ -30,7 +31,7 @@ function content(node) {
   return typeof node === 'object' ? content(node.props?.children) : String(node);
 }
 
-test('attention records preserve operator identity for View and retain grade count and sync context', () => {
+test('attention records preserve operator identity and grades without pending-sync context', () => {
   const operator = { id: 7, name: 'Test Operator', operator_type: 'driver', average_score: 58, monitored_rentals: 1,
     latest_score: 58, harsh_events: 16, incomplete_grades: 1, latest_sync_incomplete: true };
   const views = [];
@@ -41,7 +42,7 @@ test('attention records preserve operator identity for View and retain grade cou
   assert.match(text, /Operators needing attention \(Below 70\)/);
   assert.match(text, /Driver/);
   assert.match(text, /58\.0 \/ 100/);
-  assert.match(text, /1 with incomplete sync/);
+  assert.doesNotMatch(text, /incomplete sync/);
   const button = nodes(tree).find(node => node.type === 'Button');
   assert.equal(button.props['aria-label'], 'View rentals for Test Operator');
   const trigger = {};

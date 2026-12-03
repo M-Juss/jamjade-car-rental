@@ -39,10 +39,10 @@ export function RentalMotionMonitoring({ bookingCode, userId, status, starting, 
   const interruptedId = !active && !pending && status ? server?.active_session_id : null;
   const syncClosed = server?.report_sync_closed === true;
   const queued = active || pending ? status?.pending_batches ?? 0 : 0;
-  const state = syncClosed ? 'Sync closed' : active ? 'Active' : starting ? 'Starting' : pending ? 'Sync pending'
+  const state = active ? 'Active' : starting ? 'Starting' : pending ? 'Sync pending'
     : server?.available === false ? 'Unavailable' : status ? 'Paused' : 'Status unavailable';
   const issue = message ?? motionError ?? status?.error;
-  if (ended && !active && !pending && !interruptedId) return null;
+  if (syncClosed || (ended && !active && !pending && !interruptedId)) return null;
 
   return <SectionCard title="Drive Monitoring" icon={Activity} density="compact"
     headerEnd={
@@ -51,10 +51,9 @@ export function RentalMotionMonitoring({ bookingCode, userId, status, starting, 
         <Text accessibilityLiveRegion="polite" className="font-sans shrink text-right text-caption font-medium text-foreground">{state}</Text>
       </View>
     }>
-    {syncClosed ? <Text className="font-sans text-caption text-secondary-foreground">The driving report upload window has closed.</Text> : null}
-    {!syncClosed && queued > 0 ? <Text className="font-sans text-caption text-secondary-foreground">{queued} {queued === 1 ? 'batch' : 'batches'} to sync</Text> : null}
-    {!syncClosed && issue ? <Text accessibilityLiveRegion="polite" className="font-sans mt-2 text-caption text-secondary-foreground">{issue}</Text> : null}
-    {!syncClosed && !active && (pending || interruptedId) ? <View className="mt-3">
+    {queued > 0 ? <Text className="font-sans text-caption text-secondary-foreground">{queued} {queued === 1 ? 'batch' : 'batches'} to sync</Text> : null}
+    {issue ? <Text accessibilityLiveRegion="polite" className="font-sans mt-2 text-caption text-secondary-foreground">{issue}</Text> : null}
+    {!active && (pending || interruptedId) ? <View className="mt-3">
       {pending ? <ActionButton label="Finish sync" disabled={busy || starting} onPress={() => void perform(() => recoverRentalDriveMonitoring(userId, bookingCode, pending.id))} />
         : interruptedId ? <ActionButton label="Close interrupted capture" disabled={busy || starting} onPress={() => void perform(async () => { await closeInterrupted(bookingCode, interruptedId); })} /> : null}
     </View> : null}

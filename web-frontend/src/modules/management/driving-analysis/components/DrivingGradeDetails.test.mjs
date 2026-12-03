@@ -42,11 +42,11 @@ test('Grading info renders the server-provided bands without inventing client th
   assert.deepEqual(rendered.filter(node => node.type === 'Remark').map(node => node.props.remark), ['great', 'good', 'average', 'poor']);
 });
 
-test('score calculation shows the server remark beside the one-decimal final grade only', () => {
+test('score calculation shows the one-decimal final grade without a remark badge', () => {
   const grading = { score: 94, display_score: 94, maximum: 100, deductions: 6, remarks: 'great', status: 'final',
     breakdown: Object.fromEntries(['harsh_acceleration','harsh_braking','harsh_cornering','harsh_swerve'].map(key => [key, { count: 0, points_each: 2, deduction: 0 }])) };
   const rendered = nodes(exports.ScoreCalculation({ grading }));
-  assert.deepEqual(rendered.filter(node => node.type === 'Remark').map(node => node.props.remark), ['great']);
+  assert.equal(rendered.filter(node => node.type === 'Remark').length, 0);
   assert.ok(rendered.includes('94.0'));
   for (const status of ['pending', 'not_graded']) {
     const result = nodes(exports.ScoreCalculation({ grading: { ...grading, status, score: null, remarks: null } }));

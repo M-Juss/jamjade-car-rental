@@ -64,7 +64,7 @@ export function ScoreCalculation({ grading }: { grading: RentalDrivingGrade | nu
           </dl>
           <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
             <p className="text-sm font-medium">Total Grade</p>
-            <div className="flex flex-wrap items-center justify-end gap-2"><p className="text-right text-xl font-semibold text-foreground tabular-nums">{(grading.display_score ?? grading.score).toFixed(1)}<span className="text-sm font-normal text-muted-foreground"> / {grading.maximum}</span></p>{grading.remarks ? <DrivingRemarkBadge remark={grading.remarks} /> : null}</div>
+            <p className="text-right text-xl font-semibold text-foreground tabular-nums">{(grading.display_score ?? grading.score).toFixed(1)}<span className="text-sm font-normal text-muted-foreground"> / {grading.maximum}</span></p>
           </div>
         </>}
   </section>;

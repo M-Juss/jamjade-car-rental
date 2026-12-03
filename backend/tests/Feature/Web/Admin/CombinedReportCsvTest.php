@@ -100,7 +100,7 @@ it('keeps commas quotes and multiline text in cells and neutralizes formulas', f
     expect($record)->not->toBeNull()->and($record[1])->toBe('1')->and($record[4])->toContain('Car, "quoted"');
 });
 
-it('exports every below-threshold operator and incomplete sync context across pages', function () {
+it('exports finalized grades for every below-threshold operator across pages', function () {
     $customer = customerUser();
     $vehicle = availableVehicle();
     foreach (range(1, 11) as $index) {
@@ -112,8 +112,8 @@ it('exports every below-threshold operator and incomplete sync context across pa
     }
     $rows = combinedCsvRows($this->get(combinedCsvUrl(['operator_page' => 2]))->assertOk()->streamedContent());
     $operators = array_values(array_filter($rows, fn ($row) => str_starts_with($row[0] ?? '', 'CSV Operator ')));
-    expect($operators)->toHaveCount(11)->and($operators[0])->toHaveCount(7)->and($operators[0][5])->toBe('Poor')->and($operators[0][6])->toBe('1');
-    expect($rows)->toContain(['Operator', 'Operator type', 'Average grade', 'Graded rentals', 'Harsh events', 'Remarks', 'Rentals with incomplete sync']);
+    expect($operators)->toHaveCount(11)->and($operators[0])->toHaveCount(6)->and($operators[0][5])->toBe('Poor');
+    expect($rows)->toContain(['Operator', 'Operator type', 'Average grade', 'Graded rentals', 'Harsh events', 'Remarks']);
     expect($rows)->toContain(['Harsh acceleration', '11', 'Count']);
 });
 

@@ -11,6 +11,7 @@ import { formatReturnDateTime } from "@/services/booking/return-time";
 import { KpiCard } from "@/components/common/data-display/KpiCard";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScoreCalculation } from "@/modules/management/driving-analysis/components/DrivingGradeDetails";
+import { DrivingRemarkBadge } from "@/modules/management/driving-analysis/components/DrivingRemarkBadge";
 import type { BookingRecord } from "@/services/booking";
 import { FleetActivityCard } from "./FleetActivityCard";
 
@@ -72,25 +73,27 @@ export function RentalDrivingEvents({ bookingCode, dataVersion, analysisBookingI
         {categories.map(category => <KpiCard key={category.key} label={category.label} icon={category.icon} value={data ? data.maneuvers[category.key] : "—"} />)}
       </div>
       <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-        <Card className="min-w-0"><CardContent className="space-y-3">
+        <Card className="min-w-0"><CardContent className="flex flex-1 flex-col space-y-3">
           <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">Maneuver log{data && data.event_summary.detected + data.event_summary.needs_review > data.events.length ? <span className="ml-2 text-xs font-normal text-muted-foreground">Latest {data.events.length}</span> : null}</h2><Button variant="ghost" size="icon" className="size-8" aria-label="Refresh driving analysis" onClick={() => setRefresh(value => value + 1)}><RefreshCcw /></Button></div>
-          <div className="min-w-0" role="region" aria-label="Maneuver log">
+          <div className="min-w-0 flex-1" role="region" aria-label="Maneuver log">
             {!data ? <p role="status" className="text-sm text-muted-foreground">{error ? "Readings unavailable." : "Loading maneuvers…"}</p> : data.events.length ? <div className="divide-y divide-border">{data.events.slice((currentPage - 1) * pageSize, currentPage * pageSize).map(event => <div key={event.id} className="flex items-start justify-between gap-3 py-3 text-sm"><div><p className="font-medium">{event.target.replaceAll("_", " ").replace(/^./, value => value.toUpperCase())}</p><p className="mt-1 text-xs text-muted-foreground">{event.occurred_at ? formatReturnDateTime(event.occurred_at, true) : "Time unavailable"}</p></div><Badge variant={event.status === "review_required" ? "outline" : "destructive"}>{event.status === "review_required" ? "Uncertain" : "Detected"}</Badge></div>)}</div> : <p className="text-sm text-muted-foreground">{data.latest_received_at ? "No harsh events in received readings." : "No motion readings received."}</p>}
           </div>
           {data && data.events.length > 0 ? <TablePagination page={currentPage} lastPage={lastPage} total={data.events.length} onPageChange={setPage} label="Maneuver log pagination" /> : null}
         </CardContent></Card>
-        <Card className="min-w-0"><CardContent className="space-y-3">
+        <Card className="min-w-0"><CardContent className="flex flex-1 flex-col space-y-3">
           <h2 className="text-sm font-semibold">GPS & Geofence log</h2>
-          <div className="min-w-0" role="region" aria-label="GPS and geofence log">
+          <div className="min-w-0 flex-1" role="region" aria-label="GPS and geofence log">
             {activity?.length ? <div className="divide-y divide-border">{activity.slice((currentGpsPage - 1) * ANALYSIS_LOG_PAGE_SIZE, currentGpsPage * ANALYSIS_LOG_PAGE_SIZE).map(event => <div key={event.id} className="space-y-1 py-3 text-sm"><p className="font-medium">{event.type === "geofence_initial_inside" ? "Inside" : event.type === "geofence_enter" ? "Entered" : "Exited"} {event.zoneName}</p><p className="text-xs text-muted-foreground">{formatReturnDateTime(event.occurredAt, true)}</p></div>)}</div> : <p className="text-sm text-muted-foreground">{activity === undefined ? "Geofence activity unavailable." : "No geofence activity recorded."}</p>}
-            <p className="mt-3 text-xs text-muted-foreground">GPS location history is not available in this report.</p>
           </div>
           {activity && activity.length > 0 ? <TablePagination page={currentGpsPage} lastPage={gpsLastPage} total={activity.length} onPageChange={setGpsPage} label="GPS and geofence log pagination" /> : null}
         </CardContent></Card>
       </div>
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold">Drive summary</h2>
-        <p className="text-sm leading-relaxed text-muted-foreground">{!data ? "The summary will be available when analysis loads." : `Received RC readings contain ${data.event_summary.detected} confirmed harsh events and ${data.event_summary.needs_review} uncertain maneuvers. ${data.coverage.percent === null ? "Motion coverage is unavailable for this rental." : `The readings cover ${data.coverage.percent}% of the released rental period (${((data.coverage.analyzed_ms ?? 0) / 60000).toFixed(1)} minutes analyzed and ${((data.coverage.uncovered_ms ?? 0) / 60000).toFixed(1)} minutes uncovered).`} ${data.grading.sync_incomplete ? "Sync could not be confirmed for every segment. Some readings may be missing." : data.sync_pending ? "Some readings may still be awaiting synchronization." : ""}`}</p>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Drive summary</h2>
+          {data?.grading.remarks ? <DrivingRemarkBadge remark={data.grading.remarks} /> : null}
+        </div>
+        <p className="text-sm leading-relaxed text-muted-foreground">{!data ? "The summary will be available when analysis loads." : `Received RC readings contain ${data.event_summary.detected} confirmed harsh events and ${data.event_summary.needs_review} uncertain maneuvers. ${data.coverage.percent === null ? "Motion coverage is unavailable for this rental." : `The readings cover ${data.coverage.percent}% of the released rental period (${((data.coverage.analyzed_ms ?? 0) / 60000).toFixed(1)} minutes analyzed and ${((data.coverage.uncovered_ms ?? 0) / 60000).toFixed(1)} minutes uncovered).`}`}</p>
       </section>
       {!error ? <ScoreCalculation grading={data?.grading ?? null} /> : null}
     </div>;

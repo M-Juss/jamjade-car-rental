@@ -31,7 +31,7 @@ export async function runSetupChecks(bookingCode: string, callbacks: SetupWorkfl
 
     let evidence: TelematicsSetupAttemptEvidence;
     try {
-      evidence = await collectSetupReadiness(step, mounted);
+      evidence = await collectSetupReadiness(step, mounted, callbacks.isActive);
     } catch (error) {
       if (!callbacks.isActive()) return;
       // The existing local test mode allows release with real failed checks.

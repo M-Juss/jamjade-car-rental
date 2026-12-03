@@ -59,7 +59,7 @@ class RentalDrivingOverviewService
             ->selectRaw('CASE WHEN booking.rental_type = ? THEN ? ELSE ? END as operator_type', [RentalType::SelfDrive->value, 'customer', 'driver'])
             ->selectRaw('CASE WHEN report.score IS NULL THEN 0 ELSE 1 END as monitored')
             ->selectRaw('COALESCE(report.confirmed_events, 0) as harsh_events')
-            ->addSelect('report.score', 'report.snapshot->grading->sync_incomplete as sync_incomplete');
+            ->addSelect('report.score');
     }
 
     public function summary(Builder $rentals): array
@@ -67,7 +67,7 @@ class RentalDrivingOverviewService
         $row = DB::query()->fromSub($rentals, 'rental')->selectRaw('count(*) as completed_rentals,
             count(distinct CASE WHEN monitored = 1 THEN operator_id END) as operators_monitored,
             avg(score) as average_score, COALESCE(sum(harsh_events), 0) as harsh_events,
-            COALESCE(sum(CASE WHEN score IS NOT NULL AND sync_incomplete IN (1, \'true\') THEN 1 ELSE 0 END), 0) as incomplete_grades')->first();
+            0 as incomplete_grades')->first();
 
         return ['completed_rentals' => (int) $row->completed_rentals,
             'operators_monitored' => (int) $row->operators_monitored,
@@ -99,7 +99,7 @@ class RentalDrivingOverviewService
             ->select('operator_id', 'operator_name', 'operator_type')
             ->selectRaw('count(*) as completed_rentals, sum(monitored) as monitored_rentals,
                 avg(score) as average_score, sum(harsh_events) as harsh_events,
-                sum(CASE WHEN score IS NOT NULL AND sync_incomplete IN (1, \'true\') THEN 1 ELSE 0 END) as incomplete_grades')
+                0 as incomplete_grades')
             ->groupBy('operator_id', 'operator_name', 'operator_type')
             ->when($belowGrade !== null, fn ($query) => $query->havingRaw('round(avg(score), 1) < ?', [$belowGrade])->orderByRaw('avg(score) asc'))
             ->orderBy('operator_name')->orderBy('operator_id')->orderBy('operator_type')->paginate($perPage, ['*'], $pageName, $page);
@@ -122,7 +122,8 @@ class RentalDrivingOverviewService
         $rows->getCollection()->each(function ($row) use ($latest) {
             $latestRental = $latest->get($row->operator_id.':'.$row->operator_type);
             $row->latest_score = $latestRental?->score;
-            $row->latest_sync_incomplete = in_array($latestRental?->sync_incomplete, [true, 1, '1', 'true'], true);
+            // Retain neutral legacy response fields for installed clients.
+            $row->latest_sync_incomplete = false;
         });
 
         return $rows;

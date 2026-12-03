@@ -24,6 +24,11 @@ class RentalDrivingAnalysisService
         if ($record->status === BookingStatus::Completed && ! $report) {
             $summary['grading'] = $this->unfinalizedGrade($summary['session_status'] !== null);
         }
+        if ($record->status === BookingStatus::Completed) {
+            // Older immutable snapshots may predate the completion-cutoff rule.
+            $summary['sync_pending'] = false;
+            $summary['grading']['sync_incomplete'] = false;
+        }
         $sessions = DriveMonitoringSession::where('telematics_trip_id', $tripId ?? 0);
         $visibleEvents = DriveMonitoringEvent::whereIn('session_id', $sessions->select('id'))
             ->join('drive_monitoring_sessions as capture', 'capture.id', '=', 'drive_monitoring_events.session_id')
@@ -73,8 +78,10 @@ class RentalDrivingAnalysisService
             ->join('telematics_trips as trip', 'trip.id', '=', 'capture.telematics_trip_id')
             ->whereIn('trip.booking_id', $ids)->distinct()->pluck('trip.booking_id')->flip();
 
-        return $bookings->mapWithKeys(fn ($booking) => [(string) $booking->id => DrivingGradeRemarks::present($reports->get($booking->id)?->snapshot['grading']
-            ?? $this->unfinalizedGrade($attempts->has($booking->id)))])->all();
+        return $bookings->mapWithKeys(fn ($booking) => [(string) $booking->id => DrivingGradeRemarks::present([
+            ...($reports->get($booking->id)?->snapshot['grading'] ?? $this->unfinalizedGrade($attempts->has($booking->id))),
+            'sync_incomplete' => false,
+        ])])->all();
     }
 
     private function unfinalizedGrade(bool $hasMotionSession): array
