@@ -77,9 +77,10 @@ the root guide before changing a cross-application contract.
   `mobilefrontend://paypal/...` callbacks so the shared Custom Tabs handler at
   `services/payments/paypal-browser.ts` can resume the payment screen without
   navigating to a callback route. `hooks/use-paypal-browser.ts` owns screen
-  cleanup; retain an interrupted order for retry and never abandon a capture
-  whose result is uncertain. Keep the
-  callback paths and the scheme in `app.json` synchronized; never put
+  cleanup; retain interrupted balance/Driver orders for retry and never abandon a
+  capture whose result is uncertain. Initial booking checkout opts into guarded
+  unpaid-booking cancellation on browser close/cancel or payment-screen exit.
+  Keep the callback paths and the scheme in `app.json` synchronized; never put
   authentication credentials or Sanctum tokens in a public URL. Provider order
   references may appear in the allowlisted callback URL because the payment
   screen validates the pending checkout with Laravel before capture.

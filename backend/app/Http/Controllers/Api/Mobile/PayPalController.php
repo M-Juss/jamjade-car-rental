@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Mobile;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Payment\AbandonPayPalOrderRequest;
 use App\Http\Requests\Payment\CreatePayPalBalanceOrderRequest;
 use App\Http\Requests\Payment\CreatePayPalOrderRequest;
 use App\Http\Requests\Payment\RevisePayPalOrderRequest;
@@ -68,9 +69,9 @@ class PayPalController extends Controller
         return $this->created('Driver outstanding-balance PayPal order created successfully.', $checkout);
     }
 
-    public function abandonOrder(Request $request, string $orderId): JsonResponse
+    public function abandonOrder(AbandonPayPalOrderRequest $request, string $orderId): JsonResponse
     {
-        $this->payPalCheckoutService->abandonOrder($request->user(), $orderId);
+        $this->payPalCheckoutService->abandonOrder($request->user(), $orderId, $request->boolean('cancel_unpaid_booking'));
 
         return $this->success('PayPal checkout abandoned successfully.');
     }

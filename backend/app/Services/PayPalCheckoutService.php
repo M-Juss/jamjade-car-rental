@@ -521,7 +521,7 @@ class PayPalCheckoutService
         });
     }
 
-    public function abandonOrder(User $user, string $orderId): void
+    public function abandonOrder(User $user, string $orderId, bool $cancelUnpaidBooking = false): void
     {
         $checkout = PayPalCheckout::query()
             ->with('booking')
@@ -535,17 +535,25 @@ class PayPalCheckoutService
             ]);
         }
 
-        DB::transaction(function () use ($checkout) {
-            Booking::query()->lockForUpdate()->findOrFail($checkout->booking_id);
+        DB::transaction(function () use ($checkout, $user, $cancelUnpaidBooking) {
+            $booking = Booking::query()->lockForUpdate()->findOrFail($checkout->booking_id);
             $locked = PayPalCheckout::query()->lockForUpdate()->findOrFail($checkout->id);
-            if ($locked->status === 'abandoned') {
-                return;
-            }
-            if ($locked->status !== 'created') {
+            if (! in_array($locked->status, ['created', 'abandoned'], true)
+                || $locked->capture_started_at !== null || $locked->capture_first_started_at !== null
+                || $locked->completed_at !== null || $locked->provider_transaction_id !== null) {
                 throw ValidationException::withMessages(['paypal' => ['This payment needs review before it can be abandoned.']]);
             }
             if (in_array($locked->payment_option, ['down_payment', 'full_payment'], true)) {
                 $locked->update(['status' => 'abandoned']);
+                // A stale checkout must never cancel a newer cash/PayPal attempt.
+                // Capture and cancellation serialize under the booking lock.
+                if ($cancelUnpaidBooking && $booking->user_id === $user->id
+                    && ! $booking->payments()->where('id', '>', $locked->id)->exists()
+                    && ! $booking->payments()->where('id', '!=', $locked->id)->whereNotIn('status', ['abandoned', 'failed'])->exists()
+                    && $this->bookingService->canCancelUnpaidBooking($booking->load('payments'))) {
+                    $this->bookingService->transition($booking, BookingStatus::Cancelled, $user,
+                        'PayPal checkout closed before payment.', ['cancellation_kind' => 'customer_unpaid']);
+                }
             } else {
                 $locked->delete();
             }

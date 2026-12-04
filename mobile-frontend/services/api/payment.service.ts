@@ -1,4 +1,5 @@
 import { cashBookingPaymentSchema } from '@/validation/booking/cash-payment';
+import { abandonPayPalOrderSchema } from '@/validation/booking/paypal-checkout';
 import type { CashPayment } from '@/types/booking';
 import { apiPost } from '@/services/http';
 import { toBookingTimestamp } from '@/lib/browse/booking-time';
@@ -56,8 +57,9 @@ export async function createDriverOutstandingPayPalOrder(
   return response.data;
 }
 
-export async function abandonPayPalOrder(orderId: string) {
-  await apiPost(`/mobile/paypal/orders/${encodeURIComponent(orderId)}/abandon`);
+export async function abandonPayPalOrder(orderId: string, options?: { cancelUnpaidBooking: boolean }) {
+  const payload = abandonPayPalOrderSchema.parse({ cancel_unpaid_booking: options?.cancelUnpaidBooking });
+  await apiPost(`/mobile/paypal/orders/${encodeURIComponent(orderId)}/abandon`, payload);
 }
 
 type CashBookingPayload = Omit<PayPalOrderPayload, 'appReturnUrl' | 'appCancelUrl'>;

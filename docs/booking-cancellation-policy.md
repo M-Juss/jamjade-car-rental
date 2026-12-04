@@ -207,3 +207,39 @@ controlled/uncontrolled input warning while preserving the custom draft. Switchi
 modes clears the amount error without validating an empty custom amount prematurely.
 The cancellation sentence is the dialog heading; duplicate approval guidance was
 removed at the user's request. Actual money return remains a separate operation.
+
+
+## Initial PayPal checkout closure — 2026-12-04
+
+New mobile initial checkout requests may send `cancel_unpaid_booking=true` to the
+existing `POST /api/mobile/paypal/orders/{orderId}/abandon` endpoint.
+`AbandonPayPalOrderRequest` validates the optional boolean; omitting it preserves
+older clients' order-only abandonment and unpaid revision workflow. The matching
+mobile Zod schema/service mapping sends the flag only from the initial-checkout
+hook configuration. Balance/Driver callers keep order-only cleanup.
+
+`PayPalCheckoutService::abandonOrder` serializes on the booking and payment locks.
+An initial full/down-payment order may be abandoned and its owned Pending/Unpaid
+booking cancelled together through the existing Customer-unpaid transition. A
+newer payment of either provider, another active attempt, successful payment or
+capture evidence prevents this booking cancellation. Approved/capturing/completed
+or uncertain orders are not abandoned. A stale checkout cannot cancel a newer
+cash request or PayPal attempt. Repeat cleanup preserves the original single
+cancellation/event; audit failures roll the complete operation back. Refunds,
+paid/confirmed rentals, Driver debt and cash receipt rules are unchanged. No
+migration or retrospective cancellation is introduced.
+
+`usePayPalBrowser({ cancelInitialBooking: true })` closes initial unpaid attempts
+when the browser reports cancellation/interruption, or best-effort when its
+screen exits/order creation finishes after exit. Approval clears the cleanup
+reference before capture; failed cleanup retains a recoverable order and does
+not claim payment cancellation. The initial screen returns to Bookings after a
+successful cleanup request. Android uses its existing return grace/callback
+matching; an app return without approval is treated as an interrupted initial
+checkout. Cash requests remain pending for manual receipt.
+
+PayPal still needs a temporary Pending/Unpaid booking while checkout is open.
+This change does not defer booking persistence until capture. Offline cleanup,
+process death or a lost creation response cannot guarantee immediate cancellation;
+existing safe manual cancellation/revision and uncertain-payment handling remain.
+Deploy the backend and updated mobile client together for the new behavior.

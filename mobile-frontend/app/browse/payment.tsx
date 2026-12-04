@@ -1,3 +1,4 @@
+import { useCashPaymentConfirmation } from '@/hooks/use-cash-payment-confirmation';
 import { PaymentMethodSelector, type PaymentMethod } from '@/components/payments/PaymentMethodSelector';
 import { themeColors } from '@/constants/theme';
 import { receiptSuccessRoute } from '@/lib/payments/receipt';
@@ -21,7 +22,6 @@ import { TERMS_VERSION } from '@/lib/browse/rental-config';
 import { getPaymentErrorMessage } from '@/lib/payments/payment-error';
 import { createPayPalCallbackUrls } from '@/lib/payments/paypal-callbacks';
 import {
-  abandonPayPalOrder,
   capturePayPalOrder,
   createPayPalOrder,
   createCashBookingPayment,
@@ -103,7 +103,8 @@ function PaymentScreen() {
   const [approvalCompleted, setApprovalCompleted] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null);
-  const openCheckout = usePayPalBrowser();
+  const openCheckout = usePayPalBrowser({ cancelInitialBooking: true });
+  const confirmCashPayment = useCashPaymentConfirmation();
   const toast = useFormToast();
 
   useEffect(() => {
@@ -246,11 +247,9 @@ function PaymentScreen() {
       }
 
       if (result === 'cancelled') {
-        await abandonPayPalOrder(order.orderId);
         setCheckout(null);
-        router.replace(
-          `/browse/success?status=cancelled&message=${encodeURIComponent('You cancelled the PayPal checkout.')}&retryPath=${encodeURIComponent(`/bookings/${encodeURIComponent(order.bookingCode)}`)}` as Href,
-        );
+        resetBookingFlow(flowId);
+        router.replace('/(tabs)/bookings');
         return;
       }
 
@@ -345,9 +344,9 @@ function PaymentScreen() {
             <View className="flex-row items-start justify-between gap-4">
               <View className="min-w-0 flex-1">
                 <Text className="font-sans text-[18px] font-semibold text-foreground">{paymentMethod === 'cash' ? 'Cash' : 'PayPal Sandbox'}</Text>
-                <Text className="font-sans mt-2 text-[13px] font-normal leading-5 text-secondary-foreground">
-                  {paymentMethod === 'cash' ? 'Staff must receive the cash before this booking is confirmed.' : 'You will sign in to PayPal and approve the payment securely.'}
-                </Text>
+                {paymentMethod === 'paypal' ? <Text className="font-sans mt-2 text-[13px] font-normal leading-5 text-secondary-foreground">
+                  You will sign in to PayPal and approve the payment securely.
+                </Text> : null}
               </View>
               <View className="rounded-full bg-[#FFF4D8] px-3 py-2">
                 <Text className="font-sans text-[12px] font-semibold text-foreground">PHP</Text>
@@ -375,7 +374,10 @@ function PaymentScreen() {
             <Pressable
               accessibilityRole="button"
               disabled={isProcessing}
-              onPress={() => void handlePayPalCheckout()}
+              onPress={() => {
+                if (paymentMethod === 'cash') confirmCashPayment('booking', handlePayPalCheckout);
+                else void handlePayPalCheckout();
+              }}
               className={cx(
                 'mt-section min-h-control flex-row items-center justify-center gap-3 rounded-field bg-primary',
                 isProcessing && 'opacity-65',

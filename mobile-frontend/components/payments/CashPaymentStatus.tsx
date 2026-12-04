@@ -19,9 +19,7 @@ export function CashPaymentStatus({ payment, onUpdated }: { payment: CashPayment
     finally { setBusy(false); }
   };
   return <View className="mt-4 gap-3 rounded-field border border-border bg-surface p-3">
-    <Text className="font-sans text-body font-semibold text-foreground">Awaiting cash payment</Text>
     <Text className="font-sans text-body font-semibold text-foreground">{formatPaymentAmount(payment.amount)}</Text>
-    <Text className="font-sans text-caption text-secondary-foreground">Payment is recorded after staff receives the cash.</Text>
     {message ? <Text accessibilityRole="alert" className="font-sans text-caption text-destructive">{message}</Text> : null}
     <ActionButton label="Check payment" disabled={busy} onPress={() => { void act(false); }} />
     <ActionButton label="Cancel cash request" disabled={busy} onPress={() => { void act(true); }} />

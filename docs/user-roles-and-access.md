@@ -163,7 +163,7 @@ Web booking rejection, confirmed-booking cancellation and no-show recording are 
 
 `GET /admin/navigation-counts` is a stateful management read. It returns only aggregate counts, with `null` for modules the user cannot access. Booking requires `manage bookings`; Self-Drive Verification requires `review documents`. Accounts with neither permission, inactive accounts, and non-management roles cannot read the endpoint.
 
-The Booking sidebar count combines unexpired toll requests awaiting review with confirmed bookings that have not started, whose rental start date is today or earlier in Asia/Manila and whose rental end is still in the future. Today's later scheduled pickups count; future-date, expired, pending-payment, ongoing, and terminal bookings do not. Earlier pickups remain counted while their reserved interval is open. The separate Toll Reviews button continues to count only its own pending requests.
+Updated 2026-12-04: the Bookings sidebar badge counts records whose booking status is `pending`, including pending cash requests, across rental dates. Confirmed pickups, ongoing/returned/terminal bookings and legacy toll requests are excluded. `ManagementNavigationService` owns the authorized count; the sidebar and mobile web header reuse `PendingCountBadge`, just like Self-Drive Verification. Zero hides the badge; loading, unavailable and `99+` states retain the shared behavior. Counts refresh on visible-page polling, focus/navigation and existing booking mutations. Users without `manage bookings` receive no booking count; document-review counts and permissions are unchanged.
 
 Self-Drive Verification counts individual pending driver's license and proof-of-address documents owned by Customers. Front/back files do not increment the count separately; approved, rejected, deleted, and legacy document types do not count. The web customer review label is Pending for `pending_review`. For `documents_required`, it is No documents when every required document is missing and Incomplete when some have been submitted. Existing correction and age statuses retain their priority; eligibility and API status keys are unchanged.
 
@@ -1390,3 +1390,25 @@ requests count no money. Receipt audit retains the receiving staff and server
 time, with optional notes. Existing pricing, refund and correction verification
 requirements remain intact. See the [cash lifecycle](booking-rental-lifecycle.md#cash-down-payments-and-settlement--2026-12-04)
 for the shared payment contract and verification.
+
+
+### License review field layout — 2026-12-04
+
+Completed queue item: remove the redundant **License details** subheading and
+organize the submitted-license facts in three columns within the existing
+Driver's License section. `VerificationModule.tsx` reuses the adjacent document
+metadata grid's spacing, typography and responsive breakpoint: Name, License
+number and Expiration date occupy the first row; Address spans two columns and
+DL Codes occupies the third below. Below the `sm` breakpoint every field stacks.
+`min-w-0` and wrapped values retain long names/addresses without horizontal
+scrolling. Existing empty markers, document status, submission/review metadata,
+images and approval/rejection controls retain their behavior. This is a web
+presentation change with no submission schema, API, permission or mobile change.
+
+Verification: web lint, TypeScript, production build, the existing verification
+service test and `git diff --check` passed. An isolated browser rendered the
+actual document-section JSX with shared Badge/Button/status components, built
+CSS/Poppins and synthetic records. Desktop/768px showed three columns; 390px
+and 320px stacked without overflow, including long values and missing facts.
+The missing-document state stayed readable. Image previews were omitted in this
+fixture; no live document or approval/rejection action was exercised.

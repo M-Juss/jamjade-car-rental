@@ -138,7 +138,7 @@ function ManagementSidebarNavContent({
     const active = pathname === module.href || (module.id !== "dashboard" && pathname.startsWith(`${module.href}/`));
     const hasCounter = module.id === "bookings" || module.id === "verification";
     const count = module.id === "bookings" ? counts.bookings : counts.verification;
-    const countLabel = module.id === "bookings" ? "bookings awaiting pickup" : "documents pending review";
+    const countLabel = module.id === "bookings" ? "pending bookings" : "documents pending review";
     const countDescription = countsError ? "count unavailable" : count === null ? "checking count" : `${count} ${countLabel}`;
     const accessibleLabel = hasCounter ? `${module.label}, ${countDescription}` : module.label;
 

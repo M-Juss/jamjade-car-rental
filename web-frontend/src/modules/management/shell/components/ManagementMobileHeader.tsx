@@ -20,7 +20,7 @@ export default function ManagementMobileHeader({ portal, counts, countsError }: 
   const [navOpen, setNavOpen] = useState(false);
   const { user } = useManagementSession();
   const canManageBookings = user?.permissions?.includes("manage bookings") === true;
-  const bookingLabel = countsError ? "Booking count unavailable" : counts.bookings === null ? "Checking booking count" : `${counts.bookings} bookings awaiting pickup`;
+  const bookingLabel = countsError ? "Booking count unavailable" : counts.bookings === null ? "Checking booking count" : `${counts.bookings} pending bookings`;
 
   return (
     <header className="sticky top-0 z-40 flex h-14 items-center border-b border-border bg-surface px-2 lg:hidden">
@@ -48,7 +48,7 @@ export default function ManagementMobileHeader({ portal, counts, countsError }: 
           className="relative flex size-11 items-center justify-center rounded-lg text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Bell size={19} aria-hidden="true" />
-          <PendingCountBadge count={counts.bookings} label="bookings awaiting pickup" error={countsError} className="right-0 top-0" />
+          <PendingCountBadge count={counts.bookings} label="pending bookings" error={countsError} className="right-0 top-0" />
         </button>
       </div> : null}
 

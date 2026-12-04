@@ -567,3 +567,105 @@ disabled controls while saving. This used a static fixture and fallback font,
 not a live hosted receipt or full management-session acceptance. Android/iPhone
 cash flow, live email, concurrency/load acceptance and hosted migration/client
 rollout remain pending. No real payment or hosted data was changed.
+
+
+### Cash UI follow-up queue — 2026-12-04
+
+The requested follow-ups are tracked here rather than in a separate payment plan:
+
+- [x] Ask for explicit confirmation before mobile **Pay with cash** submits an
+  initial booking or settlement request. Initial booking copy explains Pending
+  until manual receipt; settlement copy describes the payment and balance without
+  changing the existing booking status.
+- [x] Place **Received** and its receipt time opposite the payer/amount on the web
+  cash card. Narrow screens stack the right-aligned metadata safely.
+- [x] Place the receipt-dialog amount opposite the payer and payment option.
+- [x] Remove redundant **Awaiting cash payment** and **Confirm only after receiving
+  the cash** copy. The mobile pending card also omits its repeated explanation.
+- [x] Save the no-obvious-reminders/duplicate-labels rule in root `AGENTS.md` for
+  every module/platform; preserve field labels, errors, consent, deadlines and
+  explicitly requested payment confirmations.
+- [x] Count pending bookings in the shared management badge rather than confirmed
+  pickups; preserve the Self-Drive Verification badge presentation and permissions.
+- [x] Build, sign, install and launch the refreshed standalone iPhone app; the
+  installed process remained running after launch.
+- [ ] Manually check the native cash confirmation appearance and Cancel on iPhone;
+  the automatic confirmation/request-guard checks pass. Android physical
+  acceptance remains pending because no Android device was connected.
+- [ ] Deploy the updated backend/web client and check the pending count and layouts
+  in the hosted portal. This follow-up adds no database migration.
+
+`hooks/use-cash-payment-confirmation.ts` uses the existing Driver workflow's
+native React Native Alert pattern. Cancel, Android dismissal and leaving the
+screen make no request; an attempt guard prevents stacked dialogs and duplicate
+submission while allowing a retry after failure. Initial checkout and the shared
+`SettlementPaymentCard` call it before their existing service callbacks. No
+provider, payment rules, native configuration or dependency changed.
+
+The cash card continues to use its local Section and shared Button; the receipt
+form reuses `FormDialogLayout`, `BookingDialogFooter` and existing labeled fields.
+Its unchanged `receiveCashPaymentSchema`, `ReceiveCashPaymentRequest` and
+`receiveCashPayment` mapping retain amount precision/range, exact-amount checking,
+nullable notes and field/root errors. Removing reminders does not change receipt
+authorization or transaction behavior.
+
+Checks: the full backend suite passed **1,684 tests / 12,672 assertions**,
+including the five targeted navigation cases (20 assertions). These verify
+pending counts across dates, exclusion of other states/legacy tolls, the decrease
+on confirmation, document counts, permission-scoped nulls and denied access.
+Fifty-six focused mobile payment/confirmation tests and six web booking
+service/action tests passed. Web/mobile lint and TypeScript, Android/iOS
+JavaScript exports and the standalone iPhone Release build passed. Signing and
+fresh bundled confirmation text were verified; installation, launch and a
+subsequent running-process check passed on the reconnected iPhone. Browser checks used actual cash
+card JSX and receipt form/shared primitives, built CSS and Poppins with synthetic
+records, at 320px, 390px and desktop widths, including validation and disabled-saving states; no
+live financial receipt was submitted. Physical Android was unavailable. Full
+Pint still reports the existing invitation migration; changed PHP files pass.
+
+Operator rollout evidence: the user reported pulling the earlier cash release
+and successfully applying its migration; their hosted screenshot shows a received
+full cash payment. This does not establish every 50%/mixed-provider/Driver path.
+The current UI/badge follow-up remains local until deployed.
+
+
+### PayPal interruption and iPhone detail-map follow-up — 2026-12-04
+
+Queue items implemented: fix the iPhone **View Details** crash and close eligible
+initial unpaid PayPal bookings when checkout is left. The current iPhone crash
+report identified `AIRMapManager::mapViewWillStartRenderingMap` on the main thread.
+Installed `react-native-maps` 1.20.1 calls `onMapReady` without a null guard;
+`DeliveryPointMap` previously forwarded an optional undefined callback on booking
+details. It now always supplies a function and forwards an optional consumer
+callback, matching the existing TelematicsMap event pattern. No package/native
+configuration or location collection changed. Regression tests exercise native
+ready events with/without a consumer, iOS Apple Maps and Android configured/
+unconfigured behavior.
+
+The [checkout closure contract](booking-cancellation-policy.md#initial-paypal-checkout-closure--2026-12-04)
+owns the optional Laravel request, mobile schema/service and cancellation safety
+rules. These changes do not cancel historical bookings or mutate hosted data.
+Cash confirmation, web payment refinements and the requested license layout
+remain in the local pending change set.
+
+
+Current checks: full `composer test` passed **1,699 tests / 12,732 assertions**.
+The 49 targeted cancellation/payment tests passed (243 assertions),
+as did 123 focused mobile service/payment/hook/map regressions, mobile lint and
+TypeScript, Android/iOS exports, the signed standalone iPhone Release build and
+scoped PHP formatting. Installation and launch on the connected iPhone succeeded.
+Full Pint retains only the pre-existing invitation
+migration formatting failure. The operator confirmed the affected unfinished booking
+now stays open in View Details on the updated iPhone. Actual PayPal back/close
+after backend deployment remains a separate check; no payment was
+approved or captured by the agent.
+
+
+Follow-up queue:
+
+- [x] Trace the crash to the missing native map-ready callback and add regression checks.
+- [x] Implement guarded initial-checkout closure in Laravel/mobile and preserve older clients.
+- [x] Pass full backend/focused mobile checks; rebuild, install and launch the iPhone app.
+- [x] Operator confirms the affected unfinished booking's View Details stays open.
+- [ ] Deploy backend changes and physically verify PayPal back/cancel, successful
+  approval and settlement; Android physical acceptance remains pending.

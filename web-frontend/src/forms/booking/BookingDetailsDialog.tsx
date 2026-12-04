@@ -221,7 +221,19 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
         </div></TabsContent>
         <TabsContent value="payment" className="min-h-0 flex-auto overflow-y-auto overscroll-contain"><div className="space-y-4 p-4 sm:p-6">
         <BookingPaymentBreakdown booking={currentDetails} />
-        {currentDetails.cashPayments?.length ? <Section title="Cash payments"><div className="space-y-3">{currentDetails.cashPayments.map((payment) => <div key={payment.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3"><div className="min-w-0 basis-full sm:basis-auto sm:flex-1"><p className="break-words text-sm font-semibold">{payment.payerName} — {formatPhilippinePeso(payment.amount)}</p><p className="text-xs text-muted-foreground">{payment.purpose === "down_payment" ? "50% down payment" : payment.purpose === "driver_outstanding" ? "Driver charges" : payment.purpose === "full_payment" ? "Full payment" : "Remaining balance"}</p><p className="text-xs text-muted-foreground">{payment.status === "completed" ? "Received" : payment.status === "abandoned" ? "Cancelled" : "Awaiting cash payment"}</p>{payment.receivedAt ? <p className="text-xs text-muted-foreground">{formatDate(payment.receivedAt)}</p> : null}</div>{payment.status === "pending" && (payment.purpose === "driver_outstanding" || ["pending", "confirmed", "ongoing", "returned"].includes(currentDetails.statusKey)) && user?.permissions?.includes("manage bookings") ? <Button type="button" onClick={() => setCashPayment(payment)}>Receive cash payment</Button> : null}</div>)}</div></Section> : null}
+        {currentDetails.cashPayments?.length ? <Section title="Cash payments"><div className="space-y-3">
+          {currentDetails.cashPayments.map((payment) => <div key={payment.id} className="flex flex-col gap-3 rounded-xl border border-border p-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 sm:flex-1">
+              <p className="break-words text-sm font-semibold">{payment.payerName} — {formatPhilippinePeso(payment.amount)}</p>
+              <p className="text-xs text-muted-foreground">{payment.purpose === "down_payment" ? "50% down payment" : payment.purpose === "driver_outstanding" ? "Driver charges" : payment.purpose === "full_payment" ? "Full payment" : "Remaining balance"}</p>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1 self-end text-right sm:self-start">
+              {payment.status === "completed" ? <p className="text-xs text-muted-foreground">Received</p> : payment.status === "abandoned" ? <p className="text-xs text-muted-foreground">Cancelled</p> : null}
+              {payment.receivedAt ? <p className="text-xs text-muted-foreground">{formatDate(payment.receivedAt)}</p> : null}
+              {payment.status === "pending" && (payment.purpose === "driver_outstanding" || ["pending", "confirmed", "ongoing", "returned"].includes(currentDetails.statusKey)) && user?.permissions?.includes("manage bookings") ? <Button type="button" onClick={() => setCashPayment(payment)}>Receive cash payment</Button> : null}
+            </div>
+          </div>)}
+        </div></Section> : null}
         {currentDetails.cancellation ? <Section title={currentDetails.cancellation.kind === "no_show" ? "No-show" : currentDetails.cancellation.kind === "customer_unpaid" ? "Cancellation" : "Cancellation and refund"}><div className="grid gap-2 sm:grid-cols-2">
           {currentDetails.cancellation.kind !== "no_show" ? <Detail label="Cancellation type" value={currentDetails.cancellation.kind === "customer_unpaid" ? "Customer (unpaid)" : currentDetails.cancellation.kind.replaceAll("_", " ")} /> : null}
           <Detail label="Reason" value={currentDetails.cancellation.reason} />

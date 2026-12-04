@@ -7,6 +7,7 @@ use App\Models\PayPalCheckout;
 use App\Models\User;
 use App\Services\BookingCancellationService;
 use App\Services\BookingService;
+use App\Services\PayPalCheckoutService;
 use App\Services\PayPalClient;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -168,4 +169,79 @@ it('rolls cancellation and order abandonment back together when recording fails'
         'Change of plans', ['cancellation_kind' => 'customer_unpaid']))->toThrow(RuntimeException::class);
     expect($booking->fresh()->status)->toBe(BookingStatus::Pending)->and($checkout->fresh()->status)->toBe('created');
     expect($booking->events()->count())->toBe(0)->and($booking->cancellation)->toBeNull();
+});
+
+it('closes an initial unpaid PayPal booking atomically and idempotently when requested', function (string $purpose) {
+    $booking = mobileUnpaidBooking();
+    $checkout = mobileCancellationCheckout($booking, ['purpose' => $purpose]);
+    Sanctum::actingAs($booking->user);
+    $url = '/api/mobile/paypal/orders/'.$checkout->provider_order_id.'/abandon';
+    $this->postJson($url, ['cancel_unpaid_booking' => true])->assertOk();
+    $this->postJson($url, ['cancel_unpaid_booking' => true])->assertOk();
+    expect($booking->fresh()->status)->toBe(BookingStatus::Cancelled)
+        ->and($checkout->fresh()->status)->toBe('abandoned')
+        ->and($booking->cancellation->kind)->toBe('customer_unpaid')
+        ->and($booking->cancellation->refund_amount)->toBe('0.00')
+        ->and($booking->events()->where('event_type', 'status_changed')->count())->toBe(1);
+    $this->assertDatabaseCount('booking_payment_documents', 0);
+})->with(['full_payment', 'down_payment']);
+
+it('preserves order-only abandonment for existing clients', function () {
+    $booking = mobileUnpaidBooking();
+    $checkout = mobileCancellationCheckout($booking);
+    Sanctum::actingAs($booking->user);
+    $this->postJson('/api/mobile/paypal/orders/'.$checkout->provider_order_id.'/abandon')->assertOk();
+    expect($booking->fresh()->status)->toBe(BookingStatus::Pending)->and($checkout->fresh()->status)->toBe('abandoned');
+});
+
+it('rejects malformed cleanup flags and other customers without changing payment evidence', function () {
+    $booking = mobileUnpaidBooking();
+    $checkout = mobileCancellationCheckout($booking);
+    $url = '/api/mobile/paypal/orders/'.$checkout->provider_order_id.'/abandon';
+    Sanctum::actingAs($booking->user);
+    $this->postJson($url, ['cancel_unpaid_booking' => ['true']])->assertUnprocessable()->assertJsonValidationErrors('cancel_unpaid_booking');
+    Sanctum::actingAs(customerUser());
+    $this->postJson($url, ['cancel_unpaid_booking' => true])->assertNotFound();
+    expect($booking->fresh()->status)->toBe(BookingStatus::Pending)->and($checkout->fresh()->status)->toBe('created');
+});
+
+it('never abandons approved capturing completed or uncertain initial attempts', function (array $attributes) {
+    $booking = mobileUnpaidBooking();
+    $checkout = mobileCancellationCheckout($booking, $attributes);
+    Sanctum::actingAs($booking->user);
+    $this->postJson('/api/mobile/paypal/orders/'.$checkout->provider_order_id.'/abandon', ['cancel_unpaid_booking' => true])->assertUnprocessable();
+    expect($booking->fresh()->status)->toBe(BookingStatus::Pending)->and($checkout->fresh()->status)->toBe($attributes['status'] ?? 'created');
+})->with([
+    [['status' => 'approved']], [['status' => 'capturing']], [['status' => 'completed']],
+    [['status' => 'failed']], [['status' => 'created', 'capture_first_started_at' => now()]],
+    [['status' => 'created', 'provider_transaction_id' => 'CAPTURE-UNCERTAIN']],
+]);
+
+it('does not cancel a newer PayPal or cash attempt from a stale cleanup request', function (string $provider) {
+    $booking = mobileUnpaidBooking();
+    $old = mobileCancellationCheckout($booking, ['status' => 'abandoned']);
+    $new = $provider === 'paypal' ? mobileCancellationCheckout($booking) : $booking->payments()->create([
+        'provider' => 'cash', 'user_id' => $booking->user_id, 'purpose' => 'full_payment', 'status' => 'pending', 'amount' => 3500, 'currency' => 'PHP',
+    ]);
+    Sanctum::actingAs($booking->user);
+    $this->postJson('/api/mobile/paypal/orders/'.$old->provider_order_id.'/abandon', ['cancel_unpaid_booking' => true])->assertOk();
+    expect($booking->fresh()->status)->toBe(BookingStatus::Pending)
+        ->and($new->fresh()->status)->toBe($provider === 'cash' ? 'pending' : 'created');
+})->with(['paypal', 'cash']);
+
+it('preserves confirmed paid rentals when a settlement order is closed', function (string $purpose) {
+    $booking = mobileUnpaidBooking(['status' => BookingStatus::Confirmed, 'payment_status' => PaymentStatus::Partial]);
+    $checkout = mobileCancellationCheckout($booking, ['purpose' => $purpose]);
+    Sanctum::actingAs($booking->user);
+    $this->postJson('/api/mobile/paypal/orders/'.$checkout->provider_order_id.'/abandon', ['cancel_unpaid_booking' => true])->assertOk();
+    expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed)->and($booking->fresh()->payment_status)->toBe(PaymentStatus::Partial);
+})->with(['remaining_balance', 'driver_outstanding']);
+
+it('rolls automatic checkout closure back if cancellation auditing fails', function () {
+    $booking = mobileUnpaidBooking();
+    $checkout = mobileCancellationCheckout($booking);
+    $this->mock(BookingCancellationService::class, fn ($mock) => $mock->shouldReceive('record')->once()->andThrow(new RuntimeException('Recording unavailable')));
+    expect(fn () => app(PayPalCheckoutService::class)->abandonOrder($booking->user, $checkout->provider_order_id, true))->toThrow(RuntimeException::class);
+    expect($booking->fresh()->status)->toBe(BookingStatus::Pending)->and($checkout->fresh()->status)->toBe('created');
+    expect($booking->events()->count())->toBe(0);
 });

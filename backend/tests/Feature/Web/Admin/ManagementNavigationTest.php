@@ -45,12 +45,15 @@ function navigationToll(string $status = 'awaiting_review', string $deadline = '
     return $quote;
 }
 
-it('counts today and earlier unstarted confirmed pickups without legacy toll requests using the Manila date', function () {
-    $today = navigationBooking();
+it('counts pending bookings across rental dates without counting confirmed pickups or legacy toll requests', function () {
+    $pending = navigationBooking('pending');
+    navigationBooking('pending', '2026-10-15T14:00:00+08:00', '2026-10-16T14:00:00+08:00');
+    navigationBooking('pending', '2026-10-20T14:00:00+08:00', '2026-10-21T14:00:00+08:00');
+    navigationBooking();
     navigationBooking('confirmed', '2026-10-15T14:00:00+08:00', '2026-10-16T14:00:00+08:00');
     navigationBooking('confirmed', '2026-10-17T00:00:00+08:00', '2026-10-18T00:00:00+08:00');
     navigationBooking('confirmed', '2026-10-14T14:00:00+08:00', '2026-10-16T00:30:00+08:00');
-    foreach (['pending', 'ongoing', 'returned', 'completed', 'cancelled', 'rejected'] as $status) {
+    foreach (['ongoing', 'returned', 'completed', 'cancelled', 'rejected'] as $status) {
         navigationBooking($status);
     }
     $toll = navigationToll();
@@ -58,11 +61,11 @@ it('counts today and earlier unstarted confirmed pickups without legacy toll req
     navigationToll('ready');
     navigationToll('rejected');
     $this->actingAs(vehicleManagerUser())->getJson('/admin/navigation-counts')->assertOk()
-        ->assertExactJson(['success' => true, 'message' => 'Navigation counts.', 'data' => ['bookings' => 2, 'verification' => 0]]);
+        ->assertExactJson(['success' => true, 'message' => 'Navigation counts.', 'data' => ['bookings' => 3, 'verification' => 0]]);
 
-    $today->update(['status' => 'ongoing']);
+    $pending->update(['status' => 'confirmed']);
     $toll->update(['status' => 'ready']);
-    $this->getJson('/admin/navigation-counts')->assertOk()->assertJsonPath('data.bookings', 1);
+    $this->getJson('/admin/navigation-counts')->assertOk()->assertJsonPath('data.bookings', 2);
 });
 
 it('counts required pending documents individually without counting sides legacy records or other roles', function () {

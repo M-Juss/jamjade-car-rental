@@ -19,7 +19,7 @@ export function DeliveryPointMap({ point, onReady, unavailableMessage = 'The del
         provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
         style={{ flex: 1 }}
         initialRegion={{ ...point, latitudeDelta: 0.04, longitudeDelta: 0.04 }}
-        onMapReady={onReady}
+        onMapReady={() => onReady?.()}
         showsUserLocation={false}
         toolbarEnabled={false}>
         <Marker coordinate={point} draggable={false} title="Delivery and end trip" />

@@ -1,3 +1,4 @@
+import { useCashPaymentConfirmation } from '@/hooks/use-cash-payment-confirmation';
 import { useState } from 'react';
 import { PaymentMethodSelector, type PaymentMethod } from './PaymentMethodSelector';
 import { CashPaymentStatus } from './CashPaymentStatus';
@@ -17,6 +18,7 @@ export function SettlementPaymentCard({ summary, isProcessing, message, onPay, b
   buttonLabel?: string;
 }) {
   const [method, setMethod] = useState<PaymentMethod>('paypal');
+  const confirmCashPayment = useCashPaymentConfirmation();
   return (
     <View className="mt-section rounded-card border border-border bg-surface p-card">
       <View className="flex-row items-center gap-3">
@@ -72,7 +74,7 @@ export function SettlementPaymentCard({ summary, isProcessing, message, onPay, b
       {summary.amount > 0 && !cashPayment ? <PaymentMethodSelector value={method} onChange={setMethod} disabled={isProcessing || cashDisabled} /> : null}
       {method === 'cash' && summary.deadline && !cashPayment ? <Text className="font-sans mt-3 text-caption text-warning">Cash must be received before the payment deadline.</Text> : null}
       {summary.amount > 0 && !cashPayment ? (
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: isProcessing, busy: isProcessing }} disabled={isProcessing} onPress={() => { if (method === 'cash') void onCash(); else onPay(); }} className={`mt-section min-h-control items-center justify-center rounded-field bg-primary px-4 ${isProcessing ? 'opacity-60' : 'active:opacity-90'}`}>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: isProcessing, busy: isProcessing }} disabled={isProcessing} onPress={() => { if (method === 'cash') confirmCashPayment('balance', onCash); else onPay(); }} className={`mt-section min-h-control items-center justify-center rounded-field bg-primary px-4 ${isProcessing ? 'opacity-60' : 'active:opacity-90'}`}>
           {isProcessing ? <ActivityIndicator color={themeColors.surface} /> : (
             <Text className="font-sans text-button font-medium text-surface">{method === 'cash' ? 'Pay with cash' : buttonLabel ?? summary.buttonLabel}</Text>
           )}

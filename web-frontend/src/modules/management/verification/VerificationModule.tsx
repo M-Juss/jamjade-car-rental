@@ -297,18 +297,15 @@ export default function SelfDriveVerificationModule() {
                       {document && (
                         <>
                           {type === "drivers_license" && (
-                            <div className="space-y-2">
-                              <h3 className="text-sm font-semibold text-foreground">License details</h3>
-                              <dl className="grid gap-2 text-xs">
-                                {[
-                                  ["Name", document.licenseName],
-                                  ["Address", document.licenseAddress],
-                                  ["License number", document.documentNumber],
-                                  ["Expiration date", document.expiresAt ? formatDate(document.expiresAt) : undefined],
-                                  ["DL Codes", document.dlCodes],
-                                ].map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-foreground">{value || "—"}</dd></div>)}
-                              </dl>
-                            </div>
+                            <dl className="grid grid-cols-1 gap-x-5 gap-y-3 text-xs sm:grid-cols-3">
+                              {[
+                                ["Name", document.licenseName],
+                                ["License number", document.documentNumber],
+                                ["Expiration date", document.expiresAt ? formatDate(document.expiresAt) : undefined],
+                                ["Address", document.licenseAddress],
+                                ["DL Codes", document.dlCodes],
+                              ].map(([label, value]) => <div key={label} className={`min-w-0 ${label === "Address" ? "sm:col-span-2" : ""}`}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-foreground">{value || "—"}</dd></div>)}
+                            </dl>
                           )}
                           <div className={`grid gap-3 ${document.documentType === "Driver's License" || document.documentBackUrl ? "sm:grid-cols-2" : ""}`}>
                             <VerificationDocumentSidePreview key={`${document.id}-front`} record={document} side="front" label={document.documentType === "Driver's License" ? "Front Side" : "Document"} onOpen={setPreview} />

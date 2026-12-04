@@ -19,6 +19,7 @@ function loadModule(path, apiPost = async () => ({ data: {} }), clock = Date) {
       if (name === '@/lib/browse/booking-time' || name === './booking-time') return { toBookingTimestamp };
       if (name === '@/lib/browse/pickup-time') return loadModule('../../lib/browse/pickup-time.ts', apiPost, clock);
       if (name === '@/validation/booking/cash-payment') return loadModule('../../validation/booking/cash-payment.ts', apiPost, clock);
+      if (name === '@/validation/booking/paypal-checkout') return loadModule('../../validation/booking/paypal-checkout.ts', apiPost, clock);
       if (name === './schemas' || name === '@/validation/booking/schemas') return loadModule('../../validation/booking/schemas.ts', apiPost, clock);
       if (name === 'zod') return zod;
       throw new Error(`Unexpected import: ${name}`);
@@ -33,6 +34,18 @@ test('Manila wall times keep their intended instant regardless of the device tim
   }
   assert.equal(new Date(toBookingTimestamp('2026-10-19 00:25')).toISOString(), '2026-10-18T16:25:00.000Z');
   assert.equal(new Date(toBookingTimestamp('2026-10-19')).toISOString(), '2026-10-18T16:00:00.000Z');
+});
+
+test('initial checkout cleanup sends an explicit validated cancellation option and preserves legacy order-only cleanup', async () => {
+  const calls = [];
+  const service = loadModule('./payment.service.ts', async (path, body) => { calls.push({ path, body }); return {}; });
+  await service.abandonPayPalOrder('ORDER/1', { cancelUnpaidBooking: true });
+  assert.equal(calls[0].path, '/mobile/paypal/orders/ORDER%2F1/abandon');
+  assert.equal(calls[0].body.cancel_unpaid_booking, true);
+  await service.abandonPayPalOrder('ORDER-2');
+  assert.equal(calls[1].body.cancel_unpaid_booking, undefined);
+  await assert.rejects(service.abandonPayPalOrder('ORDER-3', { cancelUnpaidBooking: 'yes' }));
+  assert.equal(calls.length, 2);
 });
 
 test('checkout and delivery quote requests send the same explicit booking timezone', async () => {

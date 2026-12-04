@@ -35,7 +35,7 @@ The mobile app does not list, restore or resume saved delivery requests. Startin
 
 The assigned Driver receives the confirmed destination and Note and can use **Navigate in Google Maps**. External navigation may use a different route as conditions change; it never silently reprices the booking. No embedded route picker or route history is introduced.
 
-The web Toll Reviews queue, review map/form, actions, endpoints and navigation counts have been removed. Existing review history stays in the database. Management retains delivery details and the generic Toll Fee additional-charge option. Booking counts now cover due unstarted pickups only.
+The web Toll Reviews queue, review map/form, actions, endpoints and navigation counts have been removed. Existing review history stays in the database. Management retains delivery details and the generic Toll Fee additional-charge option. As of 2026-12-04, the Bookings badge counts pending bookings; see [navigation counts](user-roles-and-access.md#management-navigation-counts).
 
 ## Business pricing settings
 
