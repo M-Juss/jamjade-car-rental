@@ -22,7 +22,7 @@ export const completeLicenseOcrFieldsSchema = z.object({
   expires_at: z.string().trim().min(1),
   full_name: z.string().trim().min(1),
   address: z.string().trim().min(1),
-  dl_codes: z.string().nullable().optional(),
+  dl_codes: z.string().trim().min(1),
 });
 
 export const licenseOcrResponseSchema = z.object({ fields: completeLicenseOcrFieldsSchema });

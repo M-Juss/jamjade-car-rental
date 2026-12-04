@@ -2,8 +2,9 @@
 
 The shared iOS calibration/monitoring integration now uses the existing frozen
 35-feature model through the Customer/Driver workflow. Protocol 5 explicitly
-identifies canonical Core Motion; Android protocols remain unchanged. Backend
-rollout and physical acceptance remain pending. See the
+identifies canonical Core Motion; Android protocols remain unchanged. The first
+iPhone rental test has initial functional acceptance, while full parity and the
+latest completion-cutoff rollout/device acceptance remain pending. See the
 [shared integration contract](telematics-master-plan.md#shared-ios-calibration-and-existing-model-integration--2026-12-02).
 
 Current decision — 2026-12-01: preserve Android and implement full feature parity
@@ -95,6 +96,57 @@ Parity gates and current progress:
 
 Existing in-app notifications/reports are included. Remote phone push, automatic
 realignment and other unimplemented Android targets are not new parity features.
+
+### Customer-flow acceptance follow-up — 2026-12-03
+
+The existing iPhone installation, catalog and Customer login have been exercised.
+The operator subsequently reported passing setup/calibration, movement detection
+while driving and working geofences; current driving events were also verified
+on the website. This is initial acceptance of the existing rental/model path on
+one phone, not a claim of every Android flow or classification accuracy. The
+[central guide](telematics-master-plan.md#bounded-foreground-iphone-setup-gps-acquisition--2026-12-03)
+owns the GPS fix, physical evidence and limits.
+
+The next parity checks cover existing Customer and assigned-Driver functionality:
+
+| Flow | Current evidence | Remaining physical check |
+| --- | --- | --- |
+| Profile and account | Shared secure authentication, profile and separate email/password services | Open profile, keyboard/form behavior, recovery and account changes |
+| Documents | Shared image picker, explicit camera/photo permissions, native crop/compression and Laravel OCR/upload services | Existing document viewing, camera/library, extraction, cancellation and upload errors |
+| Booking and delivery | Shared booking services and native Apple Maps adapter | Dates, vehicle selection, delivery pin/quote and booking details |
+| PayPal and receipts | iOS authentication-session adapter and existing order-bound callback tests; shared JPEG save service | Return/cancel/interruption, verified payment state and save to Photos |
+| Notifications | Shared inbox and report renderer | Pagination, unread state, report detail and links |
+| Assigned Driver | Shared guarded workflow service and forms | Assigned service details, pickup/setup/release and Customer visibility |
+| Monitoring completion/recovery | Server cutoff and queued-transfer regression checks; platform bundle exports | Updated installed app plus hosted rollout, completed-state stop/cleanup, offline and background recovery |
+
+A source review of these services and the installed iOS picker/filesystem
+implementations did not establish another definite platform blocker. Existing
+automated checks cover callbacks, receipt permission/failure handling, license
+capture cleanup, OCR mapping and Driver action payloads; these cannot certify
+physical iOS behavior. No account/document/payment mutation or new phone capture
+was performed during this review. The device query could identify an iPhone but
+reported its connection unavailable. The next manual check is Customer → Profile
+→ Documents: verify saved document pages/images without submitting replacements.
+The separate Android Admin RC collection screen remains outside this customer
+acceptance pass; its iOS research screen currently provides motion diagnostics.
+
+Camera follow-up: the operator reported “License reading is unavailable” after
+taking the license front. This matches Laravel's safe 503 OCR-process failure,
+rather than its incomplete-field 422 response; it does not establish an iOS
+camera defect. Read-only hosted `php artisan config:show ocr` confirmed binary
+`tesseract` and timeout 15. BerryPanel's approved-command console refused
+`tesseract --version`, and computer-use access to Terminal was blocked. The
+executable/English-data/PHP-worker availability check requires an authorized SSH
+session before identifying the host failure or changing application behavior.
+The operator then ran the executable checks in the hosting SSH session:
+`command -v tesseract` returned no path, and both version/language checks returned
+`command not found`. The operator subsequently supplied an installation log
+showing five new packages, including Tesseract 5.5.0 and English trained data,
+with zero existing upgrades/removals and the listed service restarts deferred.
+The operator clarified that this is a friend's server and prohibited further
+server modifications. No further host changes are authorized; any host cleanup
+belongs to the server owner. PHP-worker availability and a successful real-phone
+OCR retry remain unverified. No client validation bypass was introduced.
 
 ### Local testing and distribution
 

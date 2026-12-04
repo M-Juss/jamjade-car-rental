@@ -374,19 +374,40 @@ No dependency, schema or client change is required. See
 
 ### License DL Codes — 2026-12-02
 
-License extraction also returns optional `dl_codes`. A final, bounded automatic
-layout pass can read the smaller DL Codes area after the four required fields
-are complete; all OCR processes share the existing timeout. Mobile Review adds
+License extraction returns `dl_codes`. Since 2026-12-04 all five front-side facts,
+including DL Codes, are required for scanning and new submissions. A final,
+bounded automatic-layout pass can read the smaller codes area after the other
+four fields are complete; all OCR processes share the existing timeout. Mobile Review adds
 one editable field and the submitted viewer shows its saved value. Laravel
 validates the corrected value and stores nullable encrypted `dl_codes` on the
 license document; the Resource exposes `dlCodes` to mobile and the existing web
 Self-Drive Verification details. Historical records retain null. Apply
 `2026_12_02_000001_add_dl_codes_to_customer_documents_table` before deployment.
-See [contract and verification](user-roles-and-access.md#license-dl-codes--2026-12-02).
+See [current contract and verification](user-roles-and-access.md#required-dl-codes-and-document-review-layout--2026-12-04).
 
-Self-Drive Verification also shows registered identity beside submitted license
-facts. Its detail controller reuses the loaded customer/profile as each document's
-parent, filling the existing Resource's registered name, age, birthdate and
-address without additional queries. Age remains a Laravel profile calculation;
-Staff compares the two sources manually. See
-[identity comparison and checks](user-roles-and-access.md#registered-identity-comparison--2026-12-02).
+Self-Drive Verification shows registered identity in its own card above Emergency
+contact. Its detail-only customer Resource exposes registered name, age,
+birthdate and address from the loaded profile even without a submitted license.
+Submitted license facts remain separate; age remains a Laravel profile
+calculation. Staff compares the two sources manually. See
+[current review layout and checks](user-roles-and-access.md#required-dl-codes-and-document-review-layout--2026-12-04).
+
+### Cash payment boundary — 2026-12-04
+
+`CashPaymentService` owns cash requests and authorized receipt alongside
+`PayPalCheckoutService`; both reuse generic unpaid creation/revision in
+`BookingService` and the signed `CreateBookingPaymentRequest` contract. Cash uses
+the existing `payments` and `payment_charge_allocations` tables. Pending rows do
+not update paid projections; receipt atomically confirms initial bookings,
+settles the responsible balance, records staff/time/notes and queues the existing
+payment document/notification services. A nullable staff FK and receipt notes are
+added by the December 4 migration; no external payment provider or new package is
+needed. `CashPaymentResource` carries payer-scoped request state to both clients.
+
+The shared mobile method selector and settlement card offer PayPal/Cash in the
+existing booking, balance and Driver payment screens. Web receipt forms remain
+under `src/forms/booking/`, with services and Zod in their booking domains; the
+Bookings menu/detail payment tab provide the action, including Driver debt on
+completed rentals. Server locks prevent simultaneous unresolved cash and online
+settlement of the same payer's balance. See the [cash lifecycle](booking-rental-lifecycle.md#cash-down-payments-and-settlement--2026-12-04)
+for contracts, validation, checks and physical/deployment limits.

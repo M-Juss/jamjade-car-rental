@@ -1,16 +1,22 @@
+import { useState } from 'react';
+import { PaymentMethodSelector, type PaymentMethod } from './PaymentMethodSelector';
+import { CashPaymentStatus } from './CashPaymentStatus';
+import type { CashPayment } from '@/types/booking';
 import { ShieldAlert } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { themeColors } from '@/constants/theme';
 import { formatPaymentAmount, type SettlementSummary } from '@/lib/payments/settlement-summary';
 
-export function SettlementPaymentCard({ summary, isProcessing, message, onPay, buttonLabel }: {
+export function SettlementPaymentCard({ summary, isProcessing, message, onPay, buttonLabel, onCash, onCashUpdated, cashPayment, cashDisabled }: {
+  onCash: () => Promise<void>; onCashUpdated: () => Promise<void>; cashPayment?: CashPayment; cashDisabled?: boolean;
   summary: SettlementSummary;
   isProcessing: boolean;
   message?: string | null;
   onPay: () => void;
   buttonLabel?: string;
 }) {
+  const [method, setMethod] = useState<PaymentMethod>('paypal');
   return (
     <View className="mt-section rounded-card border border-border bg-surface p-card">
       <View className="flex-row items-center gap-3">
@@ -62,10 +68,13 @@ export function SettlementPaymentCard({ summary, isProcessing, message, onPay, b
 
       {message ? <Text accessibilityRole="alert" className="font-sans mt-4 text-caption leading-5 text-foreground">{message}</Text> : null}
 
-      {summary.amount > 0 ? (
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: isProcessing, busy: isProcessing }} disabled={isProcessing} onPress={onPay} className={`mt-section min-h-control items-center justify-center rounded-field bg-primary px-4 ${isProcessing ? 'opacity-60' : 'active:opacity-90'}`}>
+      {cashPayment ? <CashPaymentStatus payment={cashPayment} onUpdated={onCashUpdated} /> : null}
+      {summary.amount > 0 && !cashPayment ? <PaymentMethodSelector value={method} onChange={setMethod} disabled={isProcessing || cashDisabled} /> : null}
+      {method === 'cash' && summary.deadline && !cashPayment ? <Text className="font-sans mt-3 text-caption text-warning">Cash must be received before the payment deadline.</Text> : null}
+      {summary.amount > 0 && !cashPayment ? (
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: isProcessing, busy: isProcessing }} disabled={isProcessing} onPress={() => { if (method === 'cash') void onCash(); else onPay(); }} className={`mt-section min-h-control items-center justify-center rounded-field bg-primary px-4 ${isProcessing ? 'opacity-60' : 'active:opacity-90'}`}>
           {isProcessing ? <ActivityIndicator color={themeColors.surface} /> : (
-            <Text className="font-sans text-button font-medium text-surface">{buttonLabel ?? summary.buttonLabel}</Text>
+            <Text className="font-sans text-button font-medium text-surface">{method === 'cash' ? 'Pay with cash' : buttonLabel ?? summary.buttonLabel}</Text>
           )}
         </Pressable>
       ) : null}

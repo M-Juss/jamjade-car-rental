@@ -243,6 +243,6 @@ function verifiedOwnerWrite($test, string $method, string $url, array $data = []
 function fakeReadableLicenseOcr(): void
 {
     Process::fake(['*' => Process::result(
-        output: "FULL NAME: CUSTOMER SAMPLE\nADDRESS: 123 EXAMPLE ROAD\nNATIONALITY: PHL\nLICENSE NO. X99-11-123456\nEXPIRATION DATE: 2035-12-31"
+        output: "FULL NAME: CUSTOMER SAMPLE\nADDRESS: 123 EXAMPLE ROAD\nNATIONALITY: PHL\nLICENSE NO. X99-11-123456\nEXPIRATION DATE: 2035-12-31\nDL Codes: A, A1, B"
     )]);
 }

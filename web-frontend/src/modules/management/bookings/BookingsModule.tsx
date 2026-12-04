@@ -11,6 +11,7 @@ import { BookingStatusDisplay } from "./components/BookingStatusDisplay";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  Banknote,
   CalendarDays,
   CheckCircle2,
   Clock3,
@@ -79,6 +80,7 @@ function BookingsContent({ group = "booking" }: { group?: BookingGroup }) {
     return status && ["pending", "confirmed", "ongoing", "returned", "completed", "cancelled", "rejected", "no_show"].includes(status) ? status : "all";
   });
   const [attentionFilter, setAttentionFilter] = useState(searchParams.get("attention") === "all_attention" ? "all_attention" : "all");
+  const [detailsTab, setDetailsTab] = useState<"overview" | "payment">("overview");
   const [paymentFilter, setPaymentFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
@@ -197,7 +199,7 @@ function BookingsContent({ group = "booking" }: { group?: BookingGroup }) {
       return [{
         label: "View",
         icon: <Eye size={13} className="mr-2 text-subtle-foreground" />,
-        onClick: () => { setSelectedBooking(booking); setDetailsOpen(true); },
+        onClick: () => { setDetailsTab("overview"); setSelectedBooking(booking); setDetailsOpen(true); },
       }, ...(booking.statusKey === "completed" && user?.permissions?.includes("view fleet tracker") ? [{
         label: "Driving Analysis",
         onClick: () => router.push(`/${portal}/driving-analysis?booking=${booking.backendId}`),
@@ -211,6 +213,11 @@ function BookingsContent({ group = "booking" }: { group?: BookingGroup }) {
         icon: <Eye size={13} className="mr-2 text-subtle-foreground" />,
         onClick: () => { setSelectedBooking(booking); setDetailsOpen(true); },
       },
+      ...(booking.cashPayments?.some(payment => payment.status === "pending" && (payment.purpose === "driver_outstanding" || ["pending", "confirmed", "ongoing", "returned"].includes(booking.statusKey))) ? [{
+        label: "Receive cash payment",
+        icon: <Banknote size={13} className="mr-2" />,
+        onClick: () => { setDetailsTab("payment"); setSelectedBooking(booking); setDetailsOpen(true); },
+      }] : []),
       ...(next ? [{
         label: bookingWorkflowTitles[bookingWorkflowPhase(next)],
         icon: <ArrowRight size={13} className="mr-2" />,
@@ -470,6 +477,8 @@ function BookingsContent({ group = "booking" }: { group?: BookingGroup }) {
       {selectedBooking ? (
         <BookingDetailsDialog
           open={detailsOpen}
+          initialTab={detailsTab}
+          onPaymentReceived={() => setReloadKey(value => value + 1)}
           onOpenChange={setDetailsOpen}
           booking={selectedBooking}
           showDocuments={group !== "history"}

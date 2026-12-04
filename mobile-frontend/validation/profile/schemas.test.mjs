@@ -89,16 +89,16 @@ test('both schemas preserve required and Philippine mobile number validation', (
 
 test('license review mirrors the Laravel name/address requirements and length limits', () => {
   const valid = {
-    driverLicenseFullName: 'SAMPLE CUSTOMER', driverLicenseAddress: '123 EXAMPLE ROAD',
+    driverLicenseFullName: 'SAMPLE CUSTOMER', driverLicenseAddress: '123 EXAMPLE ROAD', driverLicenseDlCodes: 'A, A1, B',
     driverLicenseNumber: 'X99-11-123456', driverLicenseExpirationDate: '2035-12-31',
     driverLicenseFront: 'file:///front.jpg', driverLicenseBack: 'file:///back.jpg', proofOfAddress: '', proofOfAddressBack: '',
   };
   const schema = getCustomerDocumentSchema('driver-license');
   assert.equal(schema.safeParse(valid).success, true);
-  for (const value of [undefined, null, '', '   ', 'A, A1, B', 'A'.repeat(100), '𠜎'.repeat(100)]) {
+  for (const value of ['A, A1, B', 'A'.repeat(100), '𠜎'.repeat(100)]) {
     assert.equal(schema.safeParse({ ...valid, driverLicenseDlCodes: value }).success, true);
   }
-  for (const value of ['A'.repeat(101), '𠜎'.repeat(101), []]) {
+  for (const value of [undefined, null, '', '   ', 'A'.repeat(101), '𠜎'.repeat(101), []]) {
     const result = schema.safeParse({ ...valid, driverLicenseDlCodes: value });
     assert.equal(result.success, false);
     assert.ok(result.error.issues.some(issue => issue.path[0] === 'driverLicenseDlCodes'));

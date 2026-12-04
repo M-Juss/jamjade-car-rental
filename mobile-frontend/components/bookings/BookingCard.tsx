@@ -1,3 +1,4 @@
+import { canSettleCustomerBalance } from '@/lib/payments/settlement-summary';
 import { DriverWorkflowForm } from '@/forms/booking/DriverWorkflowForm';
 import { themeColors } from '@/constants/theme';
 import { CalendarDays, Clock3, MapPin, CreditCard, Navigation } from 'lucide-react-native';
@@ -54,10 +55,11 @@ export function BookingCard({
   ] : getBookingActions(booking.status, {
     isSelfDrive: booking.driverType === 'Self-Drive',
     canLeaveFeedback: booking.canLeaveFeedback,
+    canPayBalance: canSettleCustomerBalance(booking),
     hasFeedback: Boolean(booking.feedback),
   }).filter(
     (action) => action.key !== 'payment_info' && action.key !== 'book_another_vehicle'
-      && (action.key !== 'pay_balance' || booking.remainingBalance > 0),
+      && (action.key !== 'pay_balance' || canSettleCustomerBalance(booking)),
   );
 
   const handleAction = (action: BookingAction) => {

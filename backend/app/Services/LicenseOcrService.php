@@ -29,7 +29,7 @@ class LicenseOcrService
             $candidates = $this->textCandidates($result->output());
             $fields = $this->uniqueFields($candidates);
             if (! in_array(null, array_diff_key($fields, ['dl_codes' => true]), true)) {
-                return $this->readOptionalCodes($path, $fields, $candidates['dl_codes'], $deadline);
+                return $this->readCodes($path, $fields, $candidates['dl_codes'], $deadline);
             }
 
             // One layout-aware retry shares the original request's processing budget.
@@ -48,7 +48,7 @@ class LicenseOcrService
                 $candidates[$field] = array_values(array_unique([...$candidates[$field], ...$values]));
             }
 
-            return $this->readOptionalCodes($path, $this->uniqueFields($candidates), $candidates['dl_codes'], $deadline);
+            return $this->readCodes($path, $this->uniqueFields($candidates), $candidates['dl_codes'], $deadline);
         } catch (Throwable) {
             // Never propagate process output, document text or filenames into logs/errors.
             throw new LicenseOcrUnavailableException('License reading is unavailable. Please try again later.');
@@ -59,7 +59,7 @@ class LicenseOcrService
         }
     }
 
-    private function readOptionalCodes(string $path, array $fields, array $knownCodes, float $deadline): array
+    private function readCodes(string $path, array $fields, array $knownCodes, float $deadline): array
     {
         $remaining = (int) floor($deadline - microtime(true));
         if ($fields['dl_codes'] !== null || count($knownCodes) > 1 || $remaining < 1
@@ -76,7 +76,7 @@ class LicenseOcrService
                 $fields['dl_codes'] = count($codes) === 1 ? $codes[0] : null;
             }
         } catch (Throwable) {
-            // An optional read must not reject an otherwise complete license or expose output.
+            // Leave codes unreadable on failure; assertComplete rejects them without exposing output.
         }
 
         return $fields;
@@ -87,6 +87,7 @@ class LicenseOcrService
         $labels = [
             'full_name' => 'name', 'address' => 'address',
             'document_number' => 'license number', 'expires_at' => 'expiration date',
+            'dl_codes' => 'DL Codes',
         ];
         $missing = array_values(array_filter($labels, fn ($label, $key) => blank($fields[$key] ?? null), ARRAY_FILTER_USE_BOTH));
         if ($missing !== []) {

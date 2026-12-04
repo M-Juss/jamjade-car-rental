@@ -40,7 +40,7 @@ class PayPalCheckoutService
         $rentalStartDate = CarbonImmutable::parse(
             $data['rental_start_at'],
             self::BOOKING_TIMEZONE
-        )->startOfDay();
+        )->setTimezone(self::BOOKING_TIMEZONE)->startOfDay();
 
         if (
             $data['payment_option'] === 'down_payment' &&
@@ -55,8 +55,8 @@ class PayPalCheckoutService
 
         try {
             $booking = $bookingReference === null
-                ? $this->bookingService->createAwaitingPayPalPayment($user, $data)
-                : $this->bookingService->reviseAwaitingPayPalPayment($user, $data, $bookingReference);
+                ? $this->bookingService->createAwaitingPayment($user, $data)
+                : $this->bookingService->reviseAwaitingPayment($user, $data, $bookingReference);
         } catch (Throwable $exception) {
             if (! $exception instanceof ValidationException && ! $exception instanceof HttpExceptionInterface) {
                 app(OperationalErrorService::class)->record('booking');
@@ -173,6 +173,9 @@ class PayPalCheckoutService
         // The provider request happens after this short transaction commits.
         $checkout = DB::transaction(function () use ($booking, $user, $paymentOption, $amount, $currency, $additionalChargeIds) {
             $currentBooking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+            if ($currentBooking->payments()->where('provider', 'cash')->where('user_id', $user->id)->where('status', 'pending')->exists()) {
+                throw ValidationException::withMessages(['payment' => ['Cancel the pending cash request before paying online.']]);
+            }
             if (in_array($paymentOption, ['full_payment', 'down_payment'], true)) {
                 $currentBooking->load('payments');
                 if (! $this->bookingService->canReviseUnpaidBooking($currentBooking)
@@ -190,7 +193,7 @@ class PayPalCheckoutService
                 sort($expectedIds);
                 $currentAmount = $paymentOption === 'remaining_balance'
                     ? (float) $currentBooking->remaining_balance : (float) $charges->sum('outstanding_amount');
-                if ($charges->modelKeys() !== $expectedIds || abs($currentAmount - $amount) >= 0.005 || $currentBooking->status->isTerminal()) {
+                if ($charges->modelKeys() !== $expectedIds || abs($currentAmount - $amount) >= 0.005 || ($paymentOption !== 'driver_outstanding' && $currentBooking->status->isTerminal())) {
                     throw ValidationException::withMessages(['booking' => ['The charges changed. Refresh the booking before paying.']]);
                 }
                 if ($currentBooking->paypalCheckouts()->where('user_id', $user->id)->where('purpose', $paymentOption)

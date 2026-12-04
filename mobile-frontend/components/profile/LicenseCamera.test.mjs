@@ -21,7 +21,7 @@ function camera({ capture = async () => ({ uri: 'file:///raw.jpg' }), prepare = 
   let cursor = 0;
   let listener;
   let tree;
-  const jsx = (type, props) => ({ type, props });
+  const jsx = (type, props, key) => ({ type, props, key });
   const getPermission = async () => ({ granted: true });
   const imports = {
     'react/jsx-runtime': { jsx, jsxs: jsx },
@@ -81,6 +81,8 @@ function camera({ capture = async () => ({ uri: 'file:///raw.jpg' }), prepare = 
     discarded, used, render, alerts,
     capture: () => find(node => node.props?.accessibilityLabel === 'Take license front photo').onPress(),
     action: label => find(node => node.type === 'Action' && node.props.label === label),
+    cameraVersion: () => nodes(tree).find(node => node.type === 'Camera')?.key,
+    ready: () => find(node => node.type === 'Camera').onCameraReady(),
     background() { listener('background'); render(); },
     unmount() { hooks.forEach(hook => hook?.cleanup?.()); },
     text: () => nodes(tree).filter(node => node.type === 'Text').map(node => node.props.children).join(' '),
@@ -123,6 +125,8 @@ test('failed OCR keeps the camera preview available for Retake without accepting
   assert.equal(current.alerts.length, 1);
   assert.deepEqual(current.used, []);
   assert.equal(current.action('Retake').disabled, false);
+  assert.equal(current.action('Continue'), undefined);
+  assert.deepEqual(Array.from(current.alerts[0].buttons, button => button.text), ['Retake', 'Choose image from gallery']);
   current.action('Retake').onPress();
   assert.deepEqual(current.discarded, ['file:///crop.jpg']);
 });
@@ -158,7 +162,7 @@ test('capture automatically checks and transfers the image exactly once without 
 test('Choose image runs the same automatic check and never deletes the gallery original', async () => {
   let checked;
   const current = camera({ pick: async () => ({ uri: 'file:///gallery.jpg' }), validate: async uri => { checked = uri; } });
-  current.action('Choose image').onPress();
+  current.action('Choose image from gallery').onPress();
   await settle();
   assert.equal(checked, 'file:///gallery.jpg');
   assert.deepEqual(current.used, ['file:///gallery.jpg']);
@@ -166,14 +170,36 @@ test('Choose image runs the same automatic check and never deletes the gallery o
   assert.deepEqual(current.discarded, []);
 });
 
-test('the retry dialog rechecks the failed photo instead of using a stale empty preview', async () => {
-  let readable = false, checked = 0;
-  const current = camera({ validate: async () => { checked++; if (!readable) throw new Error('Could not read address.'); } });
+test('failed scan recovery checks a new gallery image instead of retrying the rejected photo', async () => {
+  const checked = [];
+  const current = camera({
+    pick: async () => ({ uri: 'file:///gallery.jpg' }),
+    validate: async uri => { checked.push(uri); if (uri !== 'file:///gallery.jpg') throw new Error('Could not read address.'); },
+  });
   current.capture(); await settle(); current.render();
-  readable = true;
-  current.alerts[0].buttons.find(button => button.text === 'Retry').onPress();
+  current.alerts[0].buttons.find(button => button.text === 'Choose image from gallery').onPress();
   await settle();
-  assert.equal(checked, 2);
-  assert.deepEqual(current.used, ['file:///crop.jpg']);
+  assert.deepEqual(checked, ['file:///crop.jpg', 'file:///gallery.jpg']);
+  assert.deepEqual(current.used, ['file:///gallery.jpg']);
+  assert.deepEqual(current.discarded, ['file:///crop.jpg']);
   assert.equal(current.alerts.length, 1);
+});
+
+test('capture failure offers Retake and gallery without accepting an image', async () => {
+  let attempts = 0;
+  const current = camera({ capture: async () => {
+    if (++attempts === 1) throw new Error('Capture failed');
+    return { uri: 'file:///raw.jpg' };
+  } });
+  const originalVersion = current.cameraVersion();
+  current.capture(); await settle(); current.render();
+  assert.deepEqual(Array.from(current.alerts[0].buttons, button => button.text).sort(), ['Choose image from gallery', 'Retake']);
+  current.alerts[0].buttons.find(button => button.text === 'Retake').onPress();
+  current.render();
+  assert.deepEqual(current.used, []);
+  assert.equal(current.action('Continue'), undefined);
+  assert.notEqual(current.cameraVersion(), originalVersion);
+  current.ready(); current.render(); current.capture(); await settle();
+  assert.equal(attempts, 2);
+  assert.deepEqual(current.used, ['file:///crop.jpg']);
 });

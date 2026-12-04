@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Mobile\AddressDirectoryController;
 use App\Http\Controllers\Api\Mobile\AuthController;
 use App\Http\Controllers\Api\Mobile\BookingController;
 use App\Http\Controllers\Api\Mobile\BookingFeedbackController;
+use App\Http\Controllers\Api\Mobile\CashPaymentController;
 use App\Http\Controllers\Api\Mobile\CustomerReceiptController;
 use App\Http\Controllers\Api\Mobile\DeliveryQuoteController;
 use App\Http\Controllers\Api\Mobile\DocumentController;
@@ -130,6 +131,11 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::post('/documents/license-extraction', LicenseOcrController::class)->middleware(['role:customer', 'throttle:5,1'])->name('documents.license-extraction');
         Route::post('/documents/upload', [DocumentController::class, 'upload'])->middleware('role:customer')->name('documents.upload');
 
+        Route::post('/cash/bookings', [CashPaymentController::class, 'create'])->middleware('role:customer');
+        Route::post('/bookings/{booking}/cash/revise', [CashPaymentController::class, 'create'])->middleware('role:customer');
+        Route::post('/bookings/{booking}/cash/payments', [CashPaymentController::class, 'balance'])->middleware('role:customer');
+        Route::post('/driver/services/{booking}/cash/payments', [CashPaymentController::class, 'driverBalance'])->middleware('role:driver');
+        Route::post('/cash/payments/{payment}/cancel', [CashPaymentController::class, 'cancel'])->middleware('role:customer|driver');
         Route::post('/payments', [PaymentController::class, 'store'])->middleware('role:customer')->name('payments.store');
         Route::post('/paypal/orders', [PayPalController::class, 'createOrder'])->middleware('role:customer')->name('paypal.orders.create');
         Route::post('/bookings/{booking}/paypal/revise-order', [PayPalController::class, 'reviseOrder'])->middleware('role:customer');

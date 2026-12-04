@@ -35,7 +35,7 @@ it('blocks new overlapping reservations on different vehicles without changing e
     $existing->update(['status' => $status]);
     $payload = selfDriveReservationPayload();
     $before = Booking::count();
-    expect(fn () => app(BookingService::class)->createAwaitingPayPalPayment($existing->user, $payload))->toThrow(ValidationException::class);
+    expect(fn () => app(BookingService::class)->createAwaitingPayment($existing->user, $payload))->toThrow(ValidationException::class);
     expect(Booking::count())->toBe($before)->and($existing->fresh()->status)->toBe($status);
 })->with([BookingStatus::Pending, BookingStatus::Confirmed, BookingStatus::Ongoing]);
 
@@ -50,11 +50,11 @@ it('returns the overlap error on the rental start field through the customer end
 it('blocks another booking while the customer already has an active booking', function () {
     $existing = telematicsFoundationBooking();
     $service = app(BookingService::class);
-    expect(fn () => $service->createAwaitingPayPalPayment($existing->user, selfDriveReservationPayload([
+    expect(fn () => $service->createAwaitingPayment($existing->user, selfDriveReservationPayload([
         'rental_start_at' => $existing->rental_end_at->toISOString(),
         'rental_end_at' => $existing->rental_end_at->addDay()->toISOString(),
     ])))->toThrow(ValidationException::class);
-    expect(fn () => $service->createAwaitingPayPalPayment($existing->user, selfDriveReservationPayload([
+    expect(fn () => $service->createAwaitingPayment($existing->user, selfDriveReservationPayload([
         'driver_option' => 'owners_driver', 'owner_driver_coverage' => 'metro_manila',
     ])))->toThrow(ValidationException::class);
 });
@@ -62,13 +62,13 @@ it('blocks another booking while the customer already has an active booking', fu
 it('allows a new booking after cancellation, rejection or completion', function (BookingStatus $status) {
     $existing = telematicsFoundationBooking();
     $existing->update(['status' => $status]);
-    expect(app(BookingService::class)->createAwaitingPayPalPayment($existing->user, selfDriveReservationPayload())->status)->toBe(BookingStatus::Pending);
+    expect(app(BookingService::class)->createAwaitingPayment($existing->user, selfDriveReservationPayload())->status)->toBe(BookingStatus::Pending);
 })->with([BookingStatus::Cancelled, BookingStatus::Rejected, BookingStatus::Completed]);
 
 it('blocks a new booking while a returned rental is being finalized', function () {
     $existing = telematicsFoundationBooking();
     $existing->update(['status' => BookingStatus::Returned]);
-    expect(fn () => app(BookingService::class)->createAwaitingPayPalPayment($existing->user, selfDriveReservationPayload()))->toThrow(ValidationException::class);
+    expect(fn () => app(BookingService::class)->createAwaitingPayment($existing->user, selfDriveReservationPayload()))->toThrow(ValidationException::class);
 });
 
 it('preserves overlapping legacy bookings but allows only one active handover', function () {

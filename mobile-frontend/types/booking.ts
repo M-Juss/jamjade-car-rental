@@ -1,3 +1,9 @@
+export type CashPayment = {
+  id: number; bookingCode: string; purpose: 'down_payment' | 'full_payment' | 'remaining_balance' | 'driver_outstanding';
+  amount: number; status: 'pending' | 'completed' | 'abandoned'; payerType: 'customer' | 'driver';
+  payerName?: string; requestedAt: string; receivedAt: string | null; receivedBy?: number | null; notes?: string | null;
+};
+
 export type BookingStatus =
   | 'Pending'
   | 'Confirmed'
@@ -44,6 +50,7 @@ export type DriverWorkflow = {
 export type BookingFeedback = { id: number; rating: number; comment: string | null; createdAt: string };
 
 export type Booking = {
+  cashPayments?: CashPayment[];
   feedback?: BookingFeedback | null;
   canLeaveFeedback?: boolean;
   assignedDriver?: { id: number; name: string; email: string; phoneNumber: string | null } | null;

@@ -41,7 +41,7 @@ function LicenseImagePicker({ side, onBack, onClose, onUse, checkImage }: Licens
       if (!controller.signal.aborted) setBusy(false);
     }
   };
-  return <OnboardingScreenFrame action={<BottomActionButton label={busy ? 'Checking image…' : 'Choose image'} disabled={busy} onPress={() => { void pick(); }} secondaryLabel="Cancel" onSecondaryPress={onClose} />}>
+  return <OnboardingScreenFrame action={<BottomActionButton label={busy ? 'Checking image…' : 'Choose image from gallery'} disabled={busy} onPress={() => { void pick(); }} secondaryLabel="Cancel" onSecondaryPress={onClose} />}>
     <DocumentScreenHeader title={`License ${side}`} onBack={onBack} />
     <Text className="font-sans mt-section text-body text-secondary-foreground">Camera capture requires an app update.</Text>
   </OnboardingScreenFrame>;
@@ -94,7 +94,7 @@ export function LicenseDocumentForm({ onCancel, onSubmitted, resubmitting = fals
         <Controller control={form.control} name="driverLicenseAddress" render={({ field, fieldState }) => <FormInput ref={field.ref} label="Address" value={field.value} onBlur={field.onBlur} onChangeText={field.onChange} editable={!busy} multiline error={fieldState.error?.message} />} />
         <Controller control={form.control} name="driverLicenseNumber" render={({ field, fieldState }) => <FormInput ref={field.ref} label="License number" value={field.value} onBlur={field.onBlur} onChangeText={value => field.onChange(formatDriverLicenseNumber(value))} autoCapitalize="characters" maxLength={13} editable={!busy} error={fieldState.error?.message} />} />
         <Controller control={form.control} name="driverLicenseExpirationDate" render={({ field, fieldState }) => <DatePickerInput label="Expiration date" value={field.value} onChange={field.onChange} minimumDate={getRelativeDateKey(1)} disabled={busy} error={fieldState.error?.message} />} />
-        <Controller control={form.control} name="driverLicenseDlCodes" render={({ field, fieldState }) => <FormInput ref={field.ref} label="DL Codes (optional)" value={field.value ?? ''} onBlur={field.onBlur} onChangeText={field.onChange} autoCapitalize="characters" editable={!busy} error={fieldState.error?.message} />} />
+        <Controller control={form.control} name="driverLicenseDlCodes" render={({ field, fieldState }) => <FormInput ref={field.ref} label="DL Codes" value={field.value ?? ''} onBlur={field.onBlur} onChangeText={field.onChange} autoCapitalize="characters" editable={!busy} error={fieldState.error?.message} />} />
       </View>
       <View className="flex-row gap-3">
         <View className="min-w-0 flex-1 gap-2"><DocumentImagePreview label="Front" uri={capture.front} /><ActionButton label="Change front" disabled={busy} onPress={() => dispatch({ type: 'showFront' })} /></View>

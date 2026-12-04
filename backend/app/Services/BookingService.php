@@ -48,7 +48,7 @@ class BookingService
     {
         return Booking::query()
             ->with([
-                'vehicle.images', 'vehicle.features', 'payments', 'user.documents', 'assignedDriver', 'feedback',
+                'vehicle.images', 'vehicle.features', 'payments.user', 'user.documents', 'assignedDriver', 'feedback',
                 'deliveryQuote', 'assignment', 'terms', 'returnRecord', 'confirmationEmail', 'events', 'telematicsSetupSession.latestStationary', 'cancellation',
             ])
             ->where('user_id', $user->id)
@@ -71,7 +71,7 @@ class BookingService
                 'vehicleInspections as incoming_finalized' => fn ($query) => $query->where('type', 'incoming')->where('status', 'finalized'),
             ])
             ->with([
-                'vehicle.images', 'user.customerProfile', 'user.documents', 'payments', 'assignedDriver',
+                'vehicle.images', 'user.customerProfile', 'user.documents', 'payments.user', 'assignedDriver',
                 'deliveryQuote', 'assignment', 'terms', 'returnRecord', 'confirmationEmail', 'events', 'telematicsSetupSession.latestStationary', 'cancellation',
             ])
             ->when($filters['search'] ?? null, function ($query, string $search) {
@@ -108,10 +108,14 @@ class BookingService
 
     public function create(User $user, array $data, ?UploadedFile $paymentProof = null): Booking
     {
+        if (strtolower(trim($data['payment_method'])) === 'cash') {
+            throw ValidationException::withMessages(['payment_method' => ['Choose cash through checkout. Staff must confirm receipt.']]);
+        }
+
         return $this->createBooking($user, $data, $paymentProof, false);
     }
 
-    public function createAwaitingPayPalPayment(User $user, array $data): Booking
+    public function createAwaitingPayment(User $user, array $data): Booking
     {
         return $this->createBooking($user, $data, null, true);
     }
@@ -119,7 +123,7 @@ class BookingService
     public function canReviseUnpaidBooking(Booking $booking): bool
     {
         return $booking->status === BookingStatus::Pending && $booking->payment_status === PaymentStatus::Unpaid
-            && $booking->payments->every(fn (Payment $payment) => $payment->provider === 'paypal'
+            && $booking->payments->every(fn (Payment $payment) => ($payment->provider === 'cash' && $payment->status === 'abandoned') || $payment->provider === 'paypal'
                 && ($payment->status === 'abandoned' || ($payment->status === 'failed'
                     && data_get($payment->provider_response, 'details.0.issue') === 'ORDER_NOT_APPROVED')));
     }
@@ -127,14 +131,14 @@ class BookingService
     public function canCancelUnpaidBooking(Booking $booking): bool
     {
         return $booking->status === BookingStatus::Pending && $booking->payment_status === PaymentStatus::Unpaid
-            && $booking->payments->every(fn (Payment $payment) => $payment->provider === 'paypal'
+            && $booking->payments->every(fn (Payment $payment) => ($payment->provider === 'cash' && in_array($payment->status, ['pending', 'abandoned'], true)) || $payment->provider === 'paypal'
                 && $payment->completed_at === null && $payment->provider_transaction_id === null
                 && ((in_array($payment->status, ['created', 'abandoned'], true)
                     && $payment->capture_started_at === null && $payment->capture_first_started_at === null)
                     || ($payment->status === 'failed' && data_get($payment->provider_response, 'details.0.issue') === 'ORDER_NOT_APPROVED')));
     }
 
-    public function reviseAwaitingPayPalPayment(User $user, array $data, string $reference): Booking
+    public function reviseAwaitingPayment(User $user, array $data, string $reference): Booking
     {
         return $this->createBooking($user, $data, null, true, $reference);
     }
@@ -210,6 +214,10 @@ class BookingService
                 throw ValidationException::withMessages(['reason' => ['Explain the resolution of this missed-start booking.']]);
             }
 
+            if ($targetStatus === BookingStatus::Confirmed && $booking->payments()->where('provider', 'cash')->where('status', 'pending')->exists()) {
+                throw ValidationException::withMessages(['payment' => ['Receive the pending cash payment before confirming this booking.']]);
+            }
+
             if ($targetStatus === BookingStatus::Ongoing) {
                 Gate::forUser($actor)->authorize('startRental', $booking);
                 if ($booking->rental_type === RentalType::OwnersDriver && $booking->assignment?->driver_id) {
@@ -229,6 +237,9 @@ class BookingService
             ];
 
             $booking->fill($changes)->save();
+            if ($targetStatus->isTerminal()) {
+                $booking->payments()->where('provider', 'cash')->where('status', 'pending')->where('purpose', '!=', 'driver_outstanding')->update(['status' => 'abandoned']);
+            }
 
             if (in_array($targetStatus, [BookingStatus::Returned, BookingStatus::Completed], true)) {
                 app(LocationMonitoringService::class)->close($booking);
@@ -276,7 +287,7 @@ class BookingService
             }
 
             return $booking->fresh([
-                'vehicle.images', 'vehicle.features', 'payments', 'user.documents', 'assignedDriver',
+                'vehicle.images', 'vehicle.features', 'payments.user', 'user.documents', 'assignedDriver',
                 'deliveryQuote', 'assignment', 'terms', 'returnRecord', 'confirmationEmail', 'events', 'telematicsSetupSession', 'cancellation',
             ]);
         });
@@ -306,10 +317,10 @@ class BookingService
         User $user,
         array $data,
         ?UploadedFile $paymentProof,
-        bool $awaitingPayPal,
+        bool $awaitingPayment,
         ?string $revisionReference = null
     ): Booking {
-        return DB::transaction(function () use ($user, $data, $paymentProof, $awaitingPayPal, $revisionReference) {
+        return DB::transaction(function () use ($user, $data, $paymentProof, $awaitingPayment, $revisionReference) {
             app(SelfDriveBookingAvailabilityService::class)->lockCustomer($user->id);
             $existing = null;
             if ($revisionReference !== null) {
@@ -390,19 +401,19 @@ class BookingService
                 }
             }
             $requiredDownPayment = ceil($totalAmount * self::DOWN_PAYMENT_RATE);
-            $downPayment = $awaitingPayPal ? 0 : (float) $data['down_payment_amount'];
+            $downPayment = $awaitingPayment ? 0 : (float) $data['down_payment_amount'];
 
-            if (! $awaitingPayPal && $downPayment < $requiredDownPayment) {
+            if (! $awaitingPayment && $downPayment < $requiredDownPayment) {
                 throw ValidationException::withMessages([
                     'down_payment_amount' => ["The minimum down payment is PHP {$requiredDownPayment}."],
                 ]);
             }
 
-            $paymentStatus = $awaitingPayPal
+            $paymentStatus = $awaitingPayment
                 ? PaymentStatus::Unpaid
                 : ($downPayment >= $totalAmount ? PaymentStatus::Paid : PaymentStatus::Partial);
             $proofPath = $paymentProof?->store('payment-proofs', 'public');
-            $bookingStatus = $awaitingPayPal
+            $bookingStatus = $awaitingPayment
                 ? BookingStatus::Pending
                 : BookingStatus::Confirmed;
 
@@ -472,7 +483,7 @@ class BookingService
             $booking->terms->rental_context = $snapshot;
             $booking->terms->save();
 
-            if (! $awaitingPayPal) {
+            if (! $awaitingPayment) {
                 $payment = Payment::create([
                     'booking_id' => $booking->id,
                     'user_id' => $user->id,
@@ -493,7 +504,7 @@ class BookingService
                     'old_status' => null,
                     'new_status' => $bookingStatus,
                     'actor_user_id' => $user->id,
-                    'reason' => $awaitingPayPal
+                    'reason' => $awaitingPayment
                         ? 'Booking created while awaiting PayPal payment.'
                         : 'Booking automatically confirmed after successful payment.',
                 ]);
@@ -504,16 +515,16 @@ class BookingService
                     ->event('booking_created')
                     ->withProperties([
                         'booking_code' => $booking->booking_code,
-                        'payment_provider' => $awaitingPayPal ? 'paypal' : null,
+                        'payment_provider' => $awaitingPayment ? 'paypal' : null,
                     ])
-                    ->log($awaitingPayPal
+                    ->log($awaitingPayment
                         ? 'Customer started a PayPal booking checkout.'
                         : 'Customer created a booking.');
             } else {
                 activity()->causedBy($user)->performedOn($booking)->event('booking_dates_revised')->log('Customer revised unpaid booking dates and accepted updated terms.');
             }
 
-            if (! $awaitingPayPal) {
+            if (! $awaitingPayment) {
                 app(DriverAssignmentService::class)->autoAssign($booking);
                 $this->notificationService->createForCustomerPayment($booking, $payment, bookingConfirmed: true);
 
@@ -521,7 +532,7 @@ class BookingService
             }
 
             return $booking->fresh([
-                'vehicle.images', 'vehicle.features', 'payments', 'user.documents', 'assignedDriver',
+                'vehicle.images', 'vehicle.features', 'payments.user', 'user.documents', 'assignedDriver',
                 'deliveryQuote', 'assignment', 'terms', 'confirmationEmail', 'events',
             ]);
         });

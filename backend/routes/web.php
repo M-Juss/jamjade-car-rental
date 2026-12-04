@@ -140,6 +140,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         });
 
         Route::middleware('permission:manage bookings')->group(function () {
+            Route::post('/cash/payments/{payment}/receive', [PaymentController::class, 'receiveCash'])->middleware('role:owner|staff');
             Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
             Route::get('/bookings/drivers', [BookingController::class, 'drivers'])->name('bookings.drivers');
             Route::get('/bookings/{booking}', [BookingController::class, 'show'])->name('bookings.show');

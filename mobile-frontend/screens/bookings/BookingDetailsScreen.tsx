@@ -1,3 +1,5 @@
+import { canSettleCustomerBalance } from '@/lib/payments/settlement-summary';
+import { CashPaymentStatus } from "@/components/payments/CashPaymentStatus";
 import { driverServiceTab } from '@/lib/bookings/driver-service-tabs';
 import { DriverWorkflowForm } from '@/forms/booking/DriverWorkflowForm';
 import { BookingDetailsContent } from "@/components/bookings/BookingDetailsContent";
@@ -162,6 +164,8 @@ export function BookingDetailsScreen({ bookingId }: { bookingId?: string }) {
               {booking.additionalCharges.some(charge => charge.outstandingAmount > 0) ? <ActionButton density="compact" className="min-w-[45%] flex-1"
                 label="Pay charges" icon={CreditCard} onPress={() => router.push(`/driver-payment?bookingId=${encodeURIComponent(booking.id)}` as Href)} /> : null}
             </View> : null}
+            {booking.cashPayments?.filter(payment => payment.status === 'pending').map(payment => <CashPaymentStatus key={payment.id} payment={payment} onUpdated={() => loadBooking()} />)}
+            {!isDriver && canSettleCustomerBalance(booking) ? <ActionButton density="compact" icon={CreditCard} label="Pay balance" variant="primary" onPress={() => router.push(`/bookings/payment?bookingId=${encodeURIComponent(booking.id)}` as Href)} /> : null}
             {!isDriver && booking.canReviseUnpaid ? (
               <View className="w-full flex-row">
                 <ActionButton density="compact" className="flex-1" icon={CreditCard} label="Edit dates and pay" variant="primary"

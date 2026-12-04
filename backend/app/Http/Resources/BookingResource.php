@@ -36,12 +36,15 @@ class BookingResource extends JsonResource
         $telematicsSupported = app(TelematicsOperatorService::class)->supports($this->resource);
         $hasMonitoringDetails = $isManagement && $this->relationLoaded('bookingGeofences')
             && $telematicsSupported;
-        $isDriverView = (int) $request->user()?->id === (int) $this->assignment?->driver_id
-            && $request->user()?->id !== $this->user_id;
+        $isDriverView = ! $isManagement && $request->user()?->hasRole('driver')
+            && (int) $request->user()?->id !== (int) $this->user_id;
         $vehicle = $this->whenLoaded('vehicle');
-        $payments = $this->whenLoaded('payments', fn () => $this->payments, collect());
+        $payments = collect($this->whenLoaded('payments', fn () => $this->payments, collect()))
+            ->filter(fn ($payment) => $isManagement || (int) $payment->user_id === (int) $request->user()?->id);
+        $payments->each(fn ($payment) => $payment->setRelation('booking', $this->resource));
         $latestPayment = collect($payments)->sortByDesc('created_at')->first();
-        $paidAmount = collect($payments)->sum(fn ($payment) => (float) $payment->amount);
+        $paidAmount = collect($payments)->filter(fn ($payment) => $payment->status === 'completed' && $payment->currency === 'PHP'
+            && (int) $payment->user_id === (int) $this->user_id && $payment->purpose !== 'driver_outstanding')->sum(fn ($payment) => (float) $payment->amount);
         $image = $this->vehicle?->images?->first()?->image_path;
         $isFeedbackOwner = $request->user()?->can('leaveFeedback', $this->resource) ?? false;
         if ($isFeedbackOwner) {
@@ -186,6 +189,8 @@ class BookingResource extends JsonResource
             'adminNotes' => $this->when($isManagement, $this->admin_notes),
             'documents' => $isDriverView ? [] : $this->documentSummary(),
             'timeline' => $this->timeline(),
+            'cashPayments' => CashPaymentResource::collection(collect($payments)->filter(fn ($payment) => $payment->provider === 'cash'
+                && ($isManagement || (int) $payment->user_id === (int) $request->user()?->id))->values()),
             'payments' => $isDriverView ? [] : PaymentResource::collection($payments),
             'additionalCharges' => AdditionalChargeResource::collection(
                 $this->whenLoaded('additionalCharges', fn () => $isManagement
@@ -237,7 +242,7 @@ class BookingResource extends JsonResource
                     return new UserResource($this->user);
                 }
 
-                if ($isDriverView) {
+                if ($isDriverView && (int) $this->assignment?->driver_id === (int) $request->user()?->id) {
                     return [
                         'name' => $this->user->name,
                         'phoneNumber' => $this->user->phone_number,

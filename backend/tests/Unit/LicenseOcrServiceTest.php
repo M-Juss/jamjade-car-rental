@@ -31,10 +31,10 @@ it('transcribes only explicitly labelled DL Codes without guessing characters', 
     ["DL Codes: A\nDL Codes: B", null],
 ]);
 
-it('does not require DL Codes when the four mandatory fields are readable', function () {
+it('accepts all five required readable license fields', function () {
     (new LicenseOcrService)->assertComplete([
         'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
-        'document_number' => 'X99-11-000001', 'expires_at' => '2035-12-31', 'dl_codes' => null,
+        'document_number' => 'X99-11-000001', 'expires_at' => '2035-12-31', 'dl_codes' => 'A, B',
     ]);
     expect(true)->toBeTrue();
 });

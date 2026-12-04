@@ -14,8 +14,15 @@ class PaymentService
 {
     public function record(Booking $booking, User $user, array $data, ?UploadedFile $proof = null): Payment
     {
+        if (strtolower(trim($data['payment_method'])) === 'cash') {
+            throw ValidationException::withMessages(['payment_method' => ['Request cash payment from the booking. Staff must confirm receipt.']]);
+        }
+
         return DB::transaction(function () use ($booking, $user, $data, $proof) {
             $booking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+            if ($booking->payments()->where('provider', 'cash')->where('user_id', $booking->user_id)->where('status', 'pending')->exists()) {
+                throw ValidationException::withMessages(['payment_method' => ['The pending cash request requires staff receipt or cancellation first.']]);
+            }
             if ($booking->status->isTerminal()) {
                 throw ValidationException::withMessages(['booking' => ['This booking no longer accepts payment.']]);
             }

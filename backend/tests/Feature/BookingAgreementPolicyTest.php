@@ -238,11 +238,11 @@ it('saves agreed details before checkout without issuing documents and rejects a
         'late_return_policy_version' => lateReturnPolicyVersion($vehicle->id),
         'reviewed_pricing' => ['price_per_day' => 1, 'subtotal' => 1, 'delivery_fee' => 0, 'delivery_toll_fee' => 0, 'owner_driver_fee' => 0, 'total_amount' => 1],
     ];
-    expect(fn () => app(BookingService::class)->createAwaitingPayPalPayment($user, $data))->toThrow(ValidationException::class);
+    expect(fn () => app(BookingService::class)->createAwaitingPayment($user, $data))->toThrow(ValidationException::class);
     $data['reviewed_pricing']['price_per_day'] = (float) $vehicle->price_per_day;
     $data['reviewed_pricing']['subtotal'] = (float) $vehicle->price_per_day;
     $data['reviewed_pricing']['total_amount'] = (float) $vehicle->price_per_day;
-    $booking = app(BookingService::class)->createAwaitingPayPalPayment($user, $data);
+    $booking = app(BookingService::class)->createAwaitingPayment($user, $data);
     $original = $booking->terms->rental_context;
     expect(BookingPaymentDocument::count())->toBe(0)->and(Storage::disk('local')->allFiles())->toBe([]);
     $vehicle->update(['name' => 'Later changed name']);

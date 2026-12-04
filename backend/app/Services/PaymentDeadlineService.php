@@ -69,6 +69,7 @@ class PaymentDeadlineService
                         return;
                     }
 
+                    $booking->payments()->where('provider', 'cash')->where('status', 'pending')->where('purpose', '!=', 'driver_outstanding')->update(['status' => 'abandoned']);
                     $oldStatus = $booking->status;
                     $reason = 'Automatically cancelled because the remaining balance was not paid by the deadline. The down payment is non-refundable.';
 

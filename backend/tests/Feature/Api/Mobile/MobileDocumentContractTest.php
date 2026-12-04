@@ -30,7 +30,7 @@ it('requires the current privacy notice agreement for document uploads', functio
 
 it('preserves submitted privacy agreements when resubmission lacks consent and records each consented submission separately', function () {
     $documentId = $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, A1, B',
         'document_type' => CustomerDocument::PROOF_OF_BILLING,
         'file' => UploadedFile::fake()->image('first-address.jpg'),
     ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
@@ -50,7 +50,7 @@ it('preserves submitted privacy agreements when resubmission lacks consent and r
     expect(DB::table('document_privacy_acceptances')->where('id', $original->id)->sole())->toEqual($original);
 
     $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, A1, B',
         'document_type' => CustomerDocument::PROOF_OF_BILLING,
         'file' => UploadedFile::fake()->image('resubmitted-address.jpg'),
     ], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('data.id', $documentId);
@@ -71,7 +71,7 @@ it('provides only the active owner contact for the notice', function () {
 
 it('normalizes license numbers to uppercase with display hyphens', function (string $input, string $expected) {
     $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, A1, B',
         'document_type' => CustomerDocument::DRIVERS_LICENSE,
         'document_number' => $input,
         'expires_at' => now()->addYear()->toDateString(),
@@ -92,7 +92,7 @@ it('normalizes license numbers to uppercase with display hyphens', function (str
 
 it('rejects invalid or overlong license numbers without truncating them', function (string $number) {
     $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, A1, B',
         'document_type' => CustomerDocument::DRIVERS_LICENSE,
         'document_number' => $number,
         'expires_at' => now()->addYear()->toDateString(),
@@ -107,7 +107,7 @@ it('rejects invalid or overlong license numbers without truncating them', functi
 
 it('still requires both license images', function () {
     $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, A1, B',
         'document_type' => CustomerDocument::DRIVERS_LICENSE,
         'document_number' => 'N03-12-123456',
         'expires_at' => now()->addYear()->toDateString(),
@@ -119,7 +119,7 @@ it('still requires both license images', function () {
 
 it('stores an optional proof of address back image and exposes it to staff', function () {
     $response = $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, A1, B',
         'document_type' => CustomerDocument::PROOF_OF_BILLING,
         'file' => UploadedFile::fake()->create('address.pdf', 512, 'application/pdf'),
         'back_file' => UploadedFile::fake()->image('address-back.jpg'),
@@ -141,7 +141,7 @@ it('stores an optional proof of address back image and exposes it to staff', fun
 
 it('requires the main proof of address image even when a back image is provided', function () {
     $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, A1, B',
         'document_type' => CustomerDocument::PROOF_OF_BILLING,
         'back_file' => UploadedFile::fake()->image('back.jpg'),
     ], ['Accept' => 'application/json'])
@@ -151,7 +151,7 @@ it('requires the main proof of address image even when a back image is provided'
 
 it('validates optional proof of address uploads with the same file limits', function () {
     $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, A1, B',
         'document_type' => CustomerDocument::PROOF_OF_BILLING,
         'file' => UploadedFile::fake()->image('address.jpg'),
         'back_file' => UploadedFile::fake()->image('back.jpg')->size(5121),
@@ -169,7 +169,7 @@ it('rejects new passport uploads while preserving historical passport records', 
     ]);
 
     $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, A1, B',
         'document_type' => CustomerDocument::PASSPORT,
         'file' => UploadedFile::fake()->image('passport.jpg'),
     ], ['Accept' => 'application/json'])
@@ -205,7 +205,7 @@ it('resubmits an approved document for review and restores eligibility only afte
         'back_file' => UploadedFile::fake()->image('new-back.jpg'),
     ] : ['file' => UploadedFile::fake()->image('new-address.jpg')];
     $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'document_type' => $type, ...$payload], ['Accept' => 'application/json'])
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, A1, B', 'document_type' => $type, ...$payload], ['Accept' => 'application/json'])
         ->assertCreated()
         ->assertJsonPath('data.id', $document->id)
         ->assertJsonPath('data.statusKey', 'pending')
@@ -232,7 +232,7 @@ it('keeps pending submissions locked and preserves their existing files', functi
         'file_path' => $oldPath,
     ]);
     $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, A1, B',
         'document_type' => CustomerDocument::PROOF_OF_BILLING,
         'file' => UploadedFile::fake()->image('replacement.jpg'),
     ], ['Accept' => 'application/json'])

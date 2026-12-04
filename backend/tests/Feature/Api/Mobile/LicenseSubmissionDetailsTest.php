@@ -97,13 +97,15 @@ it('keeps historical licenses readable without inventing holder details', functi
     expect($document->fresh()->status)->toBe(DocumentStatus::Approved);
 });
 
-it('allows missing null or empty optional DL Codes without weakening front-image checks', function (string $mode) {
+it('rejects missing null or empty DL Codes before storing a license', function (string $mode) {
     $payload = completeLicenseSubmission();
     $payload['dl_codes'] = $mode === 'null' ? null : '   ';
     if ($mode === 'missing') {
         unset($payload['dl_codes']);
     }
-    $this->postJson('/api/mobile/documents/upload', $payload)->assertCreated()->assertJsonPath('data.dlCodes', null);
+    $this->postJson('/api/mobile/documents/upload', $payload)->assertUnprocessable()->assertJsonValidationErrors('dl_codes');
+    $this->assertDatabaseCount('customer_documents', 0);
+    expect(Storage::disk('public')->allFiles())->toBeEmpty();
 })->with(['missing', 'null', 'empty']);
 
 it('excludes license codes from proof of address submissions', function () {
@@ -113,6 +115,15 @@ it('excludes license codes from proof of address submissions', function () {
         'file' => UploadedFile::fake()->image('address.jpg'), 'dl_codes' => ['ignored'],
     ])->assertCreated()->assertJsonPath('data.dlCodes', null);
     Process::assertNothingRan();
+});
+
+it('requires readable DL Codes in the submitted front even when codes were typed manually', function () {
+    Process::fake(['*' => Process::result(output: "FULL NAME: CUSTOMER SAMPLE\nADDRESS: 123 EXAMPLE ROAD\nLICENSE NO. X99-11-123456\nEXPIRATION DATE: 2035-12-31")]);
+    $this->postJson('/api/mobile/documents/upload', completeLicenseSubmission())
+        ->assertUnprocessable()->assertJsonValidationErrors('front_file')
+        ->assertJsonPath('errors.front_file.0', 'Could not read DL Codes. Retake the license front or choose a clearer image.');
+    $this->assertDatabaseCount('customer_documents', 0);
+    expect(Storage::disk('public')->allFiles())->toBeEmpty();
 });
 
 it('keeps pending licenses locked and preserves the submitted details', function () {

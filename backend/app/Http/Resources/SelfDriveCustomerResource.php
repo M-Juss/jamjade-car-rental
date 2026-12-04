@@ -19,6 +19,12 @@ class SelfDriveCustomerResource extends JsonResource
             'email' => $this->email,
             'contactNumber' => $this->phone_number,
             'createdAt' => $this->created_at?->toISOString(),
+            'registeredDetails' => $this->when($request->routeIs('admin.self-drive-verification.show'), fn () => [
+                'name' => $this->name,
+                'age' => $this->customerProfile?->birthdate?->age,
+                'dateOfBirth' => $this->customerProfile?->birthdate?->format('M j, Y'),
+                'address' => $this->customerProfile?->address,
+            ]),
             'emergencyContacts' => $this->whenLoaded('emergencyContacts', fn () => $this->emergencyContacts->map(fn ($contact) => [
                 'name' => $contact->name,
                 'relationship' => $contact->relationship,

@@ -63,6 +63,7 @@ export function mapBooking(record: MobileBookingRecord): Booking {
   return {
     assignedDriver: record.assignedDriver,
     driverWorkflow: record.driverWorkflow,
+    cashPayments: record.cashPayments ?? [],
     cancellation: record.cancellation,
     lateReturn: record.lateReturn,
     attention: record.attention,

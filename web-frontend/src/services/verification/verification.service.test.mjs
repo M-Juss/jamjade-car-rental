@@ -18,11 +18,16 @@ test('Staff review keeps submitted license identity separate from customer profi
   };
   const imports = {
     '@/services/management/navigation.service': {}, '@/lib/table-pagination': { TABLE_PAGE_SIZE: 10 },
-    '@/services/http': { resolveAssetUrl: value => value, apiGet: async () => ({ data: { documents: [{ type: 'drivers_license', document: record }] } }) },
+    '@/services/http': { resolveAssetUrl: value => value, apiGet: async () => ({ data: {
+      registeredDetails: { name: 'PROFILE NAME', age: 26, dateOfBirth: 'Jun 15, 2000', address: '456 PROFILE ROAD' },
+      documents: [{ type: 'drivers_license', document: record }],
+    } }) },
   };
   vm.runInNewContext(compiled, { exports, URLSearchParams, require: name => imports[name] });
   const customer = await exports.getSelfDriveCustomer(1);
   const document = customer.documents[0].document;
+  assert.equal(customer.registeredDetails.name, 'PROFILE NAME');
+  assert.equal(customer.registeredDetails.address, '456 PROFILE ROAD');
   assert.equal(document.licenseName, 'LICENSE NAME');
   assert.equal(document.licenseAddress, '123 LICENSE ROAD');
   assert.equal(document.dlCodes, 'B, B1');

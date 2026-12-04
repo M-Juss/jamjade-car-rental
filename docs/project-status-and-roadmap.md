@@ -169,6 +169,12 @@ force. RC research does not require fabricated bookings or relaxed release gates
 
 ## Financial document and payment policy
 
+Cash requests and manual Owner/Staff receipt are implemented locally (2026-12-04)
+for initial full/50% payments, Customer settlement and Driver charges. Pending
+cash counts no money; mixed cash/PayPal settlement retains existing deadlines
+and receipt/release rules. Hosted migration/client rollout and physical cash
+acceptance remain pending. See [cash lifecycle](booking-rental-lifecycle.md#cash-down-payments-and-settlement--2026-12-04).
+
 Payment-only issuance now creates an immutable Rental Information and Payment Receipt pair per successful Customer payment; existing historical documents are retained. Cancellation refunds are Admin decisions recorded separately from actual external money return; there is no required reference or PayPal refund integration. Staff-confirmed no-shows require the full unused rental interval to have ended and retain rental payments. New partial-payment deadlines are the beginning of the rental date in Asia/Manila. See [financial documents](booking-financial-documents.md) and [cancellation policy](booking-cancellation-policy.md).
 
 ## Telematics delivery sequence

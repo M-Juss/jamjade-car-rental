@@ -35,7 +35,7 @@ function ownersDriverBookingPayload(array $overrides = []): array
 it('waives the delivery fee when the owner-s driver pickup is the Jamjade Garage', function () {
     $user = customerUser();
     $vehicle = availableVehicle();
-    $booking = app(BookingService::class)->createAwaitingPayPalPayment($user, ownersDriverBookingPayload([
+    $booking = app(BookingService::class)->createAwaitingPayment($user, ownersDriverBookingPayload([
         'vehicle_id' => $vehicle->id,
         'pickup_location' => BookingService::JAMJADE_GARAGE,
         'return_location' => BookingService::JAMJADE_GARAGE,
@@ -47,7 +47,7 @@ it('waives the delivery fee when the owner-s driver pickup is the Jamjade Garage
 
 it('uses the accepted delivery quote for a specific delivery location', function () {
     $user = customerUser();
-    $booking = app(BookingService::class)->createAwaitingPayPalPayment(
+    $booking = app(BookingService::class)->createAwaitingPayment(
         $user,
         withTestDeliveryQuote($user, ownersDriverBookingPayload(['pickup_location_type' => 'delivery']), 254)
     );
@@ -58,7 +58,7 @@ it('uses the accepted delivery quote for a specific delivery location', function
 it('derives the delivery time from the rental start time', function () {
     $user = customerUser();
     $start = now()->addDays(3)->setTimezone('Asia/Manila')->setTime(9, 30);
-    $booking = app(BookingService::class)->createAwaitingPayPalPayment(
+    $booking = app(BookingService::class)->createAwaitingPayment(
         $user,
         ownersDriverBookingPayload([
             'rental_start_at' => $start->toIso8601String(),
@@ -90,7 +90,7 @@ it('still rejects an owners-driver booking for a customer that cannot book', fun
     $user->assignRole('customer');
 
     try {
-        app(BookingService::class)->createAwaitingPayPalPayment(
+        app(BookingService::class)->createAwaitingPayment(
             $user,
             ownersDriverBookingPayload()
         );

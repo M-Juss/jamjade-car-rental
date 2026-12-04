@@ -13,6 +13,7 @@ import { getPaymentErrorMessage } from '@/lib/payments/payment-error';
 import { createPayPalCallbackUrls } from '@/lib/payments/paypal-callbacks';
 import { usePayPalBrowser } from '@/hooks/use-paypal-browser';
 import {
+  requestCashBalance,
   abandonPayPalOrder,
   capturePayPalOrder,
   createRemainingBalancePayPalOrder,
@@ -144,6 +145,16 @@ export default function RemainingBalancePaymentScreen() {
           {summary ? (
             <SettlementPaymentCard
               summary={summary}
+              cashPayment={booking?.cashPayments?.find(payment => payment.status === 'pending')}
+              onCash={async () => {
+                if (!booking || isProcessing) return;
+                setIsProcessing(true); setError(null);
+                try { await requestCashBalance(booking.id); setBooking(await getBooking(booking.id)); }
+                catch (error) { setError(getPaymentErrorMessage(error, 'Cash payment could not be requested.')); }
+                finally { setIsProcessing(false); }
+              }}
+              onCashUpdated={async () => { if (booking) setBooking(await getBooking(booking.id)); }}
+              cashDisabled={Boolean(checkout)}
               isProcessing={isProcessing}
               message={error}
               buttonLabel={checkout ? 'Continue with PayPal' : undefined}

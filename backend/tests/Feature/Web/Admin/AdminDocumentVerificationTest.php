@@ -75,6 +75,9 @@ it('returns registered identity separately from license details for customer rev
 
     $this->actingAs($staff)->getJson('/admin/self-drive-verification/customers/'.$customer->id)
         ->assertOk()
+        ->assertJsonPath('data.registeredDetails.name', $customer->name)
+        ->assertJsonPath('data.registeredDetails.age', 26)
+        ->assertJsonPath('data.registeredDetails.address', '456 REGISTERED ROAD')
         ->assertJsonPath('data.documents.0.document.customer.name', $customer->name)
         ->assertJsonPath('data.documents.0.document.customer.age', 26)
         ->assertJsonPath('data.documents.0.document.customer.dateOfBirth', 'Jun 15, 2000')
@@ -90,10 +93,26 @@ it('keeps missing registered birthdate and address separate from license facts',
     $document->user->customerProfile()->update(['birthdate' => null, 'address' => null]);
     $document->update(['full_name' => 'SAMPLE LICENSE NAME', 'address' => '123 LICENSE ROAD']);
     $this->actingAs(documentReviewer())->getJson('/admin/self-drive-verification/customers/'.$document->user_id)
-        ->assertOk()->assertJsonPath('data.documents.0.document.customer.age', null)
+        ->assertOk()->assertJsonPath('data.registeredDetails.age', null)
+        ->assertJsonPath('data.registeredDetails.dateOfBirth', null)
+        ->assertJsonPath('data.registeredDetails.address', null)
+        ->assertJsonPath('data.documents.0.document.customer.age', null)
         ->assertJsonPath('data.documents.0.document.customer.dateOfBirth', null)
         ->assertJsonPath('data.documents.0.document.customer.address', null)
         ->assertJsonPath('data.documents.0.document.address', '123 LICENSE ROAD');
+});
+
+it('provides registered details for review even without a submitted license and omits them from lists', function () {
+    $document = pendingCustomerDocument();
+    $customer = $document->user;
+    $customer->customerProfile()->update(['birthdate' => '2000-06-15', 'address' => '456 REGISTERED ROAD']);
+    $document->delete();
+    $this->actingAs(documentReviewer())->getJson('/admin/self-drive-verification/customers/'.$customer->id)
+        ->assertOk()->assertJsonPath('data.registeredDetails.name', $customer->name)
+        ->assertJsonPath('data.registeredDetails.address', '456 REGISTERED ROAD')
+        ->assertJsonPath('data.documents.0.document', null);
+    $this->getJson('/admin/self-drive-verification/customers')->assertOk()
+        ->assertJsonMissingPath('data.0.registeredDetails');
 });
 
 it('approves a pending document and notifies the customer', function () {
@@ -164,7 +183,7 @@ it('rejects a pending document with a reason and allows resubmission', function 
         ->assertJsonPath('data.0.data.rejectionReason', 'The back image is blurry.');
 
     $this->post('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, A1, B',
         'document_type' => CustomerDocument::DRIVERS_LICENSE,
         'document_number' => 'N01-23-456789',
         'expires_at' => now()->addYear()->toDateString(),

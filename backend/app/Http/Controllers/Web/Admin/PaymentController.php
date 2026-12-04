@@ -4,14 +4,22 @@ namespace App\Http\Controllers\Web\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Payment\ListPaymentsRequest;
+use App\Http\Requests\Admin\Payment\ReceiveCashPaymentRequest;
+use App\Http\Resources\CashPaymentResource;
 use App\Http\Resources\PaymentResource;
 use App\Models\Payment;
+use App\Services\CashPaymentService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 
 class PaymentController extends Controller
 {
     use ApiResponseTrait;
+
+    public function receiveCash(ReceiveCashPaymentRequest $request, Payment $payment, CashPaymentService $service): JsonResponse
+    {
+        return $this->success('Cash payment received.', new CashPaymentResource($service->receive($payment, $request->user(), $request->validated())));
+    }
 
     public function index(ListPaymentsRequest $request): JsonResponse
     {

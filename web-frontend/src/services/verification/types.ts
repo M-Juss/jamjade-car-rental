@@ -13,6 +13,7 @@ export type SelfDriveCustomer = {
   name: string;
   email: string;
   contactNumber: string | null;
+  registeredDetails?: { name: string; age: number | null; dateOfBirth: string | null; address: string | null };
   emergencyContacts?: { name: string; relationship: string; phoneNumber: string }[];
   createdAt: string | null;
   canSelfDrive: boolean;

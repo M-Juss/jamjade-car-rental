@@ -51,3 +51,9 @@ export function getSettlementSummary(booking: Booking, responsibility: 'customer
     deadline,
   };
 }
+
+export function canSettleCustomerBalance(booking: Pick<Booking, 'status' | 'paymentStatus' | 'remainingBalance' | 'cashPayments'>) {
+  return ['Pending', 'Confirmed', 'Active', 'Ongoing', 'Returned'].includes(booking.status)
+    && booking.paymentStatus === 'Partially Paid' && booking.remainingBalance > 0
+    && !booking.cashPayments?.some(payment => payment.status === 'pending');
+}

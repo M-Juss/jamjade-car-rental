@@ -38,7 +38,8 @@ export function LicenseCamera({ side, initialUri = '', onBack, onClose, onUse, c
   const [photo, setPhoto] = useState(initialUri);
   const photoRef = useRef(initialUri);
   const [mountError, setMountError] = useState(false);
-  const [retry, setRetry] = useState(0);
+  const [cameraVersion, setCameraVersion] = useState(0);
+  const [scanFailed, setScanFailed] = useState(false);
   const previewWidth = Math.min(area.width, area.height * 0.75);
   const preview = { width: previewWidth, height: previewWidth / 0.75 };
   const guide = previewWidth > 0 ? getLicenseGuide(preview) : null;
@@ -70,21 +71,25 @@ export function LicenseCamera({ side, initialUri = '', onBack, onClose, onUse, c
     ownedPhoto.current = null;
     setPhoto('');
     photoRef.current = '';
+    setScanFailed(false);
+    setMountError(false);
+    setCameraVersion(value => value + 1);
     setReady(false);
   };
 
   const showError = (message: string) => {
     if (!alive.current) return;
+    setScanFailed(true);
     Alert.alert('Image not accepted', message, [
       { text: 'Retake', onPress: retake },
-      { text: 'Choose image', onPress: () => { void pickImage(); } },
-      { text: 'Retry', onPress: () => { if (alive.current) void confirmPhoto(); } },
+      { text: 'Choose image from gallery', onPress: () => { void pickImage(); } },
     ]);
   };
 
   const checkAndUse = async (uri: string) => {
     const controller = new AbortController();
     validation.current = controller;
+    setScanFailed(false);
     try {
       const fields = await checkImage(uri, controller.signal);
       if (!alive.current || controller.signal.aborted) return;
@@ -118,7 +123,7 @@ export function LicenseCamera({ side, initialUri = '', onBack, onClose, onUse, c
         Alert.alert('Choose image', result.error === 'too-large' ? 'Maximum image size is 5 MB.' : result.error === 'permission-denied' ? 'Allow photo access in Settings.' : 'Could not open your photos.', [
           { text: 'Cancel', style: 'cancel' }, result.error === 'permission-denied'
             ? { text: 'Open settings', onPress: () => { if (alive.current) void Linking.openSettings().catch(() => undefined); } }
-            : { text: 'Retry', onPress: () => { void pickImage(); } },
+            : { text: 'Choose image from gallery', onPress: () => { void pickImage(); } },
         ]);
         return;
       }
@@ -157,8 +162,8 @@ export function LicenseCamera({ side, initialUri = '', onBack, onClose, onUse, c
       await checkAndUse(uri);
     } catch {
       if (isCurrent()) Alert.alert('Capture failed', 'Hold steady and try again.', [
-        { text: 'Choose image', onPress: () => { void pickImage(); } },
-        { text: 'Retry', onPress: () => { void capture(); } },
+        { text: 'Choose image from gallery', onPress: () => { void pickImage(); } },
+        { text: 'Retake', onPress: retake },
       ]);
     } finally {
       working.current = false;
@@ -186,9 +191,9 @@ export function LicenseCamera({ side, initialUri = '', onBack, onClose, onUse, c
           {photo ? <Image accessibilityLabel={`License ${side} preview`} source={{ uri: photo }} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
             : !permission ? <ActivityIndicator accessibilityLabel="Loading camera" color={themeColors.primary} />
             : !permission.granted ? <View className="gap-4 px-screen"><Text className="font-sans text-center text-body text-foreground">Allow camera access to capture your license.</Text><ActionButton label={permission.canAskAgain === false ? 'Open settings' : 'Allow camera'} onPress={() => { void askPermission(); }} /></View>
-            : mountError ? <View className="gap-4 px-screen"><Text className="font-sans text-center text-body text-foreground">Camera unavailable</Text><ActionButton label="Retry camera" onPress={() => { setMountError(false); setReady(false); setRetry(value => value + 1); }} /></View>
+            : mountError ? <View className="gap-4 px-screen"><Text className="font-sans text-center text-body text-foreground">Camera unavailable</Text><ActionButton label="Retake" onPress={retake} /></View>
             : guide && foreground && !picking.current ? <View style={{ width: preview.width, height: preview.height }}>
-              <CameraView key={retry} ref={camera} style={{ flex: 1 }} facing="back" mode="picture" ratio="4:3" flash="off" enableTorch={torch} animateShutter={false}
+              <CameraView key={cameraVersion} ref={camera} style={{ flex: 1 }} facing="back" mode="picture" ratio="4:3" flash="off" enableTorch={torch} animateShutter={false}
                 onCameraReady={() => setReady(true)} onMountError={() => { setMountError(true); setReady(false); setTorch(false); }} />
               <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
                 <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: guide.y, backgroundColor: themeColors.foreground + 'B3' }} />
@@ -201,13 +206,13 @@ export function LicenseCamera({ side, initialUri = '', onBack, onClose, onUse, c
           {busy ? <View accessibilityLiveRegion="polite" className="absolute inset-0 items-center justify-center gap-3 bg-background/90"><ActivityIndicator color={themeColors.primary} /><Text className="font-sans text-body text-foreground">{side === 'front' ? 'Checking front…' : 'Checking image…'}</Text></View> : null}
         </View>
         <View className="gap-3 px-screen py-4">
-          {photo ? <View className="flex-row gap-3"><ActionButton className="flex-1" label="Retake" disabled={busy} onPress={retake} /><ActionButton className="flex-1" variant="primary" label="Continue" disabled={busy} onPress={() => { void confirmPhoto(); }} /></View>
+          {photo ? <View className="flex-row gap-3"><ActionButton className="flex-1" label="Retake" disabled={busy} onPress={retake} />{!scanFailed ? <ActionButton className="flex-1" variant="primary" label="Continue" disabled={busy} onPress={() => { void confirmPhoto(); }} /> : null}</View>
             : permission?.granted && !mountError ? <View className="flex-row items-center justify-center gap-6">
               <Pressable accessibilityRole="button" accessibilityLabel={torch ? 'Turn torch off' : 'Turn torch on'} accessibilityState={{ selected: torch, disabled: busy || !ready }} disabled={busy || !ready} onPress={() => setTorch(value => !value)} className="min-h-12 min-w-12 items-center justify-center"><Flashlight size={24} color={torch ? themeColors.primary : themeColors.foreground} /></Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel={`Take license ${side} photo`} accessibilityState={{ disabled: busy || !ready }} disabled={busy || !ready} onPress={() => { void capture(); }} className="h-20 w-20 items-center justify-center rounded-full border-4 border-primary bg-surface"><Camera size={30} color={themeColors.primary} /></Pressable>
               <View className="w-12" />
             </View> : null}
-          <ActionButton icon={ImagePlus} label="Choose image" disabled={busy} onPress={() => { void pickImage(); }} />
+          <ActionButton icon={ImagePlus} label="Choose image from gallery" disabled={busy} onPress={() => { void pickImage(); }} />
         </View>
       </View>
     </Modal>

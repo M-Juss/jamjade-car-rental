@@ -61,8 +61,8 @@ test('missing or saved remote images cannot start another extraction', async () 
 test('partial results are rejected and network or malformed-response failures stay failures', async () => {
   const api = service(async () => ({ data: { fields: { document_number: null, expires_at: null, full_name: null, address: null } } }));
   await assert.rejects(api.extractLicenseDetails('file:///license.jpg'));
-  for (const key of ['document_number', 'expires_at', 'full_name', 'address']) {
-    const fields = { document_number: 'X99-11-123456', expires_at: '2035-12-31', full_name: 'CUSTOMER SAMPLE', address: '123 EXAMPLE ROAD', [key]: null };
+  for (const key of ['document_number', 'expires_at', 'full_name', 'address', 'dl_codes']) {
+    const fields = { document_number: 'X99-11-123456', expires_at: '2035-12-31', full_name: 'CUSTOMER SAMPLE', address: '123 EXAMPLE ROAD', dl_codes: 'A, B', [key]: null };
     await assert.rejects(service(async () => ({ data: { fields } })).extractLicenseDetails('file:///license.jpg'));
   }
   const failure = new Error('offline');
@@ -77,11 +77,11 @@ test('the extraction contract requires explicit consent and the current document
   assert.equal(schemas.licenseOcrRequestSchema.safeParse({ ...input, privacy_notice_version: 'old' }).success, false);
 });
 
-test('unreadable optional DL Codes preserve a complete scan and remain available for manual entry', async () => {
+test('unreadable DL Codes reject the scan before proceeding to the back image', async () => {
   const fields = { document_number: 'X99-11-000001', expires_at: '2035-12-31', full_name: 'CUSTOMER SAMPLE', address: '123 EXAMPLE ROAD', dl_codes: null };
-  const result = await service(async () => ({ data: { fields } })).extractLicenseDetails('file:///license.jpg');
-  assert.equal(result.dl_codes, null);
-  assert.equal(result.document_number, fields.document_number);
+  for (const dl_codes of [undefined, null, '', '   ']) {
+    await assert.rejects(service(async () => ({ data: { fields: { ...fields, dl_codes } } })).extractLicenseDetails('file:///license.jpg'));
+  }
 });
 
 test('final license submission includes all corrected fields and both images in one request', async () => {

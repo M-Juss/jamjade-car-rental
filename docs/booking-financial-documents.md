@@ -1,6 +1,6 @@
 # Rental information and payment receipts
 
-Android-only scope — 2026-10-24: `mobile-frontend` now targets Android only; iOS and mobile-browser support are retired. Earlier dated multi-platform descriptions and results below are historical. Shared Laravel contracts, saved records and the separate Next.js website are unchanged. Current physical verification is required on Android. See [Android-only mobile scope](android-only-mobile.md).
+Mobile scope: Android is maintained and iPhone/iPad parity is in development. Earlier dated platform checks are historical; physical payment and receipt acceptance remain separate. See [mobile platform status](android-only-mobile.md).
 
 Updated 2026-10-19: new successful Customer payments issue a Payment Receipt and matching Rental Information PDF. This replaces new invoice issuance. Previously issued documents, including historical invoices, retain their stored references, filenames, contexts and exact PDF bytes. No historical payment is automatically reissued or emailed.
 
@@ -287,3 +287,18 @@ Customer acknowledgement on page 2. No financial records or issued PDFs were
 replaced.
 
 Verification: the implementation handoff records passing PDF regression tests for both pickup modes, accepted-length address/contact stress cases, exactly two pages and overflow rejection, together with the full backend suite (1,478 tests / 9,346 assertions). The continuation reviewed the rendering guard, templates and tests without changing PDF code. See the [final workflow verification](booking-rental-lifecycle.md#driver-workflow-verification--2026-11-21) for the remaining application and delivery checks.
+
+## Cash payment documents — 2026-12-04
+
+A cash request issues no financial documents. After Owner/Staff records receipt,
+`CashPaymentService` calls the same `BookingEmailService::queueForPayment` used by
+PayPal. Each completed Customer cash payment, including a 50% down payment and a
+later balance, receives its own immutable Receipt/Rental Information pair. Method
+is Cash; the internal receipt reference identifies the payment without requiring
+a fabricated provider transaction ID. Existing receipt access, delivery retries,
+refund history and document retention apply. Driver cash remains outside Customer
+documents and uses `BookingChargeEmailService::recordDriverPayment` instead.
+
+See [cash lifecycle and verification](booking-rental-lifecycle.md#cash-down-payments-and-settlement--2026-12-04)
+for authorization, pending/received boundaries and rollout requirements. No PDF
+template or archived document bytes changed.

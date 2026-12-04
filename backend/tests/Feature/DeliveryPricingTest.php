@@ -86,7 +86,7 @@ it('requires fresh confirmation of legacy unconsumed quotes without changing the
     $q->update(['pricing_snapshot' => $snapshot, 'delivery_toll_fee' => 125]);
     $this->getJson('/api/mobile/delivery/quotes/'.$q->id)->assertOk()
         ->assertJsonPath('data.requiresRequote', true)->assertJsonPath('data.deliveryTollFee', 125);
-    expect(fn () => app(BookingService::class)->createAwaitingPayPalPayment($this->customer, $payload))->toThrow(ValidationException::class);
+    expect(fn () => app(BookingService::class)->createAwaitingPayment($this->customer, $payload))->toThrow(ValidationException::class);
     expect($q->fresh()->delivery_toll_fee)->toBe(125.0)->and($q->fresh()->status)->toBe('ready');
 });
 it('removes the obsolete customer route choice and staff toll review endpoints', function () {
@@ -103,11 +103,11 @@ it('freezes accepted amounts when settings and vehicle prices change and consume
     DeliveryPricingSetting::current()->update(['minimum_fee' => 999]);
     $this->vehicle->update(['price_per_day' => 8000]);
     $data = deliveryBookingData($this->payload, $id);
-    $b = app(BookingService::class)->createAwaitingPayPalPayment($this->customer, $data);
+    $b = app(BookingService::class)->createAwaitingPayment($this->customer, $data);
     expect((float) $b->delivery_fee)->toBe(254.0)->and((float) $b->total_amount)->toBe(8654.0)->and(DeliveryQuote::find($id)->status)->toBe('consumed');
     // Payment creation/capture must never reroute the accepted booking.
     Http::assertSentCount(1);
-    expect(fn () => app(BookingService::class)->createAwaitingPayPalPayment($this->customer, $data))->toThrow(ValidationException::class);
+    expect(fn () => app(BookingService::class)->createAwaitingPayment($this->customer, $data))->toThrow(ValidationException::class);
 });
 it('rejects expired, foreign, changed and unconfirmed delivery inputs', function () {
     Http::fake(['routes.googleapis.com/*' => Http::response(['routes' => [deliveryRouteResponse()]])]);
@@ -115,14 +115,14 @@ it('rejects expired, foreign, changed and unconfirmed delivery inputs', function
     $id = $this->postJson('/api/mobile/delivery/quotes', $this->payload)->json('data.quote.id');
     $data = deliveryBookingData($this->payload, $id);
     foreach (['vehicle_id' => availableVehicle()->id, 'rental_end_at' => now()->addDays(6)->format('Y-m-d H:i'), 'owner_driver_coverage' => 'outside_manila', 'pickup_location' => 'Changed address', 'return_location' => 'Different end trip'] as $field => $value) {
-        expect(fn () => app(BookingService::class)->createAwaitingPayPalPayment($this->customer, [...$data, $field => $value]))->toThrow(ValidationException::class);
+        expect(fn () => app(BookingService::class)->createAwaitingPayment($this->customer, [...$data, $field => $value]))->toThrow(ValidationException::class);
     }
     $other = customerUser();
-    expect(fn () => app(BookingService::class)->createAwaitingPayPalPayment($other, $data))->toThrow(ValidationException::class);
+    expect(fn () => app(BookingService::class)->createAwaitingPayment($other, $data))->toThrow(ValidationException::class);
     Sanctum::actingAs($other);
     $this->getJson("/api/mobile/delivery/quotes/$id")->assertNotFound();
     $this->travel(16)->minutes();
-    expect(fn () => app(BookingService::class)->createAwaitingPayPalPayment($this->customer, $data))->toThrow(ValidationException::class);
+    expect(fn () => app(BookingService::class)->createAwaitingPayment($this->customer, $data))->toThrow(ValidationException::class);
 });
 it('rejects client prices and discounts on both booking endpoints', function (string $field) {
     $data = ['vehicle_id' => $this->vehicle->id, 'rental_start_at' => $this->payload['rental_start_at'], 'rental_end_at' => $this->payload['rental_end_at'], 'driver_option' => 'owners_driver', 'owner_driver_coverage' => 'metro_manila', 'pickup_location_type' => 'shop', 'pickup_location' => 'Jamjade Garage', 'return_location' => 'Jamjade Garage', 'customer_signature' => 'Signed', 'terms_version' => '2026-10-12', 'late_return_policy_version' => lateReturnPolicyVersion($this->vehicle->id), 'down_payment_amount' => 10000, 'payment_method' => 'GCash', 'payment_option' => 'full_payment', 'app_return_url' => 'exp://return', 'app_cancel_url' => 'exp://cancel', $field => 1];
@@ -200,7 +200,7 @@ it('keeps financial snapshots while hiding and purging expired provider points',
         'customer_signature' => 'Signed', 'terms_version' => '2026-10-12',
         'late_return_policy_version' => lateReturnPolicyVersion($this->vehicle->id),
     ], 254);
-    $booking = app(BookingService::class)->createAwaitingPayPalPayment($this->customer, $data);
+    $booking = app(BookingService::class)->createAwaitingPayment($this->customer, $data);
     $booking->update(['delivery_toll_fee' => 125, 'total_amount' => 8779]);
     $booking->deliveryQuote->update(['pricing_snapshot' => [], 'delivery_toll_fee' => 125]);
     $this->getJson('/api/mobile/bookings/'.$booking->booking_code)->assertOk()->assertJsonPath('data.deliveryTollFee', 125)->assertJsonPath('data.deliveryLocation.point.latitude', 14.3)->assertJsonPath('data.totalAmount', 8779);
@@ -216,7 +216,7 @@ it('normalizes offset timestamps before persisting and binding a quote', functio
     $data['rental_start_at'] = CarbonImmutable::parse($data['rental_start_at'])->setTimezone('Asia/Manila')->toIso8601String();
     $data['rental_end_at'] = CarbonImmutable::parse($data['rental_end_at'])->setTimezone('Asia/Manila')->toIso8601String();
     $id = $this->postJson('/api/mobile/delivery/quotes', $data)->assertOk()->json('data.quote.id');
-    $booking = app(BookingService::class)->createAwaitingPayPalPayment($this->customer, deliveryBookingData($data, $id));
+    $booking = app(BookingService::class)->createAwaitingPayment($this->customer, deliveryBookingData($data, $id));
     expect($booking->rental_start_at->equalTo(CarbonImmutable::parse($data['rental_start_at'])))->toBeTrue();
 });
 
@@ -240,7 +240,7 @@ it('prints the accepted initial delivery toll and current delivery terms in conf
         'customer_signature' => 'Signed', 'terms_version' => '2026-10-12',
         'late_return_policy_version' => lateReturnPolicyVersion($this->vehicle->id),
     ], 254);
-    $booking = app(BookingService::class)->createAwaitingPayPalPayment($this->customer, $data);
+    $booking = app(BookingService::class)->createAwaitingPayment($this->customer, $data);
     $booking->update(['delivery_toll_fee' => 125, 'total_amount' => 8779]);
     $booking->deliveryQuote->update(['pricing_snapshot' => [], 'delivery_toll_fee' => 125]);
     $html = view('pdf.bookings.rental-information', ['booking' => $booking, 'confirmation' => app(BookingConfirmationViewData::class)->make($booking)])->render();
@@ -251,7 +251,7 @@ it('retrieves fresh estimates without changing accepted delivery pricing and hid
     Http::fake(['routes.googleapis.com/*' => Http::sequence()->push(['routes' => [deliveryRouteResponse()]])
         ->push(['routes' => [[...deliveryRouteResponse(false, 12000), 'duration' => '3600s']]])]);
     $id = $this->postJson('/api/mobile/delivery/quotes', $this->payload)->json('data.quote.id');
-    $booking = app(BookingService::class)->createAwaitingPayPalPayment($this->customer, deliveryBookingData($this->payload, $id));
+    $booking = app(BookingService::class)->createAwaitingPayment($this->customer, deliveryBookingData($this->payload, $id));
     $this->getJson('/api/mobile/bookings/'.$booking->booking_code.'/delivery-estimate')->assertOk()
         ->assertJsonPath('data.distanceMeters', 12000)->assertJsonPath('data.durationSeconds', 3600);
     expect((float) $booking->fresh()->delivery_fee)->toBe(254.0)->and((float) $booking->fresh()->total_amount)->toBe(8654.0);
@@ -279,7 +279,7 @@ it('does not retrieve provider estimates after the saved point expires', functio
 it('prints deferred toll notice for new agreements while preserving v2 cancellation and delivery terms', function () {
     Http::fake(['routes.googleapis.com/*' => Http::response(['routes' => [deliveryRouteResponse()]])]);
     $id = $this->postJson('/api/mobile/delivery/quotes', $this->payload)->json('data.quote.id');
-    $booking = app(BookingService::class)->createAwaitingPayPalPayment($this->customer, [
+    $booking = app(BookingService::class)->createAwaitingPayment($this->customer, [
         ...deliveryBookingData($this->payload, $id), 'terms_version' => BookingAgreement::VERSION,
     ]);
     $render = fn () => view('pdf.bookings.partials.terms-and-conditions', ['confirmation' => app(BookingConfirmationViewData::class)->make($booking)])->render();

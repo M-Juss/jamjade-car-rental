@@ -193,7 +193,7 @@ class BookingController extends Controller
             new BookingResource($booking->load([
                 'vehicle.images',
                 'vehicle.features',
-                'payments',
+                'payments.user',
                 'user.documents',
                 'user.customerProfile',
                 'assignedDriver',
@@ -402,7 +402,7 @@ class BookingController extends Controller
     private function detailRelations(): array
     {
         return [
-            'vehicle.images', 'vehicle.features', 'payments', 'user.documents', 'user.customerProfile',
+            'vehicle.images', 'vehicle.features', 'payments.user', 'user.documents', 'user.customerProfile',
             'vehicle.currentCondition.items', 'vehicle.currentCondition.markers', 'vehicle.currentCondition.signatures.user:id,name',
             'vehicle.currentCondition.creator:id,name', 'vehicle.currentCondition.basedOnInspection',
             'assignedDriver', 'assignment', 'terms', 'confirmationEmail', 'events', 'additionalCharges.responsibleUser',

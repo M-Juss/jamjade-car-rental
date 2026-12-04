@@ -1,5 +1,7 @@
 "use client";
 
+import { ReceiveCashPaymentDialog } from "./ReceiveCashPaymentDialog";
+
 import { useEffect, useState, type ReactNode } from "react";
 import { Car, CheckCircle2, Circle, ClipboardCheck, Radio, ReceiptText } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
@@ -84,13 +86,15 @@ export function BookingStageDialog({ stage, booking, onClose }: { stage: Stage; 
   </FormDialogContent></Dialog>;
 }
 
-export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, showDocuments, isContinuing = false }: {
+export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, showDocuments, isContinuing = false, initialTab = "overview", onPaymentReceived }: {
+  initialTab?: "overview" | "payment"; onPaymentReceived?: () => void;
   open: boolean; onOpenChange: (open: boolean) => void; booking: BookingRecord; onContinue: (booking: BookingRecord) => void; showDocuments: boolean; isContinuing?: boolean;
 }) {
   const { user, portal } = useManagementSession();
   const [details, setDetails] = useState<BookingRecord | null>(null);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
+  const [cashPayment, setCashPayment] = useState<NonNullable<BookingRecord["cashPayments"]>[number] | null>(null);
   const [refundAction, setRefundAction] = useState<"review" | "record" | null>(null);
   const [resolveOpen, setResolveOpen] = useState(false);
   const [followUpOpen, setFollowUpOpen] = useState(false);
@@ -116,7 +120,7 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
     return () => { ignore = true; window.clearInterval(interval); };
   }, [bookingId, details?.statusKey, details?.telematicsSetupStatus, open]);
 
-  const close = () => { setRefundAction(null); setResolveOpen(false); setFollowUpOpen(false); setStage(null); setDetails(null); setError(false); onOpenChange(false); };
+  const close = () => { setCashPayment(null); setRefundAction(null); setResolveOpen(false); setFollowUpOpen(false); setStage(null); setDetails(null); setError(false); onOpenChange(false); };
   const currentDetails = details?.backendId === bookingId ? details : null;
   const hasDocumentsTab = showDocuments && currentDetails?.driverOption === "self_drive";
   const hasAnalysisTab = currentDetails?.statusKey === "completed" && user?.permissions?.includes("view fleet tracker");
@@ -140,6 +144,10 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
     { label: "Completed", done: currentDetails.statusKey === "completed" },
   ] : [];
 
+  if (cashPayment && currentDetails) {
+    return <ReceiveCashPaymentDialog payment={cashPayment} onClose={() => setCashPayment(null)} onSaved={() => { setCashPayment(null); setReload(value => value + 1); onPaymentReceived?.(); }} />;
+  }
+
   if (refundAction && currentDetails) {
     const RefundForm = refundAction === "review" ? CancellationRefundForm : RecordCancellationRefundForm;
     return <Dialog open onOpenChange={(value) => { if (!value && !followUpBusy) setRefundAction(null); }}><FormDialogContent>
@@ -162,7 +170,7 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
     <FormDialogHeader title="View Booking" icon={Car} onClose={close} closeLabel="Close booking details" />
       {!currentDetails && !error ? <p className="py-10 text-center text-sm text-muted-foreground">Loading booking details...</p> : null}
       {error ? <div className="space-y-3 p-6 text-center"><p role="alert" className="text-sm text-destructive">Booking details could not be loaded.</p><Button type="button" variant="outline" onClick={() => { setError(false); setReload((value) => value + 1); }}>Retry Loading</Button></div> : null}
-      {currentDetails ? <Tabs defaultValue="overview" className="min-h-0 flex-auto gap-0 overflow-hidden">
+      {currentDetails ? <Tabs defaultValue={initialTab} className="min-h-0 flex-auto gap-0 overflow-hidden">
         <div className="shrink-0 space-y-3 border-b border-border p-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><p className="font-semibold text-foreground">{currentDetails.bookingCode}</p><div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground"><span>Booking: <span className="font-medium text-foreground">{currentDetails.adminStatus}</span></span><span>Payment: <span className="font-medium text-foreground">{currentDetails.paymentStatus}</span></span></div></div>
           <TabsList aria-label="Booking details">
@@ -213,6 +221,7 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
         </div></TabsContent>
         <TabsContent value="payment" className="min-h-0 flex-auto overflow-y-auto overscroll-contain"><div className="space-y-4 p-4 sm:p-6">
         <BookingPaymentBreakdown booking={currentDetails} />
+        {currentDetails.cashPayments?.length ? <Section title="Cash payments"><div className="space-y-3">{currentDetails.cashPayments.map((payment) => <div key={payment.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3"><div className="min-w-0 basis-full sm:basis-auto sm:flex-1"><p className="break-words text-sm font-semibold">{payment.payerName} — {formatPhilippinePeso(payment.amount)}</p><p className="text-xs text-muted-foreground">{payment.purpose === "down_payment" ? "50% down payment" : payment.purpose === "driver_outstanding" ? "Driver charges" : payment.purpose === "full_payment" ? "Full payment" : "Remaining balance"}</p><p className="text-xs text-muted-foreground">{payment.status === "completed" ? "Received" : payment.status === "abandoned" ? "Cancelled" : "Awaiting cash payment"}</p>{payment.receivedAt ? <p className="text-xs text-muted-foreground">{formatDate(payment.receivedAt)}</p> : null}</div>{payment.status === "pending" && (payment.purpose === "driver_outstanding" || ["pending", "confirmed", "ongoing", "returned"].includes(currentDetails.statusKey)) && user?.permissions?.includes("manage bookings") ? <Button type="button" onClick={() => setCashPayment(payment)}>Receive cash payment</Button> : null}</div>)}</div></Section> : null}
         {currentDetails.cancellation ? <Section title={currentDetails.cancellation.kind === "no_show" ? "No-show" : currentDetails.cancellation.kind === "customer_unpaid" ? "Cancellation" : "Cancellation and refund"}><div className="grid gap-2 sm:grid-cols-2">
           {currentDetails.cancellation.kind !== "no_show" ? <Detail label="Cancellation type" value={currentDetails.cancellation.kind === "customer_unpaid" ? "Customer (unpaid)" : currentDetails.cancellation.kind.replaceAll("_", " ")} /> : null}
           <Detail label="Reason" value={currentDetails.cancellation.reason} />

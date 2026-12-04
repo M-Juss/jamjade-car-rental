@@ -35,6 +35,8 @@ const detailAction: BookingAction = {
   variant: 'primary',
 };
 
+const balanceAction: BookingAction = { key: 'pay_balance', label: 'Review & Pay Balance', icon: CreditCard, variant: 'soft' };
+
 const actionsByStatus = {
   Pending: [detailAction],
   Confirmed: [
@@ -70,15 +72,7 @@ const actionsByStatus = {
       variant: 'primary',
     },
   ],
-  Returned: [
-    detailAction,
-    {
-      key: 'pay_balance',
-      label: 'Review & Pay Balance',
-      icon: CreditCard,
-      variant: 'soft',
-    },
-  ],
+  Returned: [detailAction, balanceAction],
   Completed: [
     detailAction,
     { key: 'feedback', label: 'Leave feedback', icon: Star, variant: 'soft' },
@@ -110,12 +104,14 @@ const actionsByStatus = {
   ],
 } satisfies Record<BookingStatus, BookingAction[]>;
 
-export function getBookingActions(status: BookingStatus, options?: { includeDetails?: boolean; isSelfDrive?: boolean; canLeaveFeedback?: boolean; hasFeedback?: boolean }) {
+export function getBookingActions(status: BookingStatus, options?: { includeDetails?: boolean; isSelfDrive?: boolean; canLeaveFeedback?: boolean; hasFeedback?: boolean; canPayBalance?: boolean }) {
   const includeDetails = options?.includeDetails ?? true;
   const isSelfDrive = options?.isSelfDrive ?? false;
-  const actions = actionsByStatus[status].filter(action => action.key !== 'feedback' || options?.canLeaveFeedback || options?.hasFeedback).map(action => action.key === 'feedback' && options?.hasFeedback ? { ...action, label: 'View feedback' } : action).filter(
+  const actions: BookingAction[] = actionsByStatus[status].filter(action => action.key !== 'feedback' || options?.canLeaveFeedback || options?.hasFeedback).map(action => action.key === 'feedback' && options?.hasFeedback ? { ...action, label: 'View feedback' } : action).filter(
     (action) => isSelfDrive || action.key !== 'open_telematics',
   );
+
+  if (options?.canPayBalance && ['Pending', 'Confirmed', 'Active', 'Ongoing', 'Returned'].includes(status) && !actions.some(action => action.key === 'pay_balance')) actions.push(balanceAction);
 
   if (includeDetails) {
     return actions;

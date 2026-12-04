@@ -11,6 +11,7 @@ import { getPaymentErrorMessage } from '@/lib/payments/payment-error';
 import { createPayPalCallbackUrls } from '@/lib/payments/paypal-callbacks';
 import { usePayPalBrowser } from '@/hooks/use-paypal-browser';
 import {
+  requestCashBalance,
   abandonPayPalOrder,
   capturePayPalOrder,
   createDriverOutstandingPayPalOrder,
@@ -116,6 +117,16 @@ export default function DriverPaymentScreen() {
           {summary ? (
             <SettlementPaymentCard
               summary={summary}
+              cashPayment={booking?.cashPayments?.find(payment => payment.status === 'pending')}
+              onCash={async () => {
+                if (!booking || isProcessing) return;
+                setIsProcessing(true); setMessage(null);
+                try { await requestCashBalance(booking.id, true); setBooking(await getDriverService(booking.id)); }
+                catch (error) { setMessage(getPaymentErrorMessage(error, 'Cash payment could not be requested.')); }
+                finally { setIsProcessing(false); }
+              }}
+              onCashUpdated={async () => { if (booking) setBooking(await getDriverService(booking.id)); }}
+              cashDisabled={Boolean(checkout)}
               isProcessing={isProcessing}
               message={message}
               buttonLabel={approvalCompleted ? 'Retry payment confirmation' : checkout ? 'Continue with PayPal' : undefined}

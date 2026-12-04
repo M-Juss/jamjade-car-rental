@@ -18,7 +18,8 @@ function loadModule(path, apiPost = async () => ({ data: {} }), clock = Date) {
       if (name === '@/services/http') return { apiPost };
       if (name === '@/lib/browse/booking-time' || name === './booking-time') return { toBookingTimestamp };
       if (name === '@/lib/browse/pickup-time') return loadModule('../../lib/browse/pickup-time.ts', apiPost, clock);
-      if (name === '@/validation/booking/schemas') return loadModule('../../validation/booking/schemas.ts', apiPost, clock);
+      if (name === '@/validation/booking/cash-payment') return loadModule('../../validation/booking/cash-payment.ts', apiPost, clock);
+      if (name === './schemas' || name === '@/validation/booking/schemas') return loadModule('../../validation/booking/schemas.ts', apiPost, clock);
       if (name === 'zod') return zod;
       throw new Error(`Unexpected import: ${name}`);
     },
@@ -134,4 +135,25 @@ test('pickup selection uses Manila instants across midnight and disables the cur
   assert.equal(isFuturePickupTime('2026-11-15', '00:25', now), true);
   assert.equal(isFuturePickupTime('2026-11-14', '23:55', now), false);
   assert.equal(isFuturePickupTime('2026-11-16', '00:00', now), true);
+});
+
+test('cash booking requests use the same signed pricing and Manila timestamp mapping as PayPal', async () => {
+  const calls = [];
+  const service = loadModule('./payment.service.ts', async (path, payload) => { calls.push({ path, payload }); return { data: { id: 1, status: 'pending' } }; });
+  await service.createCashBookingPayment({ vehicleId: '1', rentalStartAt: '2030-10-18 21:25', rentalEndAt: '2030-10-19 21:25', pickupLocationType: 'shop', pickupLocation: 'Jamjade Garage', returnLocation: 'Jamjade Garage', driverOption: 'self_drive', paymentOption: 'down_payment', customerSignature: 'signed', termsVersion: '2026-10-19-v4', lateReturnPolicyVersion: 'a'.repeat(64), reviewedPricing: { pricePerDay: 1000, subtotal: 1000, deliveryFee: 0, deliveryTollFee: 0, ownerDriverFee: 0, totalAmount: 1000 } });
+  assert.equal(calls[0].path, '/mobile/cash/bookings');
+  assert.equal(calls[0].payload.rental_start_at, '2030-10-18T21:25+08:00');
+  assert.equal(calls[0].payload.payment_option, 'down_payment');
+  assert.equal(calls[0].payload.customer_signature, 'signed');
+  assert.equal(calls[0].payload.reviewed_pricing.total_amount, 1000);
+  assert.equal('app_return_url' in calls[0].payload, false);
+  await service.requestCashBalance('BK/1'); await service.requestCashBalance('BK/1', true); await service.cancelCashPayment(1);
+  assert.deepEqual(calls.slice(1).map(call => call.path), ['/mobile/bookings/BK%2F1/cash/payments', '/mobile/driver/services/BK%2F1/cash/payments', '/mobile/cash/payments/1/cancel']);
+});
+
+test('cash validation rejects invalid schedules and incomplete delivery choices', () => {
+  const { cashBookingPaymentSchema: schema } = loadModule('../../validation/booking/cash-payment.ts');
+  const valid = { vehicleId: '1', rentalStartAt: '2030-10-18 21:25', rentalEndAt: '2030-10-19 21:25', pickupLocationType: 'shop', pickupLocation: 'Jamjade Garage', returnLocation: 'Jamjade Garage', driverOption: 'self_drive', paymentOption: 'down_payment', customerSignature: 'signed', termsVersion: '2026-10-19-v4', lateReturnPolicyVersion: 'a'.repeat(64), reviewedPricing: { pricePerDay: 1000, subtotal: 1000, deliveryFee: 0, deliveryTollFee: 0, ownerDriverFee: 0, totalAmount: 1000 } };
+  assert.equal(schema.safeParse(valid).success, true);
+  for (const change of [{ paymentOption: 'quarter' }, { rentalStartAt: '2000-01-01 12:00' }, { rentalEndAt: '2030-10-17 12:00' }, { driverOption: 'owners_driver' }, { pickupLocationType: 'delivery' }, { customerSignature: '' }, { lateReturnPolicyVersion: 'old' }]) assert.equal(schema.safeParse({ ...valid, ...change }).success, false);
 });

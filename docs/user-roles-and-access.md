@@ -1217,6 +1217,9 @@ front/back/review/submit testing of this fix on Android remains pending.
 
 ### License DL Codes — 2026-12-02
 
+The optional-code behavior in this dated section is superseded by the required
+DL Codes rule below (2026-12-04). Historical records remain nullable/readable.
+
 DL Codes is an optional license document fact. Initial extraction attempts to
 transcribe the explicitly labelled codes from plain text or the existing word-box
 fallback. When the four required fields are complete but codes remain unreadable,
@@ -1305,3 +1308,85 @@ confirmed the populated and missing-profile groups keep registered and license
 values separate; these are not live browser or responsive-layout acceptance.
 Global Pint still reports the same unrelated invitation-migration formatting
 issue. Live browser comparison and physical document review remain pending.
+
+### Required DL Codes and document review layout — 2026-12-04
+
+The operator now requires DL Codes, superseding the December 2 optional rule.
+`LicenseOcrService::assertComplete` requires all five fields: name, address,
+license number, expiration date and DL Codes. The extraction endpoint rejects
+missing/uncertain codes as `422 errors.document`; the final submitted front is
+rechecked and rejects them as `422 errors.front_file`, even if codes were typed
+manually. The existing bounded automatic-layout codes read remains within the
+same processing deadline; an unavailable codes read cannot produce a complete
+scan. Base OCR execution failures remain a safe 503. No guessed codes or new
+vehicle-category eligibility rule is introduced.
+
+`UploadDocumentRequest` requires a trimmed, nonempty license-only `dl_codes`
+string with at most 100 Unicode characters. Mobile `documentVerificationSchema`,
+`getCustomerDocumentSchema('driver-license')` and `completeLicenseOcrFieldsSchema`
+mirror the new requirement. The existing Review field is labeled DL Codes, and
+Laravel field errors still map to that input. Other document types exclude it.
+Historical null values remain viewable; no data backfill, approval invalidation,
+database migration or server/runtime installation change is included.
+
+Self-Drive Verification now places Registered details in its own bordered section
+above Emergency contact, using the existing section spacing/typography. The
+authorized detail-only `SelfDriveCustomerResource.registeredDetails` response
+contains name, age, birthdate and address directly from the registered account/
+profile, even without a submitted license. It is omitted from lists. The web
+service/types preserve it separately from license facts, which stay in the
+license section. Missing historical profile facts show an empty marker.
+
+Submitted-image dialogs fit the image aspect ratio within the viewport. The web
+viewer removes the fixed image-dialog height, preserves the complete image and
+keeps the existing bounded PDF viewer. Mobile `DocumentImagePreview` uses loaded
+image dimensions, safe-area bounds and the measured header height through
+`lib/customer/document-preview.ts`; the frame grows with the fitted image rather
+than filling the screen. Loading/error/retry, close controls and backdrop close
+remain available. Existing preview, dialog and bordered-detail components are the
+visual precedents; no dependency or native permission was added.
+
+Verification: full `composer test` passed 1,663 tests / 12,526 assertions; 109
+focused OCR/upload/review checks passed. Twenty-five focused mobile checks and
+the web verification service check passed. Web/mobile lint and TypeScript,
+Next.js production build, Android/iOS JavaScript exports, scoped Pint and
+`git diff --check` passed. The broader mobile source/validation selection passed
+571/572 tests, with the existing vehicle-image count mismatch (42 versus 7).
+Full Pint still reports only the existing invitation-migration formatting issue.
+An isolated local browser rendered the actual review sections and image-dialog
+JSX/shared primitives with built CSS and synthetic portrait/landscape documents:
+registered details precede emergency contact, the frame follows the image at
+390px/1280px without overflow, and images remain uncropped. This is layout
+verification; real-photo recognition, updated native viewer/permissions and
+hosted acceptance remain pending. No hosting configuration or services changed.
+
+### License capture recovery actions — 2026-12-04
+
+`mobile-frontend/components/profile/LicenseCamera.tsx` now offers Retake and
+Choose image from gallery after a rejected scan or failed capture. The rejected
+preview hides Continue so it cannot resubmit the same failed image. Retake
+discards an owned temporary photo and remounts the camera; choosing a new image
+runs the existing automatic check and preserves the gallery original. Camera
+mount recovery uses Retake, and gallery picker recovery uses the explicit gallery
+label. The non-camera fallback in `forms/profile/LicenseDocumentForm.tsx` uses
+the same gallery label. Permission Settings actions and cancellation remain.
+Submitted-document image loading recovery is unchanged.
+
+Verification: 26 focused camera, crop and license-form checks passed, including
+failed-scan gallery replacement and a new capture after Retake. Mobile lint,
+TypeScript, Android/iOS JavaScript exports and `git diff --check` passed. Physical
+camera/gallery acceptance of the updated app remains pending; no native settings,
+backend contracts or hosting services changed.
+
+### Cash receipt authorization — 2026-12-04
+
+Owner/Staff with `manage bookings` can receive an existing pending cash request
+through the Bookings/History Payment tab and menu. This records an exact payment,
+not a pricing adjustment: it requires no new Owner email-code flow. Laravel's
+Form Request, route role/permission guards and `CashPaymentService` enforce the
+same boundary. Technical Admins, Customers and Drivers cannot mark cash received.
+Customers/Drivers may request and withdraw only their own unreceived cash; those
+requests count no money. Receipt audit retains the receiving staff and server
+time, with optional notes. Existing pricing, refund and correction verification
+requirements remain intact. See the [cash lifecycle](booking-rental-lifecycle.md#cash-down-payments-and-settlement--2026-12-04)
+for the shared payment contract and verification.

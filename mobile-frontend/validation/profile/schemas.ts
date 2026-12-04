@@ -158,7 +158,7 @@ export const documentVerificationSchema = z
   .object({
     driverLicenseFullName: requiredString('Name is required.').refine(value => Array.from(value).length <= 200, 'Use at most 200 characters.'),
     driverLicenseAddress: requiredString('Address is required.').refine(value => Array.from(value).length <= 500, 'Use at most 500 characters.'),
-    driverLicenseDlCodes: z.string().trim().nullish().refine(value => Array.from(value ?? '').length <= 100, 'Use at most 100 characters.'),
+    driverLicenseDlCodes: requiredString('DL Codes are required.').refine(value => Array.from(value).length <= 100, 'Use at most 100 characters.'),
     driverLicenseBack: requiredString(
       "Upload the driver's license back image.",
     ),
@@ -197,6 +197,9 @@ const customerDocumentUploadsSchema = z.object({
 export function getCustomerDocumentSchema(documentId: CustomerDocumentId) {
   return customerDocumentUploadsSchema.superRefine((form, context) => {
     if (documentId === 'driver-license') {
+      if (!form.driverLicenseDlCodes?.trim()) {
+        context.addIssue({ code: 'custom', message: 'DL Codes are required.', path: ['driverLicenseDlCodes'] });
+      }
       if (Array.from(form.driverLicenseDlCodes ?? '').length > 100) {
         context.addIssue({ code: 'custom', message: 'Use at most 100 characters.', path: ['driverLicenseDlCodes'] });
       }

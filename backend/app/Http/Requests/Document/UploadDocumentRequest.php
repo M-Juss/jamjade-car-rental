@@ -57,7 +57,7 @@ class UploadDocumentRequest extends BaseFormRequest
             'document_type' => ['required', Rule::in(CustomerDocument::ALLOWED_DOCUMENT_TYPES)],
             'full_name' => [Rule::excludeIf(! $isDriversLicense), 'required', 'string', 'max:200'],
             'address' => [Rule::excludeIf(! $isDriversLicense), 'required', 'string', 'max:500'],
-            'dl_codes' => [Rule::excludeIf(! $isDriversLicense), 'nullable', 'string', 'max:100'],
+            'dl_codes' => [Rule::excludeIf(! $isDriversLicense), 'required', 'string', 'max:100'],
             'document_number' => [
                 Rule::requiredIf($isDriversLicense),
                 'nullable',
@@ -94,6 +94,7 @@ class UploadDocumentRequest extends BaseFormRequest
     public function messages(): array
     {
         return [
+            'dl_codes.required' => 'DL Codes are required.',
             'document_number.required' => "The driver's license number is required.",
             'document_number.max' => "The driver's license number must contain at most 11 letters or digits.",
             'document_number.regex' => 'Use only letters and digits, up to 11 characters, formatted like N03-12-123456.',

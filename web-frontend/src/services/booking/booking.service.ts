@@ -213,3 +213,9 @@ export async function recordCancellationRefund(booking: BookingRecord, confirmed
 export async function getAnalysisBooking(id: number) {
   return (await apiGet<import("./types").DrivingAnalysisBooking>(`/admin/driving-analysis/bookings/${id}`)).data;
 }
+
+export async function receiveCashPayment(paymentId: number, values: { amount: string; notes: string }) {
+  const response = await apiPost(`/admin/cash/payments/${paymentId}/receive`, { amount: values.amount, notes: values.notes || null });
+  refreshManagementCounts();
+  return response.data;
+}

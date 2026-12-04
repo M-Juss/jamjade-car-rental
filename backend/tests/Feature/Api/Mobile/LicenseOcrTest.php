@@ -125,7 +125,7 @@ it('handles a failed layout retry without exposing diagnostics and removes the u
     expect(is_file($path))->toBeFalse();
 });
 
-it('reads optional codes with automatic layout without replacing already readable identity fields', function () {
+it('reads required codes with automatic layout without replacing already readable identity fields', function () {
     Sanctum::actingAs(documentCustomerUser());
     Process::fake(['*' => Process::sequence()
         ->push(Process::result(output: "FULL NAME: CUSTOMER SAMPLE\nADDRESS: 123 EXAMPLE ROAD\nLICENSE NO. X99-11-000001\nEXPIRATION DATE: 2035-12-31"))
@@ -138,7 +138,7 @@ it('reads optional codes with automatic layout without replacing already readabl
     Process::assertRan(fn ($process) => $process->command[6] === '3' && $process->timeout > 0 && $process->timeout < 15);
 });
 
-it('keeps a complete scan usable when the optional codes pass fails', function (string $failure) {
+it('rejects an incomplete scan when the required codes pass fails', function (string $failure) {
     Sanctum::actingAs(documentCustomerUser());
     $calls = 0;
     Process::fake(function () use (&$calls, $failure) {
@@ -153,16 +153,14 @@ it('keeps a complete scan usable when the optional codes pass fails', function (
     });
     $payload = licenseOcrPayload();
     $path = $payload['document']->getRealPath();
-    $this->postJson('/api/mobile/documents/license-extraction', $payload)->assertOk()
-        ->assertJsonPath('data.fields.dl_codes', null)->assertDontSee('sensitive');
+    $this->postJson('/api/mobile/documents/license-extraction', $payload)->assertUnprocessable()->assertJsonValidationErrors('document')->assertDontSee('sensitive');
     expect(is_file($path))->toBeFalse();
 })->with(['failure', 'timeout']);
 
 it('does not resolve conflicting codes by choosing a later reading', function () {
     Sanctum::actingAs(documentCustomerUser());
     Process::fake(['*' => Process::result(output: "FULL NAME: CUSTOMER SAMPLE\nADDRESS: 123 EXAMPLE ROAD\nLICENSE NO. X99-11-000001\nEXPIRATION DATE: 2035-12-31\nDL Codes: A\nDL Codes: B")]);
-    $this->postJson('/api/mobile/documents/license-extraction', licenseOcrPayload())->assertOk()
-        ->assertJsonPath('data.fields.dl_codes', null);
+    $this->postJson('/api/mobile/documents/license-extraction', licenseOcrPayload())->assertUnprocessable()->assertJsonValidationErrors('document');
     Process::assertRanTimes(fn () => true, 1);
 });
 
@@ -213,7 +211,7 @@ it('does not let direct upload or manually typed fields bypass an unreadable fro
     Sanctum::actingAs(documentCustomerUser());
     Process::fake(['*' => Process::result(output: '')]);
     $payload = [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, B',
         'document_type' => 'drivers_license', 'document_number' => 'X99-11-123456',
         'expires_at' => '2035-12-31', 'ocr_passed' => true,
         'front_file' => UploadedFile::fake()->image('unreadable-front.jpg'),
@@ -250,7 +248,7 @@ it('preserves approval and stored images when a replacement fails the final serv
     Storage::disk('public')->put('old/front.jpg', 'previous-image');
     Process::fake(['*' => Process::result(output: '')]);
     $this->postJson('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, B',
         'document_type' => 'drivers_license', 'document_number' => 'X99-11-123456',
         'expires_at' => '2035-12-31',
         'front_file' => UploadedFile::fake()->image('bad-replacement.jpg'),
@@ -266,7 +264,7 @@ it('does not save files when the final upload scan is unavailable', function () 
     Sanctum::actingAs(documentCustomerUser());
     Process::fake(['*' => Process::result(exitCode: 127)]);
     $this->postJson('/api/mobile/documents/upload', [
-        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD',
+        'privacy_notice_version' => 'document-privacy-v1', 'ocr_consent' => true, 'full_name' => 'CUSTOMER SAMPLE', 'address' => '123 EXAMPLE ROAD', 'dl_codes' => 'A, B',
         'document_type' => 'drivers_license', 'document_number' => 'X99-11-123456',
         'expires_at' => '2035-12-31',
         'front_file' => UploadedFile::fake()->image('front.jpg'),

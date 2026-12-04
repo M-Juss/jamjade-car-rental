@@ -1,3 +1,4 @@
+import { PaymentMethodSelector, type PaymentMethod } from '@/components/payments/PaymentMethodSelector';
 import { themeColors } from '@/constants/theme';
 import { receiptSuccessRoute } from '@/lib/payments/receipt';
 import { useFocusEffect } from '@react-navigation/native';
@@ -23,6 +24,7 @@ import {
   abandonPayPalOrder,
   capturePayPalOrder,
   createPayPalOrder,
+  createCashBookingPayment,
   type PayPalOrderResponse,
 } from '@/services/api';
 
@@ -34,6 +36,7 @@ function cx(...classes: (string | false | null | undefined)[]) {
 
 function PaymentChoiceCard({
   amount,
+  disabled,
   description,
   isSelected,
   onPress,
@@ -42,16 +45,19 @@ function PaymentChoiceCard({
   title: string;
   description: string;
   amount: string;
+  disabled: boolean;
   isSelected: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected: isSelected }}
+      accessibilityState={{ selected: isSelected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       className={cx(
         'rounded-card border p-card',
+        disabled && 'opacity-60',
         isSelected ? 'border-primary bg-muted' : 'border-border bg-surface',
       )}>
       <View className="flex-row items-start justify-between gap-4">
@@ -92,6 +98,7 @@ function PaymentScreen() {
   const [paymentSelection, setPaymentSelection] = useState<PaymentSelection>(
     isDownPaymentAvailable ? 'down_payment' : 'full_payment',
   );
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('paypal');
   const [checkout, setCheckout] = useState<PayPalOrderResponse | null>(null);
   const [approvalCompleted, setApprovalCompleted] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -196,10 +203,7 @@ function PaymentScreen() {
 
       if (!booking.lateReturnPolicy && !activeOrder) throw new Error('Review the current late return terms before payment. Restart the booking.');
 
-      const { returnUrl, cancelUrl } = createPayPalCallbackUrls();
-      const order =
-        activeOrder ??
-        (await createPayPalOrder({
+      const paymentPayload = {
           deliveryQuoteId: booking.deliveryQuoteId,
           vehicleId: booking.vehicleId,
           rentalStartAt: booking.rentalStartAt,
@@ -215,9 +219,15 @@ function PaymentScreen() {
           customerSignature,
           termsVersion: TERMS_VERSION,
           lateReturnPolicyVersion: booking.lateReturnPolicy?.version ?? '',
-          appReturnUrl: returnUrl,
-          appCancelUrl: cancelUrl,
-        }, flow?.bookingReference));
+        };
+      if (paymentMethod === 'cash') {
+        const requested = await createCashBookingPayment(paymentPayload, flow?.bookingReference);
+        resetBookingFlow(flowId);
+        router.replace(`/bookings/${encodeURIComponent(requested.bookingCode)}` as Href);
+        return;
+      }
+      const { returnUrl, cancelUrl } = createPayPalCallbackUrls();
+      const order = activeOrder ?? await createPayPalOrder({ ...paymentPayload, appReturnUrl: returnUrl, appCancelUrl: cancelUrl }, flow?.bookingReference);
       activeOrder = order;
 
       if (!checkout) {
@@ -275,6 +285,8 @@ function PaymentScreen() {
         <View className="px-screen pb-8 pt-2">
           <View className="flex-row items-center gap-3">
             <Pressable
+              disabled={isProcessing}
+              accessibilityState={{ disabled: isProcessing }}
               accessibilityLabel="Restart booking"
               accessibilityRole="button"
               onPress={restartBooking}
@@ -300,6 +312,7 @@ function PaymentScreen() {
                 title="Down Payment"
                 description="Pay 50% of the full cost first."
                 amount={formatPeso(booking.downPaymentAmount)}
+                disabled={isProcessing || Boolean(checkout)}
                 isSelected={paymentSelection === 'down_payment'}
                 onPress={() => {
                   if (checkout) {
@@ -315,6 +328,7 @@ function PaymentScreen() {
               title="Full Payment"
               description="Pay the full booking cost."
               amount={formatPeso(booking.totalAmount)}
+              disabled={isProcessing || Boolean(checkout)}
               isSelected={paymentSelection === 'full_payment'}
               onPress={() => {
                 if (checkout) {
@@ -330,9 +344,9 @@ function PaymentScreen() {
           <View className="mt-section rounded-card border border-border bg-surface p-card">
             <View className="flex-row items-start justify-between gap-4">
               <View className="min-w-0 flex-1">
-                <Text className="font-sans text-[18px] font-semibold text-foreground">PayPal Sandbox</Text>
+                <Text className="font-sans text-[18px] font-semibold text-foreground">{paymentMethod === 'cash' ? 'Cash' : 'PayPal Sandbox'}</Text>
                 <Text className="font-sans mt-2 text-[13px] font-normal leading-5 text-secondary-foreground">
-                  You will sign in to PayPal and approve the payment securely.
+                  {paymentMethod === 'cash' ? 'Staff must receive the cash before this booking is confirmed.' : 'You will sign in to PayPal and approve the payment securely.'}
                 </Text>
               </View>
               <View className="rounded-full bg-[#FFF4D8] px-3 py-2">
@@ -340,6 +354,7 @@ function PaymentScreen() {
               </View>
             </View>
 
+            <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} disabled={isProcessing || Boolean(checkout)} />
             <View className="my-5 h-px bg-border" />
 
             <View className="flex-row items-center justify-between gap-4">
@@ -369,7 +384,7 @@ function PaymentScreen() {
                 <ActivityIndicator color={themeColors.surface} />
               ) : (
                 <Text className="font-sans text-button font-medium text-surface">
-                  {approvalCompleted ? 'Retry payment confirmation' : 'Continue with PayPal'}
+                  {approvalCompleted ? 'Retry payment confirmation' : paymentMethod === 'cash' ? 'Pay with cash' : 'Continue with PayPal'}
                 </Text>
               )}
             </Pressable>

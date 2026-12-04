@@ -396,7 +396,7 @@ it('does not auto assign a Driver when an owner driver booking is created', func
     $user = customerUser();
     $vehicle = availableVehicle();
 
-    $booking = app(BookingService::class)->createAwaitingPayPalPayment($user, [
+    $booking = app(BookingService::class)->createAwaitingPayment($user, [
         'vehicle_id' => $vehicle->id,
         'rental_start_at' => now()->addDays(3)->setTime(9, 30)->format('Y-m-d H:i'),
         'rental_end_at' => now()->addDays(5)->setTime(9, 30)->format('Y-m-d H:i'),

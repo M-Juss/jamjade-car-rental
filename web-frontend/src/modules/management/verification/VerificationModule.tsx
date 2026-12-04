@@ -256,6 +256,17 @@ export default function SelfDriveVerificationModule() {
               : detailError ? <div role="alert" className="space-y-3 p-5 text-sm text-destructive"><p>Customer details could not be loaded.</p><Button variant="outline" onClick={refresh}>Retry</Button></div>
               : customer && (
                 <div className="space-y-5 p-4 sm:p-6">
+                  <section aria-label="Registered details" className="space-y-3 rounded-xl border border-border p-4">
+                    <h2 className="text-sm font-semibold text-foreground">Registered details</h2>
+                    <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                      {[
+                        ["Name", customer.registeredDetails?.name ?? customer.name],
+                        ["Age", customer.registeredDetails?.age?.toString()],
+                        ["Date of birth", customer.registeredDetails?.dateOfBirth],
+                        ["Address", customer.registeredDetails?.address],
+                      ].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="break-words text-foreground">{value || "—"}</dd></div>)}
+                    </dl>
+                  </section>
                   <section aria-label="Emergency contacts" className="space-y-3 rounded-xl border border-border p-4">
                     <h2 className="text-sm font-semibold text-foreground">Emergency contact</h2>
                     {customer.emergencyContacts?.length ? customer.emergencyContacts.map((contact, index) => (
@@ -286,29 +297,17 @@ export default function SelfDriveVerificationModule() {
                       {document && (
                         <>
                           {type === "drivers_license" && (
-                            <div className="grid gap-4 sm:grid-cols-2">
-                              {[
-                                { title: "Registered details", items: [
-                                  ["Name", document.customerName],
-                                  ["Age", document.age?.toString()],
-                                  ["Date of birth", document.dateOfBirth],
-                                  ["Address", document.address],
-                                ] },
-                                { title: "License details", items: [
+                            <div className="space-y-2">
+                              <h3 className="text-sm font-semibold text-foreground">License details</h3>
+                              <dl className="grid gap-2 text-xs">
+                                {[
                                   ["Name", document.licenseName],
                                   ["Address", document.licenseAddress],
                                   ["License number", document.documentNumber],
                                   ["Expiration date", document.expiresAt ? formatDate(document.expiresAt) : undefined],
                                   ["DL Codes", document.dlCodes],
-                                ] },
-                              ].map(({ title, items }) => (
-                                <div key={title} className="min-w-0 space-y-2">
-                                  <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-                                  <dl className="grid gap-2 text-xs">
-                                    {items.map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-foreground">{value || "—"}</dd></div>)}
-                                  </dl>
-                                </div>
-                              ))}
+                                ].map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-foreground">{value || "—"}</dd></div>)}
+                              </dl>
                             </div>
                           )}
                           <div className={`grid gap-3 ${document.documentType === "Driver's License" || document.documentBackUrl ? "sm:grid-cols-2" : ""}`}>
@@ -337,12 +336,14 @@ export default function SelfDriveVerificationModule() {
       </Dialog>
 
       <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}>
-        <DialogContent className="flex h-[82dvh] w-[calc(100vw-1rem)] max-w-5xl flex-col overflow-hidden">
+        <DialogContent className={preview?.fileType === "pdf"
+          ? "flex h-[82dvh] w-[calc(100vw-1rem)] max-w-5xl flex-col overflow-hidden"
+          : "mx-auto left-0 right-0 flex w-fit max-w-[calc(100vw-2rem)] translate-x-0 flex-col overflow-hidden sm:max-w-[calc(100vw-2rem)]"}>
           <DialogHeader><DialogTitle>{preview?.title}</DialogTitle></DialogHeader>
-          <div className="min-h-0 flex-1 overflow-auto bg-background">
+          <div className={preview?.fileType === "pdf" ? "min-h-0 flex-1 overflow-auto bg-background" : "min-h-0"}>
             {preview?.fileType === "pdf"
               ? <iframe title={preview.title} src={preview.url} className="h-full w-full" />
-              : preview && <Image src={preview.url} alt={preview.alt} width={960} height={640} unoptimized className="mx-auto h-auto max-w-full object-contain" />}
+              : preview && <Image src={preview.url} alt={preview.alt} width={960} height={640} unoptimized className="mx-auto h-auto w-auto max-h-[calc(100dvh-8rem)] max-w-full object-contain" />}
           </div>
         </DialogContent>
       </Dialog>

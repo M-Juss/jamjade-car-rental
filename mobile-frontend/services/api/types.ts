@@ -1,3 +1,4 @@
+import type { CashPayment } from '@/types/booking';
 export type UserRole = 'admin' | 'staff' | 'customer' | 'driver' | string;
 
 export type MobileCustomerProfile = {
@@ -219,6 +220,7 @@ export type PayPalOrderResponse = {
 };
 
 export type MobileBookingRecord = {
+  cashPayments?: CashPayment[];
   assignedDriver?: import('@/types/booking').Booking['assignedDriver'];
   driverWorkflow?: import('@/types/booking').DriverWorkflow | null;
   sharedVehicleLocation?: { latitude: number; longitude: number; accuracy: number; sharedAt: string } | null;

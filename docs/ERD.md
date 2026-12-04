@@ -205,6 +205,8 @@ erDiagram
         decimal amount
         string provider_order_id
         string provider_transaction_id
+        int received_by FK
+        text receipt_notes
         json provider_response
     }
     booking_additional_charges {
@@ -243,6 +245,7 @@ erDiagram
     payments ||--o{ payment_charge_allocations : "payment_id"
     bookings ||--o{ payments : "booking_id"
     users ||--o{ payments : "user_id"
+    users o|--o{ payments : "received_by"
 ```
 
 ### Inspection and condition
@@ -677,3 +680,10 @@ The 2026-09-26/28 live audit included `migrations`, `cache`, `cache_locks`, `job
 ## Delivery pricing extension (`2026_10_12_000001_create_delivery_pricing`; reviewed 2026-10-14)
 
 The delivery migration adds `delivery_pricing_settings` (singleton rates and garage point) and `delivery_quotes` (customer/vehicle references, bound schedule and coverage, monetary snapshot, review actor, encrypted temporary destination point, and a unique optional `booking_id`). `bookings.delivery_toll_fee` records the accepted initial delivery toll separately from rental additional charges. A booking has at most one consumed quote. Historical audit table counts above remain tied to their original dates. See [delivery pricing](delivery-pricing.md) for the complete contract and retention boundary.
+
+Cash source update — 2026-12-04: the new migration adds nullable
+`payments.received_by -> users.id` (null on deletion) and nullable `receipt_notes`.
+They record an authorized cash receipt; payer `user_id` retains its meaning.
+This is a migration-source update, not evidence that a hosted database was
+migrated. Cash reuses existing payment purposes/statuses and charge allocations;
+see [cash lifecycle](booking-rental-lifecycle.md#cash-down-payments-and-settlement--2026-12-04).

@@ -463,3 +463,107 @@ as did ten focused Driver form/service/tab tests, mobile lint/TypeScript,
 Android export, changed-file Pint and `git diff --check`. The repository guide
 and roadmap now match this setup-first contract. No new device, sensor or live
 mail acceptance was performed during this commit review.
+
+## Cash down payments and settlement — 2026-12-04
+
+Cash is an alternative to PayPal for initial full payment or the existing 50%
+down payment, remaining Customer rental balances, Customer additional charges,
+and Driver-responsible charges. The shared `CreateBookingPaymentRequest` owns the
+signed initial booking/pricing contract; `CreatePayPalOrderRequest` adds its
+provider callbacks. `BookingService::createAwaitingPayment` and
+`reviseAwaitingPayment` preserve the same accepted quote, agreement, eligibility,
+and unpaid-revision rules for both methods.
+
+`CashPaymentService` creates `payments` rows with `provider=cash`, the existing
+payment purposes and `status=pending`. Creating a request does not count money,
+issue receipts, confirm a booking, assign a Driver or reserve vehicle dates.
+Initial bookings remain Pending/Unpaid until receipt; current unpaid cancellation
+is available. Vehicle availability is rechecked under the vehicle/booking locks
+before cash confirms the reservation. The two-calendar-day down-payment selection
+rule (normalized to Manila before calendar comparison, including offset-bearing
+dates), current 50% rounding and balance deadline remain unchanged. A request does
+not extend the deadline: cash must actually be received before it.
+
+Owner/Staff select **Receive cash payment** from a Bookings/History row menu or
+the detail Payment tab. `ReceiveCashPaymentDialog` follows the existing booking
+decision dialog and shared form controls, with required exact payment amount and
+optional notes. Laravel `ReceiveCashPaymentRequest` and web Zod validate precision,
+range and note length; Laravel rechecks request state, current amount, responsible
+payer, allocation amounts, deadline and availability in one transaction. It saves
+server receipt time, `received_by`, `receipt_notes` and the receiving actor's
+activity. The nullable receipt columns are added by
+`2026_12_04_000001_add_cash_receipt_details_to_payments.php`; existing records are
+not backfilled or relabeled.
+
+An initial received payment confirms the booking and attempts the established
+Driver assignment before issuing its immutable Customer document pair. A received
+50% payment leaves Partial plus the ordinary deadline; received full/balance
+payments update Paid and the remaining balance. Notification, email, receipt,
+inspection/setup and release behavior otherwise use the existing services.
+Driver receipts settle only the responsible Driver's allocations and operational
+payment notice/email; they never change Customer totals or issue Customer PDFs.
+Driver debt remains payable by cash or PayPal after rental completion. The
+provider checkout's previous terminal-booking rejection is now limited to
+Customer settlement, matching its existing Driver capture exception. Driver API
+responses remain masked even when their payment is outside a current assignment.
+
+Pending cash requests are visible on mobile with **Check payment** and
+**Cancel cash request**. Withdrawing an unreceived request allows another method;
+received money cannot be withdrawn this way. Unpaid initial revision after
+withdrawal still requires review/signature through the existing booking flow.
+Confirmed down payments expose **Pay balance** directly in the Customer booking
+card and details through the existing settlement screen. Both Cash and PayPal
+use `canSettleCustomerBalance` in `lib/payments/settlement-summary.ts`; no second
+request action is offered while cash awaits receipt. Customer request/receipt
+and Driver charge identities remain separate. Cash
+requests expose only the current payer's records outside management. Driver
+payments are excluded from Customer received totals and Customer payment lists.
+
+Requesting the same unchanged cash balance is idempotent. Receipt retries retain
+the original receiving staff, notes, time, allocations and document pair. Cash/PayPal
+requests serialize under the same booking lock: an unresolved online checkout for the same payer
+must be resolved before cash, and pending cash must be withdrawn before online
+checkout. Ordinary confirmation and the older automatic manual-payment paths
+cannot receive pending cash or bypass its staff receipt. Changed amounts or
+charge allocations require withdrawal and a fresh request. Terminal booking
+transitions retire unreceived Customer cash; Driver debt requests remain payable.
+No pending cash allocation counts as a settled charge.
+
+Mobile sources: `app/browse/payment.tsx`, `app/bookings/payment.tsx`,
+`app/driver-payment.tsx`, `components/payments/PaymentMethodSelector.tsx`,
+`CashPaymentStatus.tsx`, `SettlementPaymentCard.tsx`,
+`validation/booking/cash-payment.ts`, `services/api/payment.service.ts`,
+`components/bookings/booking-actions.ts`, `BookingCard.tsx` and
+`screens/bookings/BookingDetailsScreen.tsx`.
+The current Android/iOS app shares these screens; no dependency, permission,
+native configuration or separate cash-only navigation was introduced. Web
+sources stay in `forms/booking`, `services/booking`, `validations/booking` and the
+existing Bookings module. Cash receipt is an operational Owner/Staff action;
+technical Admins and mobile users cannot perform it. Existing Owner verification
+for prices, charges, corrections and refunds is unchanged.
+
+Rollout: apply the new migration with the backend/client release before using
+cash. No hosting/server changes, real payment, live email, or physical-device
+cash acceptance were performed. Pending cash follows existing unpaid reservation
+semantics; it introduces no new holding period or automatic extension.
+
+Cash verification: full `composer test` passed **1,684 tests / 12,672 assertions**,
+including 21 cash scenarios. Coverage includes Pending/Unpaid before receipt,
+full/50% receipt, balance settlement, mixed cash/PayPal in both directions,
+Customer/Driver allocation separation, stale charges, wrong amount, ownership,
+Owner/Staff versus technical Admin authorization, ordinary-confirmation/manual
+submission bypass guards, repeat receipt, withdrawal, conflicting online payment,
+vehicle conflicts, existing deadlines/offset-normalized calendar eligibility, unpaid cancellation and completed-rental
+Driver cash/online settlement with masked Customer data. Forty-eight focused mobile
+payment/mapping/callback tests and six web booking service/action tests passed.
+Web/mobile lint and TypeScript, Next.js production build, Android/iOS JavaScript
+exports, scoped PHP formatting and `git diff --check` passed. Full Pint still
+reports only the pre-existing invitation-migration formatting issue.
+
+An isolated local browser rendered the actual cash receipt form/shared primitives
+with built CSS and synthetic data, checking normal, validation and busy states at
+320px, 390px and 1280px: no horizontal overflow, reachable footer actions and
+disabled controls while saving. This used a static fixture and fallback font,
+not a live hosted receipt or full management-session acceptance. Android/iPhone
+cash flow, live email, concurrency/load acceptance and hosted migration/client
+rollout remain pending. No real payment or hosted data was changed.
