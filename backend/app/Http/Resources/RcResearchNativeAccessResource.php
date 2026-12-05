@@ -14,6 +14,7 @@ class RcResearchNativeAccessResource extends JsonResource
             'valid_for_seconds' => $this->resource['valid_for_seconds'],
             'expires_at' => $this->resource['expires_at'],
             'capture_protocol_version' => 2,
+            'capture_protocol_versions' => [2, 3],
             'upload_available' => true,
         ];
     }

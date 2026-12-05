@@ -1,6 +1,10 @@
 import { requireOptionalNativeModule } from 'expo';
+import { Platform } from 'react-native';
+import iosCollectionRecorder from './ios-collection-recorder';
 
 export type RcRecorderNative = {
+  modelRegistryVersion?(): number;
+  invalidateAccess?(): void;
   rentalMonitoringDiscardStart?(): Promise<null>;
   rentalMonitoringPrepare?(owner: string, booking: string): Promise<string>;
   rentalMonitoringStart?(config: string): Promise<null>;
@@ -42,4 +46,4 @@ export type RcRecorderNative = {
 };
 
 // Old development clients and Expo Go can open the app but cannot claim native recording support.
-export default requireOptionalNativeModule<RcRecorderNative>('JamJadeRcRecorder');
+export default Platform.OS === 'ios' ? iosCollectionRecorder : requireOptionalNativeModule<RcRecorderNative>('JamJadeRcRecorder');

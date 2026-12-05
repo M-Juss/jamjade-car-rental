@@ -70,7 +70,7 @@ class RcCollectionService
             || $original['recording_kind'] !== $protocol['recording_kind']
             || $original['surface'] !== $input['session']['conditions']['surface']
             || ($original['slope'] ?? null) !== $input['session']['conditions']['slope']
-            || (int) $p['end_elapsed_ns'] > (int) $manifest['started_elapsed_ns']
+            || (int) $p['end_elapsed_ns'] > (int) ($manifest['collection_started_elapsed_ns'] ?? $manifest['started_elapsed_ns'])
             || CarbonImmutable::parse($p['started_at'])->gt(CarbonImmutable::parse($manifest['started_at_utc']))) {
             throw ValidationException::withMessages(['preflight' => 'Collection details do not match the original capture.']);
         }

@@ -1,5 +1,14 @@
 # Mobile platform scope
 
+
+RC model-version compatibility — **2026-12-05**: updated Android/iOS native
+uploaders support a server-pinned session model hash; legacy clients keep the
+baseline. The shared research selector includes configured real-vehicle type
+previews while RC remains the only recorder. Native builds, Android unit tests,
+Swift pipeline/acknowledgment checks and both JavaScript exports passed locally.
+Installing these builds and physically accepting training-version uploads on both
+platforms remain pending. See the [central versioning contract](telematics-master-plan.md#rc-model-versions-and-real-vehicle-preparation--2026-12-05).
+
 The shared iOS calibration/monitoring integration now uses the existing frozen
 35-feature model through the Customer/Driver workflow. Protocol 5 explicitly
 identifies canonical Core Motion; Android protocols remain unchanged. The first
@@ -20,6 +29,23 @@ as history. This filename is retained to preserve existing documentation links.
 Telematics and RC pipeline decisions are maintained only in the
 [central implementation guide](telematics-master-plan.md). This document records
 platform configuration and dated build verification, not an alternate AI roadmap.
+
+## Shared Admin research implementation — 2026-12-05
+
+The operator explicitly expanded parity to include Admin research. The iPhone
+now selects the existing Collect/Recordings UI through a native-backed adapter:
+collection groups, sessions/mounts, bounded stillness checks, reference gating,
+original recording/recovery, observations, explicit resumable upload, web review
+and the existing model's Admin monitoring path. Core Motion protocol 3 remains
+distinct from Android protocol 2. A database migration adds source/version columns
+with Android defaults for historical rows. No hosted server changes are applied.
+See the [runtime contract](telematics-master-plan.md#shared-admin-research-parity--2026-12-05).
+
+Implementation and automated/native checks do not establish physical parity.
+The iPhone originals recorder retains its experimental 10-minute capture limit;
+iPad acceptance, longer background/power acceptance and physical Admin research
+capture → upload → preparation → monitoring remain required. Customer/Driver
+acceptance reported below does not cover this new Admin increment.
 
 ## iOS foundation and full parity target — 2026-12-01
 
@@ -96,6 +122,27 @@ Parity gates and current progress:
 
 Existing in-app notifications/reports are included. Remote phone push, automatic
 realignment and other unimplemented Android targets are not new parity features.
+
+### Operator-reported cross-platform checks — 2026-12-04
+
+The operator reported completing all four requested iPhone check groups with no
+issues: PayPal success/cancellation/return; cash confirmation/down-payment and
+balance; documents, receipts and Customer/Driver flows; and monitoring on longer
+trips, interruptions and app restart. This is an operator report for the available
+iPhone, not independently observed evidence for every device, OS version,
+network condition, sensor accuracy or battery outcome. Earlier dated checklists
+below remain historical and do not override this later report.
+
+Source review confirms Customer/Driver booking, payment and document screens use
+shared services and backend contracts; native adapters remain platform-specific
+for PayPal, maps, permissions, location and motion. The separate Android Admin
+RC research collection workflow remains Android-only; iOS research diagnostics
+and local prototype recordings do not implement Android's collection/upload
+workflow. As previously requested, no separate iPhone research dataset or model
+was added. Latest shortened setup/calibration disclosures still need installation
+and physical layout review. On 2026-12-04, 177 focused mobile payment, API and
+telematics tests passed, together with mobile lint and TypeScript; no Android
+physical device test was performed in this review.
 
 ### Customer-flow acceptance follow-up — 2026-12-03
 

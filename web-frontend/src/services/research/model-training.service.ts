@@ -1,0 +1,23 @@
+import { apiGet, apiPost } from '@/services/http';
+import { trainRcModelSchema, activateRcModelSchema, type TrainRcModelValues } from '@/validations/research/model-training';
+import type { NativeRecording } from './native-types';
+export type RcModelVersion = {
+  id: string; name: string; state: 'queued' | 'running' | 'ready' | 'failed'; recording_count: number; model_sha256: string | null;
+  error: string | null; created_at: string; finished_at: string | null;
+  metrics: { examples: number; feature_count: 35; classes: string[]; validation: {
+    accuracy: number; macro_f1_fixed_seven_classes: number; group_count: number; folds: number;
+    per_class: Record<string, { precision: number; recall: number; f1: number; support: number }>;
+  } } | null;
+};
+export type RcModelState = { version_id: string | null; name: string; model_sha256: string; revision: number };
+export type RcModelLibrary = { active: RcModelState; training_available: boolean; versions: RcModelVersion[] };
+const path = '/admin/rc-research/model-versions';
+export async function getRcModels(signal?: AbortSignal) { return (await apiGet<RcModelLibrary>(path, { signal, cache: 'no-store' })).data; }
+export async function getRcTrainingRecordings(page: number, signal?: AbortSignal) {
+  const response = await apiGet<NativeRecording[]>(`${path}/recordings?page=${page}&per_page=10`, { signal, cache: 'no-store' });
+  return { records: response.data, page: Number(response.meta?.current_page ?? 1), lastPage: Number(response.meta?.last_page ?? 1), total: Number(response.meta?.total ?? 0) };
+}
+export async function trainRcModel(values: TrainRcModelValues) { return (await apiPost<RcModelVersion>(path, trainRcModelSchema.parse(values))).data; }
+export async function activateRcModel(version: string | null, revision: number) {
+  return (await apiPost<RcModelState>(`${path}/activate`, activateRcModelSchema.parse({ version_id: version, base_revision: revision, reviewed: true }))).data;
+}

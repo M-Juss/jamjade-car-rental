@@ -83,7 +83,7 @@ class RcNativeRecordingController extends Controller
     {
         $this->enabled();
 
-        return $this->success('Original sensor interval fetched.', $this->research->window(
+        return $this->success('Sensor interval fetched.', $this->research->{$request->validated('signal_space') === 'canonical' ? 'canonicalWindow' : 'window'}(
             $this->research->adminRecording($request->user(), $recording), $request->validated('channel'),
             (float) $request->validated('start_ms'), (float) $request->validated('end_ms')))
             ->header('Cache-Control', 'private, no-store');

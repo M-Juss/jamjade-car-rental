@@ -3,21 +3,26 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { z } from 'zod';
 
-function harness({ platform = 'android', appState = 'active', denied = false, lostResponse = false, failedCapture = false, pending = 0, cancelAfterOpen = false, cancelDuringTransfer = false, closed = false, checkFails = false, unfinished = [] } = {}) {
+function harness({ platform = 'android', modelRegistry = false, appState = 'active', denied = false, lostResponse = false, failedCapture = false, pending = 0, cancelAfterOpen = false, cancelDuringTransfer = false, closed = false, checkFails = false, unfinished = [] } = {}) {
   const calls = [];
   let current = true;
   const reference = { rotation_rfu: [[1,0,0],[0,1,0],[0,0,1]], acceleration_mean: [0,0,9.81], gyroscope_mean: [0,0,0] };
   const dependencies = {
+    zod: { z },
+    '@/services/http': { apiGet: async () => ({ data: { model_sha256: 'a'.repeat(64) } }) },
     'react-native': { Platform: { OS: platform }, AppState: { currentState: appState } },
     './ios-rental-motion-access': { prepareIosRentalMotion: async () => { calls.push('ios-access'); if (denied) throw Error('denied'); } },
     './native-recorder': { ensureMotionNotificationPermission: async () => { calls.push('permission'); if (denied) throw new Error('denied'); } },
     '@/modules/rc-recorder/rental-motion': { assertRentalMotionBuild() {}, default: {
+      modelRegistryVersion: () => modelRegistry ? 1 : 0,
       rentalMonitoringPrepare: async (owner, booking) => { calls.push('identity'); assert.equal(owner, '7'); assert.equal(booking, 'BK-TEST'); return 'stable-id'; },
       rentalMonitoringStart: async config => {
         calls.push('capture'); const input = JSON.parse(config);
         assert.equal(input.api_url, 'https://backend.example.test/api/mobile/bookings/BK-TEST/motion-monitoring/sessions/server-id/batches');
         assert.equal(input.token, 'synthetic-token'); assert.deepEqual(input.reference, reference);
+        assert.equal(input.model_sha256, modelRegistry ? 'a'.repeat(64) : undefined);
         if (failedCapture) throw new Error('capture failed');
       },
       rentalMonitoringStatus: async () => JSON.stringify({ active: !failedCapture, booking_code: 'BK-TEST', pending_batches: pending, unfinished }),
@@ -29,6 +34,7 @@ function harness({ platform = 'android', appState = 'active', denied = false, lo
     '@/services/api/rental-motion.service': {
       getRentalMotion: async () => { if (checkFails) throw new Error('offline'); return { report_sync_closed: closed }; },
       startRentalMotion: async (booking, input) => {
+        assert.equal(input.model_contract_version, modelRegistry ? 'rc-model-registry-v1' : undefined);
         calls.push('open'); assert.equal(booking, 'BK-TEST'); assert.equal(input.client_session_id, 'stable-id');
         assert.equal(input.consent_version, platform === 'ios' ? 'rental-rc-motion-ios-v1' : 'rental-rc-motion-v1'); assert.equal(input.same_mount_confirmed, true);
         if (lostResponse) throw new Error('response lost');
@@ -124,4 +130,8 @@ test('background recovery cannot dispatch a credentialed transfer', async () => 
   const h = harness({ platform: 'ios', appState: 'background' });
   await h.api.recoverRentalDriveMonitoring(7, 'BK-TEST', 'server-id');
   assert(!h.calls.includes('recover'));
+});
+
+test('updated native apps bind uploads to the server session model on both platforms', async () => {
+  for (const platform of ['android', 'ios']) await harness({ platform, modelRegistry: true }).start();
 });

@@ -8,6 +8,7 @@ use App\Models\RcProcessingRun;
 use App\Models\User;
 use App\Services\DriveMonitoringReferenceService;
 use App\Services\RcDemoInferenceService;
+use App\Services\RcModelRegistry;
 use App\Services\RcProcessingRunService;
 use App\Services\RcReferenceReuseService;
 use Database\Seeders\RoleAndPermissionSeeder;
@@ -179,4 +180,22 @@ it('does not promote an unfinished corner hold on stop', function () {
     expect(DriveMonitoringEvent::first()->status)->toBe('pending');
     $this->postJson("$this->url/$id/stop")->assertOk();
     expect(DriveMonitoringEvent::first()->status)->toBe('review_required');
+});
+
+it('pins model versions at session start and keeps legacy clients on the baseline', function () {
+    $hash = str_repeat('d', 64);
+    $registry = $this->mock(RcModelRegistry::class);
+    $registry->shouldReceive('currentHash')->once()->andReturn($hash);
+    $input = [...$this->input, 'model_contract_version' => 'rc-model-registry-v1'];
+    $id = $this->postJson($this->url, $input)->assertOk()->assertJsonPath('data.model_sha256', $hash)->json('data.id');
+    $this->postJson($this->url, $input)->assertOk()->assertJsonPath('data.model_sha256', $hash);
+    $this->getJson("$this->url/$id")->assertOk()->assertJsonPath('data.model_sha256', $hash);
+    $window = driveWindow(0, 400);
+    $this->mock(RcDemoInferenceService::class)->shouldReceive('predict')->once()->withArgs(fn ($input, $model) => $model === $hash)->andReturn([
+        'version' => 'rc-demo-inference-v1', 'model_sha256' => $hash,
+        'predictions' => [['id' => $window['id'], 'class' => 'normal_motion', 'vote' => .8]],
+    ]);
+    $this->postJson("$this->url/$id/batches", ['version' => 'rc-demo-inference-v1', 'client_batch_id' => (string) Str::uuid(), 'windows' => [$window]])->assertOk()->assertJsonPath('data.model_sha256', $hash);
+    $this->postJson("$this->url/$id/stop")->assertOk();
+    $this->postJson($this->url, [...$this->input, 'client_session_id' => (string) Str::uuid()])->assertOk()->assertJsonPath('data.model_sha256', RcDemoInferenceService::MODEL_SHA256);
 });

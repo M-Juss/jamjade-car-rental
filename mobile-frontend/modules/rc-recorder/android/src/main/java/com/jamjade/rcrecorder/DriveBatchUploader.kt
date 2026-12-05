@@ -27,6 +27,7 @@ internal class DriveBatchUploader(
   private var failures = 0
   private var state = "stopped"
   private var draining = false
+  private var modelHash = "4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18"
   private val client by lazy {
     OkHttpClientProvider.getOkHttpClient().newBuilder()
       .followRedirects(false).followSslRedirects(false)
@@ -35,8 +36,10 @@ internal class DriveBatchUploader(
   }
   private val tick = Runnable { sendNext() }
 
-  fun start(sessionId: String, url: String, bearer: String, finishing: Boolean = false) {
+  fun start(sessionId: String, url: String, bearer: String, finishing: Boolean = false, expectedModel: String = "4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18") {
     stop()
+    require(Regex("[a-f0-9]{64}").matches(expectedModel))
+    modelHash = expectedModel
     session = sessionId; endpoint = url; token = bearer
     draining = finishing
     state = "waiting"
@@ -105,7 +108,7 @@ internal class DriveBatchUploader(
               val windows = batch!!.getJSONArray("windows")
               accepted = result.optBoolean("success") &&
                 data?.optString("version") == "rc-demo-inference-v1" &&
-                data.optString("model_sha256") == "4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18" &&
+                data.optString("model_sha256") == modelHash &&
                 predictions?.length() == windows.length() &&
                 (0 until windows.length()).all {
                   predictions.getJSONObject(it).optString("id") == windows.getJSONObject(it).getString("id")

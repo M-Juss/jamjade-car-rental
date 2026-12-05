@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { BookOpen, Check, ClipboardList, Info, RefreshCcw } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 
 import { ActionButton, SectionCard } from '@/components/bookings';
 import { SelectWithLabel } from '@/components/common/SelectWithLabel';
@@ -99,10 +99,10 @@ export function CollectionSetupForm({ collection, groupName, nextNumber, initial
         {checkSupported ? <View className="flex-row items-center gap-2 border-t border-border pt-2">
           <View className="min-w-0 flex-1"><CollectionStillness progress={stillness} measured={measured} error={checkError} /></View>
           {measured && <ResearchIconButton icon={RefreshCcw} label="Repeat setup check" disabled={busy || !confirmed} onPress={() => void onCheck()} />}
-        </View> : <Text className="font-sans text-caption text-secondary-foreground">Install the updated Android app to check stillness.</Text>}
+        </View> : <Text className="font-sans text-caption text-secondary-foreground">Install the updated mobile app to check stillness.</Text>}
         {phonePower?.battery_saver && <Text className="font-sans text-caption text-warning">Battery Saver is on.</Text>}
         {checkSupported && !checking && <Text className="font-sans text-caption text-secondary-foreground">{measured
-          ? selectedCode === 'MD' ? 'Saves motion locally and sends AI feature windows while monitoring, including with the screen locked.' : 'Records motion and phone diagnostics locally, including with the screen locked.'
+          ? selectedCode === 'MD' ? 'Saves motion locally and sends AI feature windows while locked.' + (Platform.OS === 'ios' ? ' Uses location for background recording; coordinates are not saved.' : '') : Platform.OS === 'ios' ? 'Records motion locally while locked. Uses location for background recording; coordinates are not saved.' : 'Records motion and phone diagnostics locally, including with the screen locked.'
           : 'Measures motion until the phone is steady for five seconds. Movement resets the timer.'}</Text>}
         {checking ? <ActionButton density="compact" label="Cancel check" disabled={busy} onPress={() => void onCancelCheck()} />
           : <ActionButton density="compact" label={measured ? selectedCode === 'MD' ? 'Start monitoring' : 'Agree & start recording' : 'Agree & check setup'} variant="primary" disabled={!checkSupported || busy || !confirmed || needsReference}

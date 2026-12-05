@@ -74,7 +74,11 @@ class RcProcessingRunService
                 }
                 $version = $reusing ? RcMotionProcessing::REUSE_VERSION : RcMotionProcessing::VERSION;
                 $source = ['recording_id' => $record->id, 'manifest_sha256' => $record->manifest_sha256,
-                    'chunk_inventory_sha256' => $manifest['chunk_inventory_sha256'], 'protocol_version' => 2];
+                    'chunk_inventory_sha256' => $manifest['chunk_inventory_sha256'], 'protocol_version' => $manifest['protocol_version']];
+                if ($manifest['protocol_version'] === 3) {
+                    $source['normalization'] = 'ios_core_motion_canonical_v1';
+                    $source['timing'] = 'core_motion_source_relative_v1';
+                }
                 $identity = ['version' => $version, 'source' => $source, 'config' => $config];
                 if ($resolved) {
                     $identity['reference_origin'] = $resolved['origin'];
@@ -89,7 +93,7 @@ class RcProcessingRunService
                 abort_if((clone $runs)->count() >= 100, 409, 'This recording has reached its processing-run limit.');
                 $events = [];
                 foreach (['accelerometer', 'gyroscope'] as $channel) {
-                    $events[$channel] = $this->research->window($record, $channel, $config['start_ms'], $config['end_ms'])['events'];
+                    $events[$channel] = $this->research->processingWindow($record, $channel, $config['start_ms'], $config['end_ms'])['events'];
                 }
                 $result = $this->motion->calculate($events['accelerometer'], $events['gyroscope'], $manifest['started_elapsed_ns'], $config, $resolved['reference'] ?? null);
                 if ($resolved) {

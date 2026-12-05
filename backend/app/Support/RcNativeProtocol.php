@@ -74,6 +74,9 @@ class RcNativeProtocol
                 self::invalid();
             }
             $m = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
+            if (($m['protocol_version'] ?? null) === 3) {
+                return RcIosOriginalProtocol::manifest($m);
+            }
             Validator::make($m, [
                 'protocol_version' => 'required|integer|in:2', 'source' => 'required|in:android_sensor_manager_v2',
                 'recording_id' => 'required|uuid', 'collection_session_id' => 'required|uuid',
@@ -142,8 +145,11 @@ class RcNativeProtocol
         }
     }
 
-    public static function events(string $payload, string $channel): array
+    public static function events(string $payload, string $channel, ?array $manifest = null): array
     {
+        if (($manifest['protocol_version'] ?? null) === 3) {
+            return RcIosOriginalProtocol::events($payload, $channel, $manifest);
+        }
         if (strlen($payload) > self::MAX_CHUNK_BYTES || ! str_ends_with($payload, "\n")) {
             self::invalid('payload');
         }

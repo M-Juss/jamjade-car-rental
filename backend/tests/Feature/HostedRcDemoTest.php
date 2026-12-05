@@ -32,7 +32,7 @@ it('uses the existing PHP runtime in an opted-in hosted demo', function () {
     config(['telematics.hosted_rc_demo' => true, 'telematics.calibration_profile' => 'rc_demo']);
     $input = ['version' => 'rc-demo-inference-v1', 'windows' => []];
     $result = ['version' => 'rc-demo-inference-v1', 'predictions' => []];
-    $this->mock(RcRuntimeForestService::class)->shouldReceive('predict')->once()->with($input)->andReturn($result);
+    $this->mock(RcRuntimeForestService::class)->shouldReceive('predict')->once()->with($input, RcDemoInferenceService::MODEL_SHA256)->andReturn($result);
 
     expect(app(RcDemoInferenceService::class)->predict($input))->toBe($result);
 });

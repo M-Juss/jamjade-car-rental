@@ -52,6 +52,7 @@ import {
 
 
 const INITIAL_FORM: VehicleFormValues = {
+  vehicle_type: "",
   brand: "",
   name: "",
   model: "",
@@ -114,6 +115,7 @@ function getVehicleFormErrorMessage(errors: FieldErrors<VehicleFormValues>) {
     errors.plate_number?.message,
     errors.price_per_day?.message,
     errors.description?.message,
+    errors.vehicle_type?.message,
     errors.seats?.message,
     errors.color?.message,
     errors.transmission?.message,
@@ -135,6 +137,7 @@ const VEHICLE_FIELD_TARGETS: Partial<Record<keyof VehicleFormValues, string>> = 
   plate_number: "vehicle-plate-number",
   description: "vehicle-description",
   price_per_day: "vehicle-price",
+  vehicle_type: "vehicle-type",
   seats: "vehicle-seats",
   color: "vehicle-color",
   transmission: "vehicle-transmission",
@@ -321,6 +324,7 @@ export function VehicleFormDialog({
 
   const selectedFeatures = useWatch({ control, name: "features" }) ?? [];
   const selectedBrand = useWatch({ control, name: "brand" });
+  const selectedVehicleType = useWatch({ control, name: "vehicle_type" });
   const selectedTransmission = useWatch({ control, name: "transmission" });
   const selectedFuelType = useWatch({ control, name: "fuel_type" });
   const selectedStatus = useWatch({ control, name: "status" });
@@ -486,6 +490,7 @@ export function VehicleFormDialog({
     "plate_number",
     "description",
     "price_per_day",
+    "vehicle_type",
     "seats",
     "color",
     "transmission",
@@ -841,6 +846,18 @@ export function VehicleFormDialog({
                       {...register("color")}
                     />
                     <FormFieldError message={errors.color?.message} />
+                  </div>
+
+                  <div className="relative pb-5">
+                    <SelectWithLabel
+                      id="vehicle-type" label="Vehicle type" required
+                      value={selectedVehicleType} options={vehicleSelectOptions(configuration?.options.vehicle_type ?? [])}
+                      onValueChange={value => setValue("vehicle_type", value, { shouldValidate: true, shouldDirty: true })}
+                      disabled={isSubmitting}
+                      labelClassName="text-xs font-semibold tracking-normal normal-case text-muted-foreground"
+                      triggerClassName="text-base sm:text-sm rounded-xl border-border bg-background"
+                    />
+                    <FormFieldError message={errors.vehicle_type?.message} />
                   </div>
 
                   <div className="relative pb-5">

@@ -1,5 +1,23 @@
 # Project status and roadmap
 
+
+RC versioning and future vehicle collection — **2026-12-05**: configurable
+Sedan/SUV/Van vehicle types and shared Admin research choices are implemented.
+Real-car choices remain setup previews; capstone booking monitoring stays RC.
+The web Admin can queue a reviewed RC model candidate, inspect session-grouped
+validation, activate it or restore the baseline. The project Python worker,
+hosted migrations/deployment and updated installed clients are rollout requirements;
+no new candidate has been trained on user data or activated in this increment.
+See the [central versioning contract](telematics-master-plan.md#rc-model-versions-and-real-vehicle-preparation--2026-12-05).
+
+Admin research parity increment — **2026-12-05**: iPhone now uses the existing
+Collect/Recordings workflow with encrypted protocol-3 originals, explicit upload,
+source-aware web preparation and the existing model's native monitoring pipeline.
+Android originals and the frozen model remain unchanged. Native compilation and
+automated checks pass; deployment, physical Admin acceptance and the iPhone
+recorder's experimental 10-minute limit remain parity gates. See the
+[central runtime contract](telematics-master-plan.md#shared-admin-research-parity--2026-12-05).
+
 The shared iOS calibration/monitoring integration now uses the existing frozen
 35-feature model through the Customer/Driver workflow. Protocol 5 explicitly
 identifies canonical Core Motion; Android protocols remain unchanged. Backend

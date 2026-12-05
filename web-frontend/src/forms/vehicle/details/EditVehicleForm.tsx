@@ -44,7 +44,7 @@ export default function EditVehicleForm({ vehicleId }: EditVehicleFormProps) {
   const { data: configuration, error: configurationError, reload: reloadConfiguration } = useVehicleOptions();
   const portal = useManagementPortal();
   const vehiclePath = managementPath(portal, "vehicles") ?? "/owner/vehicle";
-  const [savedOptions, setSavedOptions] = useState({ brand: "", transmission: "", fuel_type: "", features: [] as string[] });
+  const [savedOptions, setSavedOptions] = useState({ vehicle_type: "", brand: "", transmission: "", fuel_type: "", features: [] as string[] });
   const [images, setImages] = useState<string[]>([]);
   const [vehicleName, setVehicleName] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -59,6 +59,7 @@ export default function EditVehicleForm({ vehicleId }: EditVehicleFormProps) {
     setValue,
   } = useForm<EditVehicleFormValues>({
     defaultValues: {
+      vehicle_type: "",
       brand: "",
       color: "",
       description: "",
@@ -93,13 +94,14 @@ export default function EditVehicleForm({ vehicleId }: EditVehicleFormProps) {
             plate_number: vehicle.plateNumber ?? "",
             description: vehicle.description ?? "",
             price_per_day: String(vehicle.pricePerDay),
+            vehicle_type: vehicle.vehicleType ?? "",
             seats: String(vehicle.seats),
             color: vehicle.color ?? "",
             transmission: vehicle.transmission,
             fuel_type: vehicle.fuelType,
             features: vehicle.features,
           });
-          setSavedOptions({ brand: vehicle.brand, transmission: vehicle.transmission, fuel_type: vehicle.fuelType, features: vehicle.features });
+          setSavedOptions({ vehicle_type: vehicle.vehicleType ?? "", brand: vehicle.brand, transmission: vehicle.transmission, fuel_type: vehicle.fuelType, features: vehicle.features });
           setImages(vehicle.images);
           setVehicleName(vehicle.name);
         }
@@ -325,6 +327,16 @@ export default function EditVehicleForm({ vehicleId }: EditVehicleFormProps) {
                   {...register("color")}
                   labelClassName="text-xs font-semibold tracking-normal normal-case text-muted-foreground"
                 />
+
+                <div>
+                    <SelectWithLabel id="edit-vehicle-type" label="Vehicle type" required
+                    value={form.vehicle_type ?? ""}
+                    options={vehicleSelectOptions([...(configuration?.options.vehicle_type ?? []), savedOptions.vehicle_type], form.vehicle_type)}
+                    error={errors.vehicle_type?.message}
+                    onValueChange={value => setValue("vehicle_type", value, { shouldDirty: true, shouldValidate: true })}
+                    labelClassName="text-xs font-semibold tracking-normal normal-case text-muted-foreground"
+                    triggerClassName="text-base sm:text-sm rounded-xl border-border bg-background" />
+                </div>
 
                 <div>
                   <SelectWithLabel

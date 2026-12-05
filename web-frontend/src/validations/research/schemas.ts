@@ -26,6 +26,7 @@ export const nativeRecordingFilterSessionsSchema = z.array(z.object({
 }));
 
 export const nativeWindowQuerySchema = z.object({
-  channel: z.enum(["accelerometer", "gyroscope", "gravity", "linear_acceleration", "rotation_vector"]),
+  signal_space: z.enum(["original", "canonical"]).optional(),
+  channel: z.enum(["accelerometer", "gyroscope", "gravity", "linear_acceleration", "rotation_vector", "device_motion"]),
   start_ms: z.number().min(0).max(86400000), end_ms: z.number().min(0).max(86400000),
 }).refine(value => value.end_ms > value.start_ms && value.end_ms - value.start_ms <= 30000, "Select an interval of at most 30 seconds.");

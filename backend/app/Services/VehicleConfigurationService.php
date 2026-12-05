@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 class VehicleConfigurationService
 {
-    public const SECTIONS = ['brand', 'feature', 'transmission', 'fuel_type', 'exterior', 'interior', 'equipment'];
+    public const SECTIONS = ['vehicle_type', 'brand', 'feature', 'transmission', 'fuel_type', 'exterior', 'interior', 'equipment'];
 
     public static function lock(): void
     {
@@ -22,7 +22,7 @@ class VehicleConfigurationService
 
     public function options(): array
     {
-        $options = array_fill_keys(['brand', 'feature', 'transmission', 'fuel_type'], []);
+        $options = array_fill_keys(['vehicle_type', 'brand', 'feature', 'transmission', 'fuel_type'], []);
         foreach (VehicleConfigurationOption::query()->whereIn('section', array_keys($options))->where('is_active', true)->orderBy('id')->get() as $option) {
             $options[$option->section][] = $option->name;
         }
@@ -36,8 +36,8 @@ class VehicleConfigurationService
     {
         $options = VehicleConfigurationOption::query()->orderBy('id')->get();
         $used = [];
-        foreach (['brand', 'transmission', 'fuel_type'] as $section) {
-            $used[$section] = DB::table('vehicles')->distinct()->pluck($section)->map(Str::lower(...))->all();
+        foreach (['vehicle_type', 'brand', 'transmission', 'fuel_type'] as $section) {
+            $used[$section] = DB::table('vehicles')->distinct()->pluck($section)->filter()->map(Str::lower(...))->all();
         }
         $used['feature'] = DB::table('vehicle_features')->distinct()->pluck('feature_name')->map(Str::lower(...))->all();
         $checklistKeys = DB::table('vehicle_inspection_items')->select('category', 'item_key')->distinct()->get()
@@ -137,7 +137,7 @@ class VehicleConfigurationService
     {
         $options = app(self::class)->options()['options'];
         $errors = [];
-        foreach (['brand', 'transmission', 'fuel_type'] as $field) {
+        foreach (['vehicle_type', 'brand', 'transmission', 'fuel_type'] as $field) {
             if (array_key_exists($field, $data) && ! in_array($data[$field], $options[$field], true) && (! $vehicle || $data[$field] !== $vehicle->{$field})) {
                 $errors[$field] = ['Select an active option.'];
             }

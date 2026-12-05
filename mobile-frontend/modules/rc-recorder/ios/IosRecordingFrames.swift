@@ -51,6 +51,29 @@ enum IosRecordingFrames {
     return Scan(frames: frames, bytes: bytes, truncated: false)
   }
 
+  // Read one authenticated frame without decrypting an entire recording for each
+  // upload chunk. Length headers are bounded; AAD still binds the selected index.
+  static func readFrame(_ url: URL, key: SymmetricKey, aad: String, index: Int) throws -> Data {
+    guard index >= 0, index < 10000 else { throw IosRecordingIssue.invalid }
+    let handle = try FileHandle(forReadingFrom: url)
+    defer { try? handle.close() }
+    guard try handle.read(upToCount: magic.count) == magic else { throw IosRecordingIssue.invalid }
+    let fileSize = try handle.seekToEnd()
+    try handle.seek(toOffset: UInt64(magic.count))
+    for current in 0...index {
+      guard let header = try handle.read(upToCount: 4), header.count == 4 else { throw IosRecordingIssue.invalid }
+      let size = header.reduce(0) { ($0 << 8) | Int($1) }
+      let offset = try handle.offset()
+      guard size >= 29, size <= maximum + 28, offset + UInt64(size) <= fileSize else { throw IosRecordingIssue.invalid }
+      if current == index {
+        guard let bytes = try handle.read(upToCount: size), bytes.count == size else { throw IosRecordingIssue.invalid }
+        return try AES.GCM.open(AES.GCM.SealedBox(combined: bytes), using: key, authenticating: Data("\(aad)/\(index)".utf8))
+      }
+      try handle.seek(toOffset: offset + UInt64(size))
+    }
+    throw IosRecordingIssue.invalid
+  }
+
   static func protect(_ url: URL, directory: Bool = false) throws {
     var attributes: [FileAttributeKey: Any] = [.posixPermissions: directory ? 0o700 : 0o600]
     #if os(iOS)

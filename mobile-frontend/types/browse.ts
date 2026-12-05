@@ -20,6 +20,7 @@ export type Vehicle = {
   images: string[];
   seats: number;
   transmission: string;
+  vehicleType?: string | null;
   fuelType: string;
   color: string;
   features: string[];

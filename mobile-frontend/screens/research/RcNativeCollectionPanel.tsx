@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionButton, InfoRow, SectionCard } from '@/components/bookings';
 import { KeyboardFormScrollView } from '@/components/common/KeyboardFormScrollView';
 import { CollectionMountSetup } from '@/components/research/CollectionMountSetup';
+import { getResearchVehicleTypes } from '@/services/api/research-vehicle-types.service';
 import { TestVehicleSelection } from '@/components/research/TestVehicleSelection';
 import { RecordingLibrary } from '@/components/research/RecordingLibrary';
 import { ResearchDialog, ResearchIconButton } from '@/components/research/ResearchControls';
@@ -39,6 +40,14 @@ export function RcNativeCollectionPanel({ active, mode, onCollect, onRecordingCh
   const [selected, setSelected] = useState<NativeRecording | null>(null), [details, setDetails] = useState(false);
   const [sessionForm, setSessionForm] = useState(true), [groupForm, setGroupForm] = useState(false), [guide, setGuide] = useState<ExerciseProtocol | null>(null), [notes, setNotes] = useState(false), [options, setOptions] = useState(false), [dirty, setDirty] = useState(false);
   const [sessionGroupId, setSessionGroupId] = useState<string | null>(null);
+  const [vehicleChoices, setVehicleChoices] = useState(TEST_VEHICLES);
+  const [vehicleChoicesError, setVehicleChoicesError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    const controller = new AbortController();
+    void getResearchVehicleTypes(controller.signal).then(choices => { setVehicleChoices(choices); setVehicleChoicesError(null); }).catch(() => { if (!controller.signal.aborted) setVehicleChoicesError("Unable to load vehicle types."); });
+    return () => controller.abort();
+  }, [active]);
   const [testVehicle, setTestVehicle] = useState<TestVehicle | null>(null);
   const [sessionStage, setSessionStage] = useState<'group' | 'session'>('group');
   const [previewStep, setPreviewStep] = useState<VehiclePreviewStep>('road');
@@ -251,7 +260,7 @@ export function RcNativeCollectionPanel({ active, mode, onCollect, onRecordingCh
       {opened ? <ResearchIconButton icon={ArrowLeft} label={details ? 'Back to recording' : selected ? mode === 'recordings' ? 'Back to recordings' : 'Back to collection' : 'Back'} onPress={goBack} disabled={navigationBlocked} /> : null}
       <View className="min-w-0 flex-1 py-3">
         <Text accessibilityRole="header" className="font-sans text-title font-semibold text-foreground">{selected ? 'Recording' : mode === 'recordings' ? 'Recordings' : 'Data Collection'}</Text>
-        {mode === 'collect' && testVehicle && !selected && !state?.active && <Text className="font-sans text-caption text-secondary-foreground">{TEST_VEHICLES.find(vehicle => vehicle.id === testVehicle)?.label}{!canRecordTestVehicle(testVehicle) ? ' — Preview' : ''}</Text>}
+        {mode === 'collect' && testVehicle && !selected && !state?.active && <Text className="font-sans text-caption text-secondary-foreground">{vehicleChoices.find(vehicle => vehicle.id === testVehicle)?.label}{!canRecordTestVehicle(testVehicle) ? ' — Preview' : ''}</Text>}
       </View>
       {!setupOpened && !previewOpened && <ResearchIconButton icon={Info} label="Research notes" onPress={() => setNotes(true)} />}
       {!selected && !groupForm && !state?.active && !previewOpened && <ResearchIconButton icon={RefreshCcw} label="Refresh recordings" disabled={busy} onPress={() => void refresh(true)} />}
@@ -261,7 +270,7 @@ export function RcNativeCollectionPanel({ active, mode, onCollect, onRecordingCh
       <View className="gap-2">
         {loading && <ActivityIndicator accessibilityLabel="Loading recorder" color={themeColors.primary} />}
         {error && <View className="gap-2"><Text accessibilityRole="alert" className="font-sans text-body text-destructive">{error}</Text><ActionButton density="compact" label="Verify access" disabled={busy} onPress={() => void run(async () => { if (user) await nativeRecorder.authorize(user.id); })} /></View>}
-        {canRecordTestVehicle(testVehicle) && !nativeRecorder.collectionAvailable && <Text className="font-sans text-body text-secondary-foreground">Install the updated Android APK for guided collection.</Text>}
+        {canRecordTestVehicle(testVehicle) && !nativeRecorder.collectionAvailable && <Text className="font-sans text-body text-secondary-foreground">Install the updated mobile app for guided collection.</Text>}
         {state?.error && <Text accessibilityRole="alert" className="font-sans text-body text-destructive">{state.error}</Text>}
         {transfer && (transfer.finishing || transfer.unfinished_sessions.length > 0 || transfer.state === 'review_required' || transfer.state === 'access_required') && <SectionCard density="compact" title="Monitoring transfer" icon={Activity}>
           <Text className="font-sans text-body text-foreground">{transfer.pending_batches} pending batches</Text>
@@ -279,7 +288,8 @@ export function RcNativeCollectionPanel({ active, mode, onCollect, onRecordingCh
             <Pressable accessibilityRole="button" onPress={() => setGuide(currentProtocol)} className="min-h-control flex-row items-center gap-2"><BookOpen size={18} color={themeColors.primary} /><Text className="font-sans text-body font-semibold text-primary">Protocol</Text></Pressable></>}
           <ActionButton density="compact" label={stopping ? 'Saving…' : state.monitoring ? 'Stop monitoring' : 'Stop & save'} variant="primary" disabled={stopping} onPress={stop} />
         </SectionCard>}
-        {mode === 'collect' && !state?.active && !selected && !testVehicle && <TestVehicleSelection disabled={navigationBlocked || loading} onSelect={vehicle => {
+        {vehicleChoicesError && <Text accessibilityRole="alert" className="font-sans text-caption text-destructive">{vehicleChoicesError}</Text>}
+        {mode === 'collect' && !state?.active && !selected && !testVehicle && <TestVehicleSelection choices={vehicleChoices} disabled={navigationBlocked || loading} onSelect={vehicle => {
           setTestVehicle(vehicle); setSessionForm(true); setSessionStage('group'); setPreviewStep('road'); setMonitoringSetup(false); setReviewedMount(null);
         }} />}
         {mode === 'collect' && !state?.active && !selected && testVehicle && !canRecordTestVehicle(testVehicle) && <VehicleSetupPreview key={testVehicle} step={previewStep} onStepChange={setPreviewStep} />}
@@ -328,7 +338,7 @@ export function RcNativeCollectionPanel({ active, mode, onCollect, onRecordingCh
         {mode === 'recordings' && !opened && (nativeRecorder.pagingAvailable ? <RecordingLibrary records={records} total={total} offset={offset} filter={filter} statuses={statuses} busy={busy} blocked={Boolean(state?.active || state?.checking)} progress={progress}
           onFilter={value => { statusRevision.current++; setOffset(0); setFilter(value); }} onPage={value => { statusRevision.current++; setOffset(value); }}
           onOpen={record => void run(async () => { setSelected(await nativeRecorder.details(record.recording_id)); setDetails(false); })} onUpload={upload} onDelete={remove} />
-          : <Text className="font-sans text-body text-secondary-foreground">Install the updated Android APK for the recording library.</Text>)}
+          : <Text className="font-sans text-body text-secondary-foreground">Install the updated mobile app for the recording library.</Text>)}
       </View>
     </KeyboardFormScrollView>
     <RecordingSavedDialog record={afterSave?.record ?? null} uploaded={afterSave?.uploaded ?? false} busy={busy}

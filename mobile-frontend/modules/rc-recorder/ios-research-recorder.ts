@@ -21,6 +21,24 @@ export const iosResearchStatusSchema = z.object({
 export type IosSavedRecording = z.infer<typeof iosSavedRecordingSchema>;
 export type IosResearchStatus = z.infer<typeof iosResearchStatusSchema>;
 export default requireOptionalNativeModule<{
+  modelRegistryVersion?(): number;
+  newIdentity(): string;
+  hash(value: string): Promise<string>;
+  driveStartIdentity(config: string): Promise<string>;
+  clearDriveStartIdentity(): Promise<void>;
+  startResearchMonitoring(config: string): Promise<void>;
+  configureDriveUpload(config: string): Promise<void>;
+  driveUploadStatus(): Promise<string>;
+  readLibrary(): Promise<string>;
+  saveLibrary(value: string): Promise<void>;
+  metadata(id: string): Promise<string>;
+  saveMetadata(id: string, value: string): Promise<void>;
+  stageCollection(value: string): Promise<void>;
+  exportManifest(id: string): Promise<string>;
+  exportChunk(id: string, channel: string, index: number): Promise<string>;
+  collectionCheck(mount: string): Promise<string>;
+  checkStatus(): Promise<string>;
+  cancelCheck(): Promise<void>;
   unlock(owner: string, seconds: number): Promise<string>;
   start(consent: boolean, gpsConsent: boolean): Promise<string>;
   status(): Promise<string>;

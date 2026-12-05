@@ -27,7 +27,7 @@ struct IosRecordingManifest: Codable {
   var hashes = [String: String]()
 }
 
-// No original rows cross the native/JS boundary. The library receives summaries.
+// The library receives summaries. Explicit transfer separately exports bounded authenticated frames.
 struct IosSavedRecording: Codable {
   let id: String
   let started_at: String?
@@ -243,7 +243,7 @@ final class IosRecordingWriter {
     }
     try journal(IosRecordingEvent(kind: reason, elapsed_ns: String(receipt)))
     try checkpoint(receipt: receipt)
-    manifest.state = reason == "completed" ? "completed" : "stopped"
+    manifest.state = reason == "completed" ? "completed" : reason == "user_stopped" ? "stopped" : "interrupted"
     manifest.stop_reason = reason; manifest.ended_at = date
     try store.save(manifest)
   }

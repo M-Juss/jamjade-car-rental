@@ -56,6 +56,7 @@ class VehicleRequest extends BaseFormRequest
 
         $rules = [
             'name' => [$formFieldRequirement, 'string', 'max:160', 'regex:'.ValidationPatterns::VEHICLE_TEXT],
+            'vehicle_type' => [$formFieldRequirement, 'string', 'max:40'],
             'brand' => [$formFieldRequirement, 'string', 'max:80', 'regex:'.ValidationPatterns::VEHICLE_TEXT],
             'model' => [$formFieldRequirement, 'string', 'max:120', 'regex:'.ValidationPatterns::VEHICLE_TEXT],
             'plate_number' => [$formFieldRequirement, 'string', 'max:32', 'regex:'.ValidationPatterns::PLATE_NUMBER, $plateNumberUnique],

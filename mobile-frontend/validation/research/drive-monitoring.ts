@@ -3,6 +3,7 @@ import { z } from 'zod';
 const finiteNumber = z.number().finite();
 
 export const startDriveMonitoringSchema = z.object({
+  model_contract_version: z.literal('rc-model-registry-v1').optional(),
   client_session_id: z.uuid(),
   reference_run_id: z.uuid(),
   research_session_id: z.uuid(),

@@ -688,3 +688,27 @@ week boundaries across years, leap-year month and year selections. The full
 backend suite passed 1,532 tests (9,883 assertions); two web service checks, lint,
 TypeScript and `git diff --check` passed. Scoped Pint passes; full Pint retains
 the previously documented unrelated migration formatting failure.
+
+
+## Dashboard operations and attention columns — 2026-12-04
+
+Today's pickups and returns now appears above Needs attention. Both cards retain
+the existing Card, Badge and clickable booking links, with labeled columns on
+wide screens and stacked records on phones. Pickup rows keep time, action,
+vehicle/plate, customer/booking code, location and rental/Driver details.
+Attention rows keep booking, vehicle, customer, attention status, overdue
+duration and upcoming-pickup warning. Empty states, totals, View All, View
+bookings and existing permissions/data contracts remain unchanged.
+
+Web lint, TypeScript and production build passed. Actual dashboard components
+were previewed with five synthetic records at desktop and phone widths; the
+390px preview did not overflow horizontally. Live authenticated interaction and
+production deployment remain separate checks.
+
+
+## Sidebar groups — 2026-12-04
+
+Management and Model Development start closed in the shared sidebar navigation.
+Their existing expand/collapse controls, active-route highlighting, permissions,
+and compact-sidebar expansion behavior remain. Web lint, TypeScript, production
+build and `git diff --check` passed; authenticated browser testing remains pending.

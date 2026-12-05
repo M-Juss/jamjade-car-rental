@@ -11,8 +11,8 @@ import { ResearchState } from "./ResearchState";
 import { useReviewTimeline } from './ReviewTimelineContext';
 
 /** One bounded original-window loader shared by inspection and reference preparation. */
-export function NativeSignalWindow({ record, channels, children }: {
-  record: NativeRecording; channels: NativeChannel[];
+export function NativeSignalWindow({ record, channels, children, canonical = false }: {
+  record: NativeRecording; channels: NativeChannel[]; canonical?: boolean;
   children: (windows: NativeWindow[], bounds: ReferenceRange) => ReactNode;
 }) {
   const shared = useReviewTimeline();
@@ -21,7 +21,7 @@ export function NativeSignalWindow({ record, channels, children }: {
   const windowSize = shared?.windowSize ?? localSize, setWindowSize = shared?.setWindowSize ?? setLocalSize;
   const [revision, setRevision] = useState(0);
   const end = Math.min(record.duration_ms, start + windowSize);
-  const requestKey = `${record.id}:${channels.join(",")}:${start}:${end}:${revision}`;
+  const requestKey = `${record.id}:${canonical}:${channels.join(",")}:${start}:${end}:${revision}`;
   const [result, setResult] = useState<{ key: string; windows: NativeWindow[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -29,7 +29,7 @@ export function NativeSignalWindow({ record, channels, children }: {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true); setError(null);
-      const results = await Promise.allSettled(channels.map(channel => getNativeWindow(record.id, channel, start, end, controller.signal)));
+      const results = await Promise.allSettled(channels.map(channel => getNativeWindow(record.id, channel, start, end, controller.signal, canonical ? "canonical" : "original")));
       if (controller.signal.aborted) return;
       const failed = results.find(item => item.status === "rejected");
       if (failed?.status === "rejected") setError(failed.reason);
@@ -37,7 +37,7 @@ export function NativeSignalWindow({ record, channels, children }: {
       setLoading(false);
     }, 0);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [record.id, channels, start, end, requestKey]);
+  }, [record.id, channels, start, end, requestKey, canonical]);
   const pending = loading || (!error && result?.key !== requestKey);
   return <div className="space-y-4">
     {(record.duration_ms > 30000 || Boolean(error)) && <div className="flex flex-wrap items-center justify-between gap-3">

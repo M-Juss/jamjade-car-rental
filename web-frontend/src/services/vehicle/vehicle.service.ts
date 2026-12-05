@@ -26,6 +26,7 @@ function toVehicleFormData(payload: CreateVehicleRequestPayload) {
   appendIfPresent(formData, "plate_number", payload.plate_number);
   appendIfPresent(formData, "description", payload.description);
   appendIfPresent(formData, "price_per_day", payload.price_per_day);
+  appendIfPresent(formData, "vehicle_type", payload.vehicle_type);
   appendIfPresent(formData, "seats", payload.seats);
   appendIfPresent(formData, "color", payload.color);
   appendIfPresent(formData, "transmission", payload.transmission);

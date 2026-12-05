@@ -40,6 +40,7 @@ const vehicleImageSchema = z
 export const vehicleStatusSchema = z.enum(["available", "unavailable", "maintenance"]);
 
 const vehicleDetailsSchema = z.object({
+  vehicle_type: requiredText.max(40, "Maximum 40 characters only."),
   name: requiredText.max(160, "Maximum 160 characters only.").regex(vehicleTextPattern, "Use letters, numbers, spaces, or common vehicle-name punctuation."),
   brand: requiredText.max(80, "Maximum 80 characters only.").regex(vehicleTextPattern, "Enter a valid vehicle brand."),
   model: requiredText.max(120, "Maximum 120 characters only.").regex(vehicleTextPattern, "Use letters, numbers, spaces, or common model punctuation."),

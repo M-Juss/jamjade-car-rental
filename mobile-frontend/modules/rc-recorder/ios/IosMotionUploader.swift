@@ -27,13 +27,13 @@ private final class IosMotionResponse: NSObject, URLSessionDataDelegate {
 }
 
 enum IosMotionAcknowledgment {
-  static func accepts(data: Data?, status: Int, batch: IosMotionBatch?, session: String) -> Bool {
+  static func accepts(data: Data?, status: Int, batch: IosMotionBatch?, session: String, expectedModel: String = "4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18") -> Bool {
     guard (200..<300).contains(status), let data, data.count <= 65_536,
       let response = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], response["success"] as? Bool == true,
       let value = response["data"] as? [String: Any] else { return false }
     guard let batch else { return value["id"] as? String == session && value["status"] as? String == "stopped" }
     guard value["version"] as? String == "rc-demo-inference-v1",
-      value["model_sha256"] as? String == "4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18",
+      value["model_sha256"] as? String == expectedModel,
       let predictions = value["predictions"] as? [[String: Any]], predictions.count == batch.payload.windows.count else { return false }
     return zip(predictions, batch.payload.windows).allSatisfy { $0.0["id"] as? String == $0.1.id }
   }
@@ -96,7 +96,7 @@ final class IosMotionUploader {
       self.actor.async {
         guard current == self.generation else { return }
         self.task = nil; self.session = nil
-        if IosMotionAcknowledgment.accepts(data: data, status: status, batch: batch, session: destination.session_id) {
+        if IosMotionAcknowledgment.accepts(data: data, status: status, batch: batch, session: destination.session_id, expectedModel: destination.model_sha256 ?? "4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18") {
           do {
             if let batch { try self.acknowledge(destination.session_id, batch.payload.client_batch_id) }
             else { try self.complete(destination.session_id); self.stop(); return }

@@ -48,7 +48,7 @@ it('creates edits and deletes an unused option with duplicate validation', funct
         ->assertOk()->assertJsonPath('data.key', $key);
     $this->deleteJson("/admin/vehicle-configuration/{$id}")->assertOk();
     $this->assertDatabaseMissing('vehicle_configuration_options', ['id' => $id]);
-})->with(['brand', 'feature', 'transmission', 'fuel_type', 'exterior', 'interior', 'equipment']);
+})->with(['brand', 'vehicle_type', 'feature', 'transmission', 'fuel_type', 'exterior', 'interior', 'equipment']);
 
 it('validates section length retired features and active state', function () {
     $this->actingAs(configurationAdmin());
@@ -141,4 +141,16 @@ it('snapshots new labels while retaining historical labels and deactivating used
     expect($initial->items()->where('item_key', 'tire')->value('item_label'))->toBe('Tire');
     $next = app(VehicleInspectionService::class)->updateCurrentCondition($vehicle, vehicleConditionPayload(), 'issue_discovered', null, $admin);
     expect($next->items()->where('item_key', 'tire')->exists())->toBeFalse();
+});
+
+it('seeds configurable vehicle types without inventing types for legacy vehicles', function () {
+    expect(VehicleConfigurationOption::where('section', 'vehicle_type')->where('is_active', true)->orderBy('id')->pluck('name')->all())->toBe(['Sedan', 'SUV', 'Van']);
+    $vehicle = availableVehicle(['vehicle_type' => 'SUV']);
+    $type = VehicleConfigurationOption::where('section', 'vehicle_type')->where('name', 'SUV')->firstOrFail();
+    $this->actingAs(configurationAdmin())->deleteJson("/admin/vehicle-configuration/{$type->id}")->assertOk();
+    expect($vehicle->fresh()->vehicle_type)->toBe('SUV');
+    verifiedOwnerWrite($this, 'PUT', "/admin/vehicles/{$vehicle->id}", ['vehicle_type' => 'SUV'])->assertOk()->assertJsonPath('data.vehicleType', 'SUV');
+    $legacy = availableVehicle(['vehicle_type' => null]);
+    $this->getJson("/admin/vehicles/{$legacy->id}")->assertOk()->assertJsonPath('data.vehicleType', null);
+    $this->putJson("/admin/vehicles/{$legacy->id}", ['vehicle_type' => 'SUV'])->assertUnprocessable()->assertJsonValidationErrors('vehicle_type');
 });

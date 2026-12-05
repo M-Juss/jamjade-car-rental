@@ -14,7 +14,7 @@ class RcNativeWindowRequest extends BaseFormRequest
 
     public function rules(): array
     {
-        return ['channel' => ['required', 'in:accelerometer,gyroscope,gravity,linear_acceleration,rotation_vector'],
+        return ['signal_space' => ['sometimes', 'in:original,canonical'], 'channel' => ['required', 'in:accelerometer,gyroscope,gravity,linear_acceleration,rotation_vector,device_motion'],
             'start_ms' => ['required', 'numeric', 'min:0', 'max:86400000'],
             'end_ms' => ['required', 'numeric', 'gt:start_ms', 'max:86400000']];
     }

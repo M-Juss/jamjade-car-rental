@@ -7,6 +7,7 @@ use App\Http\Requests\Research\StoreRcCollectionContextRequest;
 use App\Http\Requests\Research\StoreRcObservationRequest;
 use App\Http\Resources\RcCollectionStatusResource;
 use App\Models\RcNativeRecording;
+use App\Models\VehicleConfigurationOption;
 use App\Services\RcCollectionService;
 use App\Services\RcNativeResearchService;
 use App\Traits\ApiResponseTrait;
@@ -17,6 +18,12 @@ class RcCollectionController extends Controller
     use ApiResponseTrait;
 
     public function __construct(private RcCollectionService $collection, private RcNativeResearchService $research) {}
+
+    public function vehicleTypes()
+    {
+        return $this->success('Vehicle types fetched.', VehicleConfigurationOption::query()
+            ->where('section', 'vehicle_type')->where('is_active', true)->orderBy('id')->limit(500)->get(['key', 'name'])->toArray())->header('Cache-Control', 'private, no-store');
+    }
 
     public function catalog()
     {

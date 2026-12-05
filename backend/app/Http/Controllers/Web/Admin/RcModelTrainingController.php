@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Http\Controllers\Web\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Research\ActivateRcModelRequest;
+use App\Http\Requests\Research\ListRcNativeRecordingsRequest;
+use App\Http\Requests\Research\TrainRcModelRequest;
+use App\Http\Resources\RcModelVersionResource;
+use App\Http\Resources\RcNativeRecordingResource;
+use App\Models\RcModelVersion;
+use App\Services\RcModelDatasetService;
+use App\Services\RcModelRegistry;
+use App\Services\RcModelTrainingService;
+use App\Services\RcResearchAccessService;
+use App\Traits\ApiResponseTrait;
+use Illuminate\Http\Request;
+
+class RcModelTrainingController extends Controller
+{
+    use ApiResponseTrait;
+
+    private function enabled(): void
+    {
+        abort_unless(app(RcResearchAccessService::class)->enabled(), 403, 'RC research is unavailable.');
+    }
+
+    public function index(Request $request, RcModelRegistry $registry, RcModelTrainingService $training)
+    {
+        $this->enabled();
+
+        return $this->success('RC model versions fetched.', ['active' => $registry->state(), 'training_available' => $training->available(),
+            'versions' => RcModelVersionResource::collection(RcModelVersion::where('user_id', $request->user()->id)->latest()->limit(100)->get())])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function recordings(ListRcNativeRecordingsRequest $request, RcModelDatasetService $datasets)
+    {
+        $this->enabled();
+
+        return $this->paginated('Reviewed RC recordings fetched.', $datasets->eligible($request->user())->withCount('chunks')->latest('started_at')->orderByDesc('id')
+            ->paginate((int) $request->validated('per_page', 10)), RcNativeRecordingResource::class)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function store(TrainRcModelRequest $request, RcModelTrainingService $training)
+    {
+        $this->enabled();
+
+        return $this->success('Training queued.', new RcModelVersionResource($training->request($request->user(), $request->validated())))->setStatusCode(202);
+    }
+
+    public function activate(ActivateRcModelRequest $request, RcModelRegistry $registry)
+    {
+        $this->enabled();
+
+        return $this->success('Model activated for future sessions.', $registry->activate($request->user(), $request->validated()));
+    }
+}

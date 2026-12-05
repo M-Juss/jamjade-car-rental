@@ -6,7 +6,7 @@ import type { NativeRecordingInput } from '@/validation/research/native-recorder
 import { ApiError } from '@/services/http';
 
 export async function startDriveMonitoring(ownerId: number, values: NativeRecordingInput, researchSessionId: string, mountVersionId: string) {
-  if (!module?.driveStartIdentity || !module.startDriveMonitoring) throw new NativeRecorderError('Install the updated JamJade APK for Drive Monitoring.');
+  if (!module?.driveStartIdentity || !module.startDriveMonitoring) throw new NativeRecorderError('Install the updated JamJade app for Drive Monitoring.');
   await nativeRecorder.authorize(ownerId);
   const transfer = await getDriveMonitoringTransferStatus();
   if (transfer.unfinished_sessions.length || transfer.finishing) throw new NativeRecorderError('Finish the pending monitoring transfer first.');
@@ -19,6 +19,7 @@ export async function startDriveMonitoring(ownerId: number, values: NativeRecord
   const clientSessionId = await module.driveStartIdentity(JSON.stringify(context));
   // A lost response keeps the same durable client identity for the next explicit attempt.
   const session = await openDriveMonitoringSession({ ...context, client_session_id: clientSessionId,
+    model_contract_version: module.modelRegistryVersion?.() === 1 ? 'rc-model-registry-v1' : undefined,
     consent_version: 'drive-monitoring-v1', consent: true, same_mount_confirmed: true });
   if (session.status !== 'active') {
     await module.clearDriveStartIdentity?.();

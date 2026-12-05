@@ -10,6 +10,19 @@ The [roadmap](project-status-and-roadmap.md) owns project status. The
 [central telematics guide](telematics-master-plan.md) owns detailed RC workflows,
 processing methods, contracts, experiments, evidence, and the AI delivery plan.
 
+## RC model versioning — 2026-12-05
+
+Laravel now owns a versioned RC model registry and immutable training selections.
+An explicit web Admin action queues a candidate; the project-local
+`rc:models:work` Artisan worker uses pinned `backend/ml/.venv` Python/scikit-learn,
+exports an encrypted private JSON forest, and checks PHP prediction parity.
+Session-grouped validation precedes separate activation/rollback. Active-session
+model hashes remain fixed. Updated Kotlin/Swift uploaders accept that pinned hash;
+older clients retain baseline behavior. No model weights move into either frontend.
+This adds no global server service or external training provider. Real-car vehicle
+types are configurable metadata/setup previews; booked vehicles continue using the
+RC demo. See the [central contract](telematics-master-plan.md#rc-model-versions-and-real-vehicle-preparation--2026-12-05).
+
 ## Application architecture
 
 JamJade has three independently managed applications in one repository. Both
@@ -38,19 +51,13 @@ native authentication session with order-bound callback verification. Android
 keeps Google Maps and Custom Tabs. No packages were added. Rental GPS now uses
 the existing Expo location/task APIs on both platforms, with iOS Always access,
 system location visibility and explicit consent/session cleanup; physical iOS
-acceptance remains pending. Full collection/upload, rental recording and calibration remain Android
-implementations; Laravel's native
-recording protocol still identifies Android sources. Full physical parity
-remains pending. The local recorder package also contains a separate iOS Swift/
-Core Motion diagnostic module for explicit, bounded sensor timing checks. It
-returns in-memory counts/gaps only and does not expose the recording module or
-upload originals. Diagnostic v2 uses a continuous clock for elapsed time, expiry
-and callback gaps, keeping sensor timestamps separate so system sleep is included.
-Diagnostic v3 adds a separately consented Core Location mode alongside motion,
-with native background-location visibility, a bounded lifetime, and count/accuracy
-summaries only. It has no coordinates, rental API calls, trip creation or upload.
-The Admin iOS research screen owns that experimental check;
-see the [native boundary](telematics-master-plan.md#bounded-ios-motion-feasibility-check--2026-12-01).
+acceptance is recorded in the platform guide. The current Admin research parity
+implementation shares Collect/Recordings across Android and iOS. Core Motion
+originals retain protocol 3 and native units; Laravel validates, encrypts and verifies
+their explicit chunk uploads alongside unchanged Android protocol 2. Web inspection
+retains source provenance; explicit canonical preparation feeds the existing model.
+The bounded summary-only diagnostic remains a separate engineering capability.
+See the [Admin research contract](telematics-master-plan.md#shared-admin-research-parity--2026-12-05).
 The first ARM64 native simulator
 Release build passed and rendered the public welcome screen in the
 iOS 18.4 simulator with bundled JavaScript/assets, Xcode 16.3 and macOS 15.2;
@@ -72,16 +79,12 @@ conversion feeds the same ordered 35 features and pinned Laravel forest; private
 CryptoKit/Keychain feature queues and ephemeral URLSession handle transfer. Android
 protocols remain unchanged. Backend rollout and physical acceptance remain pending;
 see the [shared iOS contract](telematics-master-plan.md#shared-ios-calibration-and-existing-model-integration--2026-12-02).
-The standalone Admin recording entry has been removed; its retained native storage
-code preserves any existing local originals.
-
-The earlier iOS Admin local recorder uses Swift Core Motion, CryptoKit AES-GCM,
-private backup-excluded files and owner-specific Keychain keys. It retains original
-iOS measurements under a distinct local protocol, marks timing/segment breaks and
-recovers authenticated prefixes without automatic resume. It uses the existing
-owner-bound research lease read; Android ingestion, rental calibration and model
-contracts remain unchanged. This pilot has no upload or web-inspection path; see
-the [iOS local recording boundary](telematics-master-plan.md#ios-local-recording-pilot-originals-gaps-and-encrypted-recovery--2026-12-02).
+Admin research now uses the same screens and service interface on both platforms.
+`ios-collection-recorder.ts` adapts the shared UI to encrypted Swift storage,
+preflight checks, session/mount bindings, explicit originals transfer and native
+feature queues. Core Motion originals remain separate from their canonical
+processing representation. Physical research acceptance and the iPhone recorder's
+experimental duration limit remain; see the central contract linked above.
 
 Rental setup is a separate server-owned flow: six device checks followed by
 stationary and forward reference captures, then explicit authorized release. Owner/Staff can release both rental types; the current assigned Driver can also release an arrived, eligible With Assigned Driver rental. The captures
@@ -104,7 +107,7 @@ for runtime behavior, source paths and verification limits.
 | Management report exports | `ReportAnalyticsService` owns scoped aggregates and record queries. `ReportCsvExportService` streams one sectioned CSV for all permitted report tabs, with summaries, chart data and all matching records. Next.js requests the selected period/filters through its report service. | [Combined CSV](web-ui-refinement.md#combined-report-csv--2026-11-25) |
 | Mobile frontend | Expo Router composes shared screens; Android is maintained and iOS foundation code is experimental. Domain services isolate API calls/device behavior; the secure-storage abstraction persists authentication tokens. | [Routes](../mobile-frontend/app), [services](../mobile-frontend/services), [token storage](../mobile-frontend/services/http/auth-storage.ts) |
 | Native RC recorder | A local Expo module bridges TypeScript to Kotlin. An Android foreground service and SensorManager collect original streams into encrypted local files. Explicit upload transfers them to Laravel. | [TypeScript adapter](../mobile-frontend/services/telematics/native-recorder.ts), [Kotlin implementation](../mobile-frontend/modules/rc-recorder/android/src/main/java/com/jamjade/rcrecorder) |
-| iOS local recording pilot | A separate Swift/Core Motion module stores encrypted protocol-3 originals with CryptoKit, owner-bound Keychain keys and interrupted-prefix recovery. No upload, accepted calibration or inference. | [Native implementation](../mobile-frontend/modules/rc-recorder/ios), [service](../mobile-frontend/services/telematics/ios-research-recorder.ts) |
+| iOS Admin research | Shared collection UI backed by Swift/Core Motion protocol-3 originals, encrypted metadata/recovery, explicit chunk upload, source-aware Laravel/web processing and the existing feature/model pipeline. Physical acceptance remains pending. | [Native implementation](../mobile-frontend/modules/rc-recorder/ios), [shared adapter](../mobile-frontend/modules/rc-recorder/ios-collection-recorder.ts) |
 
 Android PayPal checkout uses the installed `expo-web-browser` Custom Tabs API
 through [`paypal-browser.ts`](../mobile-frontend/services/payments/paypal-browser.ts),

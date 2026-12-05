@@ -1,6 +1,6 @@
 # Vehicle configuration
 
-Vehicle Management → Configure is an Owner-only shared option library. Its seven cards are Brands, Features, Transmissions, Fuel Types, Exterior Checklist, Interior Checklist, and Equipment / Tools. Each card opens its own option list directly. Checklist items stay within the three fixed inspection groups. Status values, body panels, issue types, fuel-level scale, and individual vehicle fields remain outside this library.
+Vehicle Management → Configure is an Owner-only shared option library. Its eight cards are Vehicle Types, Brands, Features, Transmissions, Fuel Types, Exterior Checklist, Interior Checklist, and Equipment / Tools. Each card opens its own option list directly. Checklist items stay within the three fixed inspection groups. Status values, body panels, issue types, fuel-level scale, and individual vehicle fields remain outside this library.
 
 ## Management contract
 
@@ -20,7 +20,7 @@ The additive migration seeds existing defaults and imports distinct existing fle
 
 Vehicles and public/mobile resources retain their established string fields and feature arrays. Renaming a library option changes future choices, not already saved vehicles. Previous catalog names are retained internally only to identify usage and prevent another option from claiming the same historical value.
 
-An existing vehicle may retain its own retired brand, transmission, fuel type, or features while editing. A new vehicle or another vehicle cannot newly select those retired values. Laravel validates these rules again inside the vehicle transaction. Mobile catalog display and filters continue reading the saved vehicle values; management configuration and private inspection information are not exposed through mobile resources.
+An existing vehicle may retain its own retired vehicle type, brand, transmission, fuel type, or features while editing. A new vehicle or another vehicle cannot newly select those retired values. Laravel validates these rules again inside the vehicle transaction. Mobile catalog display and filters continue reading the saved vehicle values; management configuration and private inspection information are not exposed through mobile resources.
 
 ## Inspection templates and history
 
@@ -34,4 +34,29 @@ The web form keeps the definition it loaded alongside its answers so labels do n
 
 ## Verification
 
-Regression tests cover Admin/Staff boundaries, all seven option sections, duplicate/length validation, excluded features, rename/deactivation history, retained vehicle values, direct service validation, the last-active-option rule, stale/missing/unanswered checklist responses, and immutable labels. Existing inspection and rental lifecycle tests remain applicable. Browser checks use temporary options and do not create or finalize real vehicle inspections.
+Regression tests cover Admin/Staff boundaries, all eight option sections, duplicate/length validation, excluded features, rename/deactivation history, retained vehicle values, direct service validation, the last-active-option rule, stale/missing/unanswered checklist responses, and immutable labels. Existing inspection and rental lifecycle tests remain applicable. Browser checks use temporary options and do not create or finalize real vehicle inspections.
+
+## Vehicle types — 2026-12-05
+
+Migration `2026_12_05_000002_add_vehicle_types.php` adds nullable
+`vehicles.vehicle_type` and seeds Sedan, SUV and Van in the existing option
+library. New vehicles require an active configured type; existing vehicles remain
+unclassified until edited. No migration guesses their type from name, seats or
+model. Owner Configure can add/rename/deactivate types using the existing stable
+keys and saved-name preservation rules. Saving a vehicle keeps historical values
+under the same rules as brand/transmission; other vehicles cannot newly select a
+retired value. Type changes do not affect rental pricing, eligibility or seats.
+
+Laravel `VehicleRequest`, `VehicleConfigurationService`, `VehicleService` and
+`VehicleResource` own validation/storage and the response `vehicleType`.
+The web vehicle schemas, service mapping and Create/Edit forms use
+`vehicle_type` on writes. Mobile vehicle types preserve nullable legacy values.
+Admin research reads only active type keys/names from
+`GET /api/mobile/rc-research/vehicle-types`; it receives no fleet or customer
+information. RC stays the only recording choice. Real vehicle types are setup
+previews; see the [central research contract](telematics-master-plan.md#rc-model-versions-and-real-vehicle-preparation--2026-12-05).
+
+Focused vehicle/configuration checks passed, including all eight sections,
+required new-vehicle types, legacy null values and retired-type preservation.
+Web/mobile lint and TypeScript and the Next.js production build passed in this
+increment. Hosted migration and physical mobile acceptance remain separate.

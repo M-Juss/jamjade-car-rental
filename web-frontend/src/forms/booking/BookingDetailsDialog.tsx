@@ -17,7 +17,6 @@ import { ReturnFollowUpForm } from "./ReturnFollowUpForm";
 import { LateReturnSummary } from "@/modules/management/bookings/components/LateReturnSummary";
 import { BookingMonitoringZones } from "@/modules/management/bookings/components/BookingMonitoringZones";
 import { BookingPaymentBreakdown } from "@/modules/management/bookings/components/BookingPaymentBreakdown";
-import Link from "next/link";
 import { useManagementSession } from "@/modules/management/shell/context/ManagementSessionProvider";
 import { ReturnChargeCards, type ReturnChargeActions } from "@/modules/management/bookings/components/ReturnChargeCards";
 import { formatPhilippinePeso } from "@/lib/formatters/currency";
@@ -90,7 +89,7 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
   initialTab?: "overview" | "payment"; onPaymentReceived?: () => void;
   open: boolean; onOpenChange: (open: boolean) => void; booking: BookingRecord; onContinue: (booking: BookingRecord) => void; showDocuments: boolean; isContinuing?: boolean;
 }) {
-  const { user, portal } = useManagementSession();
+  const { user } = useManagementSession();
   const [details, setDetails] = useState<BookingRecord | null>(null);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -123,7 +122,6 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
   const close = () => { setCashPayment(null); setRefundAction(null); setResolveOpen(false); setFollowUpOpen(false); setStage(null); setDetails(null); setError(false); onOpenChange(false); };
   const currentDetails = details?.backendId === bookingId ? details : null;
   const hasDocumentsTab = showDocuments && currentDetails?.driverOption === "self_drive";
-  const hasAnalysisTab = currentDetails?.statusKey === "completed" && user?.permissions?.includes("view fleet tracker");
   const showRentalMonitoring = !showDocuments && currentDetails?.driverOption === "self_drive" &&
     (Boolean(currentDetails.monitoringZones?.length) || Boolean(currentDetails.geofenceActivity?.length));
   const nextAction = currentDetails ? nextBookingAction(currentDetails) : null;
@@ -176,7 +174,6 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
           <TabsList aria-label="Booking details">
             <TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="rental">Rental</TabsTrigger><TabsTrigger value="payment">Payment</TabsTrigger>
             {hasDocumentsTab ? <TabsTrigger value="documents" aria-label="Documents"><span className="sm:hidden">Docs</span><span className="hidden sm:inline">Documents</span></TabsTrigger> : null}
-            {hasAnalysisTab ? <TabsTrigger value="analysis" aria-label="Driving Analysis"><span className="sm:hidden">Analysis</span><span className="hidden sm:inline">Driving Analysis</span></TabsTrigger> : null}
           </TabsList>
         </div>
         <TabsContent value="overview" className="min-h-0 flex-auto overflow-y-auto overscroll-contain"><div className="space-y-4 p-4 sm:p-6">
@@ -255,9 +252,6 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
           </div></Section>
           <BookingMonitoringZones booking={currentDetails} onUpdated={setDetails} />
         </div></TabsContent> : null}
-        {hasAnalysisTab ? <TabsContent value="analysis" className="min-h-0 flex-auto overflow-y-auto overscroll-contain">
-          <div className="p-4 sm:p-6"><Button asChild><Link href={`/${portal}/driving-analysis?booking=${bookingId}`}>Open Driving Analysis</Link></Button></div>
-        </TabsContent> : null}
       </Tabs> : null}
     <BookingDialogFooter>
       <Button type="button" variant="outline" onClick={close}>Close</Button>

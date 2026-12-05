@@ -89,8 +89,9 @@ the root guide before changing a cross-application contract.
 
 The shared iOS rental/calibration selector uses `JamJadeIosMotionRuntime` with
 protocol 5 and `ios_core_motion_canonical_v1`; Android protocols 4/2 are unchanged.
-Reuse the existing pinned 35-feature model and Customer/Driver screens. Do not
-restore a standalone iPhone recording workflow or request new training collection.
+Reuse the existing pinned 35-feature model and Customer/Driver screens. Use the shared
+Collect/Recordings workflow for the explicitly authorized iOS Admin research parity
+target (2026-12-05). Do not create a second iPhone UI or request new training collection.
 The old native local-original files remain preserved. Backend rollout, physical
 axis/mount accuracy and runtime acceptance remain gates in the central guide.
 
@@ -105,8 +106,9 @@ coordinates and stops with the check; do not start it from status polling or set
 - The earlier iOS local recording pilot retains encrypted local Core Motion
   protocol-3 originals with explicit GPS + motion consent. Keep its source/units,
   separate clocks, segment/gap flags, owner lease/Keychain boundary, no-auto-resume
-  recovery and confirmed deletion intact. It has no upload, accepted calibration
-  or inference capability; never route these files into Android protocol-2 APIs.
+  recovery and confirmed deletion intact. The shared adapter now exports newly bound
+  recordings through the explicit protocol-3 upload contract; old unbound originals remain unchanged. Never disguise iOS files as Android protocol 2.
+  Accepted calibration remains separate; see the central guide for current processing/monitoring gates.
 - Current Self Drive and With Assigned Driver setup remains server-gated through
   the handover read model. Preserve the six readiness checks, two consented
   foreground calibration captures (stationary then forward reference), attempt history, operator/assignment checks,

@@ -11,12 +11,16 @@ class RcRuntimeForestService
 {
     public const SHA256 = 'cb4dbcbde174c7401b306c8edd7bd9445eedd6cae7db925c98f12c011d0fdbf1';
 
-    private ?array $forest = null;
+    private array $forests = [];
 
-    private function forest(): array
+    private function forest(?string $modelHash = null): array
     {
-        if ($this->forest !== null) {
-            return $this->forest;
+        $modelHash ??= RcDemoInferenceService::MODEL_SHA256;
+        if (isset($this->forests[$modelHash])) {
+            return $this->forests[$modelHash];
+        }
+        if ($modelHash !== RcDemoInferenceService::MODEL_SHA256) {
+            return $this->forests[$modelHash] = app(RcModelRegistry::class)->artifact($modelHash);
         }
         $path = Storage::disk('local')->path('rc-research-v2/datasets/models/pilot-split-v3-yaw-forest-v1/runtime-forest-v1.json.encrypted');
         if (! is_file($path)) {
@@ -39,15 +43,19 @@ class RcRuntimeForestService
             throw new RuntimeException('Runtime identity differs.');
         }
 
-        return $this->forest = $forest;
+        return $this->forests[$modelHash] = $forest;
     }
 
-    public function probabilities(array $rows): array
+    public function probabilities(array $rows, ?string $modelHash = null): array
+    {
+        return $this->probabilitiesWithForest($rows, $this->forest($modelHash));
+    }
+
+    public function probabilitiesWithForest(array $rows, array $forest): array
     {
         if (! array_is_list($rows) || count($rows) < 1 || count($rows) > 100) {
             throw new RuntimeException('Unsupported runtime batch.');
         }
-        $forest = $this->forest();
         $result = [];
         foreach ($rows as $row) {
             if (! array_is_list($row) || count($row) !== 35) {
@@ -110,7 +118,7 @@ class RcRuntimeForestService
             'model_sha256' => RcDemoInferenceService::MODEL_SHA256];
     }
 
-    public function predict(array $input): array
+    public function predict(array $input, ?string $modelHash = null): array
     {
         if (($input['version'] ?? null) !== 'rc-demo-inference-v1') {
             throw new RuntimeException('Runtime version differs.');
@@ -124,14 +132,15 @@ class RcRuntimeForestService
             }
             $seen[$id] = true;
         }
-        $votes = $this->probabilities(array_column($windows, 'features'));
-        $classes = $this->forest()['classes'];
+        $modelHash ??= RcDemoInferenceService::MODEL_SHA256;
+        $votes = $this->probabilities(array_column($windows, 'features'), $modelHash);
+        $classes = $this->forest($modelHash)['classes'];
         $predictions = [];
         foreach ($votes as $index => $scores) {
             $winner = array_search(max($scores), $scores, true);
             $predictions[] = ['id' => $windows[$index]['id'], 'class' => $classes[$winner], 'vote' => $scores[$winner]];
         }
 
-        return ['version' => 'rc-demo-inference-v1', 'model_sha256' => RcDemoInferenceService::MODEL_SHA256, 'predictions' => $predictions];
+        return ['version' => 'rc-demo-inference-v1', 'model_sha256' => $modelHash, 'predictions' => $predictions];
     }
 }

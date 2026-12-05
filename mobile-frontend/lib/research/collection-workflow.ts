@@ -1,11 +1,7 @@
-export const TEST_VEHICLES = [
-  { id: 'rc_pilot', label: 'RC Pilot' },
-  { id: '4_seater', label: '4-seater vehicle' },
-  { id: '7_seater', label: '7-seater vehicle' },
-  { id: '12_plus_seater', label: '12+ seater vehicle' },
-] as const;
+export type TestVehicle = 'rc_pilot' | `vehicle_type:${string}`;
+export type ResearchVehicleChoice = { id: TestVehicle; label: string };
+export const TEST_VEHICLES: ResearchVehicleChoice[] = [{ id: 'rc_pilot', label: 'RC' }];
 
-export type TestVehicle = typeof TEST_VEHICLES[number]['id'];
 export const VEHICLE_PREVIEW_STEPS = ['road', 'session', 'mount', 'review'] as const;
 export type VehiclePreviewStep = typeof VEHICLE_PREVIEW_STEPS[number];
 

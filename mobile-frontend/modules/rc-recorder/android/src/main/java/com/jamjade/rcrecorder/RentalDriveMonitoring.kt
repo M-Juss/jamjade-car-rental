@@ -119,7 +119,7 @@ internal class RentalDriveMonitoring private constructor(private val context: Co
         val sensor = manager.getDefaultSensor(type) ?: error("Motion sensor unavailable.")
         check(manager.registerListener(this, sensor, MOTION_INTERVAL_US, 0, handler))
       }
-      uploader.start(sid, input.getString("api_url"), input.getString("token"))
+      uploader.start(sid, input.getString("api_url"), input.getString("token"), false, input.optString("model_sha256", "4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18"))
       reserved = null; startConfig = null
       handler.postDelayed(tick, 1000)
     } catch (failure: Exception) { stopInternal(); cancel(reservation); throw failure }
@@ -199,7 +199,7 @@ internal class RentalDriveMonitoring private constructor(private val context: Co
     val queue = store!!.driveUploadQueue(); val sid = input.getString("session_id")
     check(DriveTransferQueue.closing(queue, sid))
     check(queue.getJSONObject("sessions").getJSONObject(sid).getString("booking") == input.getString("booking_code"))
-    uploader.start(sid, input.getString("api_url"), input.getString("token"), true)
+    uploader.start(sid, input.getString("api_url"), input.getString("token"), true, input.optString("model_sha256", "4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18"))
   }
   override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
   override fun onSensorChanged(event: SensorEvent) {

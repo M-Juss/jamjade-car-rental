@@ -14,6 +14,7 @@ class StartDriveMonitoringRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
+            'model_contract_version' => ['sometimes', 'in:rc-model-registry-v1'],
             'client_session_id' => ['required', 'uuid'],
             'reference_run_id' => ['required', 'uuid'],
             'research_session_id' => ['required', 'uuid'],

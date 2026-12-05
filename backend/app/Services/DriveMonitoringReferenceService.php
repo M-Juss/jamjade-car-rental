@@ -37,13 +37,17 @@ class DriveMonitoringReferenceService
             && ($payload['source']['manifest_sha256'] ?? null) === $record->manifest_sha256
             && ($payload['source']['chunk_inventory_sha256'] ?? null) === $manifest['chunk_inventory_sha256'], 409, 'Reference source changed.');
         $config = $payload['config'];
-        $a = $this->research->window($record, 'accelerometer', $config['start_ms'], $config['end_ms'])['events'];
-        $g = $this->research->window($record, 'gyroscope', $config['start_ms'], $config['end_ms'])['events'];
+        $a = $this->research->processingWindow($record, 'accelerometer', $config['start_ms'], $config['end_ms'])['events'];
+        $g = $this->research->processingWindow($record, 'gyroscope', $config['start_ms'], $config['end_ms'])['events'];
         $reference = $this->motion->calculate($a, $g, $manifest['started_elapsed_ns'], $config)['reference'];
         $result = [];
         foreach (['rotation_rfu', 'acceleration_mean', 'gyroscope_mean'] as $field) {
             abort_unless(RcNativeProtocol::canonical($reference[$field]) === RcNativeProtocol::canonical($payload['reference'][$field] ?? null), 409, 'Reference calculation changed.');
             $result[$field] = $reference[$field];
+        }
+
+        if ($manifest['protocol_version'] === 3) {
+            $result['sensor_source'] = 'ios_core_motion_canonical_v1';
         }
 
         return $result;

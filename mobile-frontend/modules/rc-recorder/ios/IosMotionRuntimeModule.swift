@@ -39,6 +39,7 @@ public final class IosMotionRuntimeModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("JamJadeIosMotionRuntime")
+    Function("modelRegistryVersion") { 1 }
     OnCreate { self.callbacks.maxConcurrentOperationCount = 1; self.callbacks.underlyingQueue = self.actor }
     Function("capabilities") { ["version": 1, "calibration_protocol": 5, "sensor_source": IosCanonicalMotion.source, "feature_count": 35] as [String: Any] }
     AsyncFunction("beginRentalMotion") { (seconds: Int, promise: Promise) in

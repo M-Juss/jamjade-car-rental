@@ -15,6 +15,7 @@ export type VehicleStatus = "available" | "rented" | "maintenance" | "unavailabl
 export type VehicleRecord = {
   id: string;
   name: string;
+  vehicleType?: string | null;
   brand: string;
   model?: string | null;
   plateNumber?: string | null;

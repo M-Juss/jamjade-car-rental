@@ -20,6 +20,11 @@ class RentalMotionMonitoringController extends Controller
         return $this->success('Motion monitoring fetched.', $service->state($request->user(), $booking))->header('Cache-Control', 'private, no-store');
     }
 
+    public function session(Request $request, string $booking, string $session, RentalMotionMonitoringService $service)
+    {
+        return $this->success('Motion session fetched.', new DriveMonitoringSessionResource($service->details($request->user(), $booking, $session)))->header('Cache-Control', 'private, no-store');
+    }
+
     public function start(StartRentalMotionRequest $request, string $booking, RentalMotionMonitoringService $service)
     {
         return $this->success('Motion monitoring started.', new DriveMonitoringSessionResource($service->start($request->user(), $booking, $request->validated())))->header('Cache-Control', 'private, no-store');

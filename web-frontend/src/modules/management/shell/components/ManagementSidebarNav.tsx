@@ -103,8 +103,8 @@ function ManagementSidebarNavContent({
   const managementIsActive = managementItems.some(
     (module) => pathname === module.href || pathname.startsWith(`${module.href}/`),
   );
-  const [managementOpen, setManagementOpen] = useState(true);
-  const [modelOpen, setModelOpen] = useState(true);
+  const [managementOpen, setManagementOpen] = useState(false);
+  const [modelOpen, setModelOpen] = useState(false);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);

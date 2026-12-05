@@ -6,6 +6,21 @@ private func fails(_ action: () throws -> Void) {
 }
 
 func runIosRecordingTests() throws {
+  var preflight = IosResearchPreflight(mount: UUID().uuidString.lowercased(), clock: UUID().uuidString.lowercased(),
+    consentedAt: "2026-12-05T00:00:00Z", consentNs: 1_000_000_000)
+  for index in 1...252 {
+    let now = 1_000_000_000 + UInt64(index) * 20_000_000
+    preflight.receive("accelerometer", timestamp: Double(index) * 0.02, values: [0, 0, -1], now: now)
+    preflight.receive("gyroscope", timestamp: Double(index) * 0.02, values: [0, 0, 0], now: now + 1000)
+  }
+  precondition(preflight.evidence?["result"] as? String == "inconclusive")
+  precondition(preflight.acceleration.count >= 250 && preflight.rotation.count >= 250)
+  close(preflight.acceleration.mean[2], 9.80665)
+  var moving = IosResearchPreflight(mount: UUID().uuidString.lowercased(), clock: UUID().uuidString.lowercased(),
+    consentedAt: "2026-12-05T00:00:00Z", consentNs: 1_000_000_000)
+  moving.receive("gyroscope", timestamp: 1, values: [1, 0, 0], now: 1_020_000_000)
+  precondition(moving.evidence == nil && moving.moving)
+  print("iOS preflight: five-second stable delivery, SI summaries, provisional outcome and movement reset passed.")
   let root = FileManager.default.temporaryDirectory.appendingPathComponent("jamjade-recording-tests-" + UUID().uuidString)
   try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
   defer { try? FileManager.default.removeItem(at: root) }
@@ -17,6 +32,10 @@ func runIosRecordingTests() throws {
   var rows = [Data]()
   let scan = try IosRecordingFrames.scan(file, key: key, aad: "owner/record/accelerometer") { rows.append($0) }
   precondition(scan.frames == 2 && !scan.truncated && rows == [first, second])
+  let selectedFrame = try IosRecordingFrames.readFrame(file, key: key, aad: "owner/record/accelerometer", index: 1)
+  precondition(selectedFrame == second)
+  fails { _ = try IosRecordingFrames.readFrame(file, key: key, aad: "owner/other-record/accelerometer", index: 1) }
+  fails { _ = try IosRecordingFrames.readFrame(file, key: key, aad: "owner/record/accelerometer", index: 2) }
   fails { _ = try IosRecordingFrames.scan(file, key: key, aad: "other-owner/record/accelerometer") { _ in } }
   fails { _ = try IosRecordingFrames.scan(file, key: key, aad: "owner/other-record/accelerometer") { _ in } }
   fails { _ = try IosRecordingFrames.frame(Data(repeating: 1, count: 65_537), key: key, aad: "owner", index: 0) }
@@ -68,6 +87,43 @@ func runIosRecordingTests() throws {
   precondition(verified.channels["accelerometer"]!.count == 40)
   precondition(verified.channels["accelerometer"]!.background_count == 30)
   precondition(verified.calibration_accepted == false && verified.protocol_version == 3)
+  // Shared collection metadata is encrypted; transfer inventory binds exact raw frames.
+  let sid = UUID().uuidString.lowercased(), mid = UUID().uuidString.lowercased()
+  let check: [String: Any] = ["id": UUID().uuidString.lowercased(), "clock_context_id": UUID().uuidString.lowercased()]
+  let context: [String: Any] = ["name": "Synthetic reference", "surface": "Tiles", "slope": "level", "recording_kind": "forward_reference", "mount_method": "Adjustable screw", "consent": true, "gps_consent": true]
+  let collection: [String: Any] = ["session": ["id": sid], "mount": ["id": mid], "preflight": check,
+    "protocol_code": "FR", "catalog_version": "rc-exercises-v6", "protocol_sha256": String(repeating: "a", count: 64)]
+  try store.saveMetadata(id, value: ["context": context, "collection": collection, "started_elapsed_ns": "123456789"])
+  try store.saveLibrary("{\"synthetic\":true}")
+  let library = try store.readLibrary()
+  precondition(library == "{\"synthetic\":true}")
+  let exported = try JSONSerialization.jsonObject(with: Data(store.exportManifest(id).utf8)) as! [String: Any]
+  let json = exported["manifest_json"] as! String
+  let transport = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
+  precondition(transport["protocol_version"] as? Int == 3 && transport["source"] as? String == "ios_core_motion_v3")
+  precondition(transport["sensor_origin_s"] as? Double == 100.02)
+  precondition(exported["manifest_sha256"] as? String == IosRecordingStore.hash(Data(json.utf8)))
+  let chunks = transport["chunks"] as! [[String: Any]]
+  precondition(chunks.contains { $0["channel"] as? String == "events" })
+  for chunk in chunks {
+    let payload = try store.exportChunk(id, channel: chunk["channel"] as! String, index: chunk["chunk_index"] as! Int)
+    precondition(chunk["sha256"] as? String == IosRecordingStore.hash(Data(payload.utf8)))
+    precondition(chunk["logical_bytes"] as? Int == payload.utf8.count)
+  }
+  if let fixture = ProcessInfo.processInfo.environment["JAMJADE_IOS_RESEARCH_FIXTURE"] {
+    let payloads = try chunks.map { chunk -> [String: Any] in
+      let channel = chunk["channel"] as! String, index = chunk["chunk_index"] as! Int
+      return ["channel": channel, "chunk_index": index, "payload": try store.exportChunk(id, channel: channel, index: index)]
+    }
+    try JSONSerialization.data(withJSONObject: ["manifest_json": json, "chunks": payloads]).write(to: URL(fileURLWithPath: fixture))
+  }
+  var revised = try store.metadata(id); revised["observations"] = [["revision": 1]]
+  try store.saveMetadata(id, value: revised)
+  let cached = try JSONSerialization.jsonObject(with: Data(store.exportManifest(id).utf8)) as! [String: Any]
+  precondition(cached["manifest_json"] as? String == json)
+  fails { _ = try IosRecordingStore(root: store.root, owner: "other-owner", key: key).readLibrary() }
+  print("iOS research transfer: encrypted metadata, original source/clock preservation, exact chunk hashes, journals and stable retry identity passed.")
+
   fails { try store.remove("../owner") }
   let otherOwner = try IosRecordingStore(root: store.root, owner: "other-owner", key: key)
   fails { _ = try otherOwner.read(id) }

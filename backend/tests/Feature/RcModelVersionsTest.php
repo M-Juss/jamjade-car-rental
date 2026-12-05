@@ -1,0 +1,198 @@
+<?php
+
+use App\Models\RcAnnotationRevision;
+use App\Models\RcCollectionContext;
+use App\Models\RcCollectionSession;
+use App\Models\RcModelVersion;
+use App\Models\RcMountVersion;
+use App\Models\RcNativeRecording;
+use App\Models\RcObservationRevision;
+use App\Models\RcProcessingRun;
+use App\Models\User;
+use App\Models\VehicleConfigurationOption;
+use App\Services\RcDemoInferenceService;
+use App\Services\RcModelDatasetService;
+use App\Services\RcModelRegistry;
+use App\Services\RcModelTrainingService;
+use App\Services\RcMotionProcessing;
+use App\Services\RcPilotTrainingService;
+use App\Services\RcRuntimeForestService;
+use App\Support\RcRuntimeArtifact;
+use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+uses(RefreshDatabase::class);
+
+function modelVersionFixture(User $owner, string $state = 'ready'): RcModelVersion
+{
+    $hash = hash('sha256', (string) Str::uuid());
+    $classes = RcPilotTrainingService::CLASSES_V2;
+    sort($classes);
+    $tree = ['left' => [-1], 'right' => [-1], 'feature' => [-2], 'threshold' => [-2.0], 'value' => [[1, 1, 1, 1, 1, 1, 1]]];
+    $forest = ['version' => 'rc-runtime-forest-v1', 'model_sha256' => $hash, 'feature_count' => 35, 'classes' => $classes, 'trees' => array_fill(0, 300, $tree)];
+    $id = (string) Str::uuid();
+    $path = "rc-models/$id/forest.json.encrypted";
+    $json = json_encode($forest, JSON_THROW_ON_ERROR);
+    Storage::disk('local')->put($path, Crypt::encryptString($json));
+
+    return RcModelVersion::create(['id' => $id, 'user_id' => $owner->id, 'name' => 'Synthetic RC candidate', 'state' => $state, 'selection' => [['recording_id' => (string) Str::uuid()]],
+        'recipe_sha256' => app(RcModelTrainingService::class)->recipeHash(), 'dataset_sha256' => str_repeat('b', 64), 'model_sha256' => $hash, 'runtime_sha256' => hash('sha256', $json), 'artifact_path' => $path,
+        'metrics' => ['examples' => 21, 'feature_count' => 35, 'classes' => $classes, 'validation' => ['group_count' => 3, 'folds' => 3, 'accuracy' => 0.9, 'macro_f1_fixed_seven_classes' => 0.9, 'per_class' => []]]]);
+}
+beforeEach(function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    config(['telematics.calibration_profile' => 'rc_demo']);
+    Storage::fake('local');
+    $this->admin = User::factory()->create(['is_active' => true]);
+    $this->admin->assignRole('admin');
+});
+it('keeps baseline as default and exposes no selection or artifact paths', function () {
+    modelVersionFixture($this->admin);
+    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-versions')->assertOk()->assertJsonPath('data.active.model_sha256', RcDemoInferenceService::MODEL_SHA256)
+        ->assertJsonMissingPath('data.versions.0.selection')->assertJsonMissingPath('data.versions.0.artifact_path');
+});
+it('activates verified owned versions with revision checks and restores baseline', function () {
+    $model = modelVersionFixture($this->admin);
+    $this->actingAs($this->admin, 'web');
+    $url = '/admin/rc-research/model-versions/activate';
+    $this->postJson($url, ['version_id' => $model->id, 'base_revision' => 0, 'reviewed' => true])->assertOk()->assertJsonPath('data.model_sha256', $model->model_sha256);
+    $this->postJson($url, ['version_id' => $model->id, 'base_revision' => 0, 'reviewed' => true])->assertConflict();
+    expect(app(RcRuntimeForestService::class)->predict(['version' => 'rc-demo-inference-v1', 'windows' => [['id' => 'synthetic', 'features' => array_fill(0, 35, 0)]]], $model->model_sha256)['model_sha256'])->toBe($model->model_sha256);
+    $this->mock(RcRuntimeForestService::class)->shouldReceive('probabilities')->once()->andReturn([[1, 0, 0, 0, 0, 0, 0]]);
+    $this->postJson($url, ['version_id' => null, 'base_revision' => 1, 'reviewed' => true])->assertOk()->assertJsonPath('data.model_sha256', RcDemoInferenceService::MODEL_SHA256);
+});
+it('cannot activate another account model, unfinished models, or corrupt files', function () {
+    $other = User::factory()->create(['is_active' => true]);
+    $other->assignRole('admin');
+    $foreign = modelVersionFixture($other);
+    $queued = modelVersionFixture($this->admin, 'queued');
+    $this->actingAs($this->admin, 'web');
+    $url = '/admin/rc-research/model-versions/activate';
+    foreach ([$foreign, $queued] as $m) {
+        $this->postJson($url, ['version_id' => $m->id, 'base_revision' => 0, 'reviewed' => true])->assertNotFound();
+    }
+    $model = modelVersionFixture($this->admin);
+    Storage::disk('local')->put($model->artifact_path, Crypt::encryptString('{}'));
+    $this->postJson($url, ['version_id' => $model->id, 'base_revision' => 0, 'reviewed' => true])->assertStatus(503);
+    expect(app(RcModelRegistry::class)->state()['revision'])->toBe(0);
+});
+it('keeps versions account bound and restricts model writes to technical Admin', function (string $role) {
+    $user = User::factory()->create(['is_active' => true]);
+    $user->assignRole($role);
+    $this->actingAs($user, 'web')->getJson('/admin/rc-research/model-versions')->assertForbidden();
+    $this->postJson('/admin/rc-research/model-versions', ['name' => 'Candidate', 'recording_ids' => [], 'approved' => true])->assertForbidden();
+})->with(['owner', 'staff', 'customer', 'driver']);
+it('requires training confirmation and reviewed source ids before queueing', function () {
+    $this->actingAs($this->admin, 'web')->postJson('/admin/rc-research/model-versions', ['name' => 'Candidate', 'recording_ids' => [(string) Str::uuid()], 'approved' => false])
+        ->assertUnprocessable()->assertJsonValidationErrors(['recording_ids', 'approved']);
+    $this->assertDatabaseCount('rc_model_versions', 0);
+});
+it('rejects cyclic or incompatible forest artifacts', function () {
+    $model = modelVersionFixture($this->admin);
+    $f = app(RcModelRegistry::class)->artifact($model->model_sha256);
+    $f['trees'][0]['left'][0] = 0;
+    $f['trees'][0]['right'][0] = 0;
+    expect(fn () => RcRuntimeArtifact::validate($f, $model->model_sha256))->toThrow(RuntimeException::class);
+});
+it('maps only reviewed observed or operator-reported intervals into RC targets', function () {
+    $service = app(RcModelDatasetService::class);
+    $label = ['certainty' => 'reviewed', 'source' => 'observed', 'direction' => 'forward', 'movement' => 'acceleration', 'severity' => 'harsh'];
+    expect($service->target($label))->toBe('harsh_acceleration')->and($service->target([...$label, 'source' => 'signal_review']))->toBeNull()
+        ->and($service->target([...$label, 'movement' => 'swerving', 'severity' => 'normal']))->toBe('normal_swerve');
+});
+
+it('freezes an approved selection, processes one job and does not automatically activate it', function () {
+    $ids = [(string) Str::uuid(), (string) Str::uuid(), (string) Str::uuid()];
+    $selection = array_map(fn ($id) => ['recording_id' => $id, 'session_id' => $id], $ids);
+    $examples = array_map(fn ($id) => ['id' => $id, 'group' => $id, 'target' => 'normal_motion', 'features' => array_fill(0, 35, 0)], $ids);
+    $datasets = $this->mock(RcModelDatasetService::class);
+    $datasets->shouldReceive('freeze')->once()->andReturn($selection);
+    $datasets->shouldReceive('examples')->once()->andReturn($examples);
+    $template = modelVersionFixture($this->admin);
+    $forest = app(RcModelRegistry::class)->artifact($template->model_sha256);
+    $service = Mockery::mock(RcModelTrainingService::class, [$datasets])->makePartial();
+    $service->shouldReceive('available')->andReturn(true);
+    $service->shouldReceive('train')->once()->andReturn(['forest' => $forest, 'validation' => [
+        ...$template->metrics['validation'], 'method' => 'grouped-session-cross-validation-v1'],
+        'parity' => array_map(fn ($row) => ['features' => $row['features'], 'probabilities' => array_fill(0, 7, 1 / 7)], $examples)]);
+    $model = $service->request($this->admin, ['name' => 'RC candidate', 'recording_ids' => $ids, 'approved' => true]);
+    expect($model->state)->toBe('queued');
+    expect(fn () => $service->request($this->admin, ['name' => 'Duplicate', 'recording_ids' => $ids, 'approved' => true]))->toThrow(HttpException::class);
+    expect($service->runNext())->toBeTrue()->and($service->runNext())->toBeFalse()
+        ->and($model->fresh()->state)->toBe('ready')->and($model->fresh()->metrics['examples'])->toBe(3)
+        ->and(app(RcModelRegistry::class)->state()['version_id'])->toBeNull();
+    expect(Storage::disk('local')->get($model->fresh()->artifact_path))->not->toContain('rc-runtime-forest-v1');
+});
+it('fails a changed training recipe without reading originals or replacing the active model', function () {
+    $model = modelVersionFixture($this->admin, 'queued');
+    $model->update(['recipe_sha256' => str_repeat('0', 64), 'artifact_path' => null, 'metrics' => null, 'model_sha256' => null]);
+    $this->mock(RcModelDatasetService::class)->shouldNotReceive('examples');
+    expect(app(RcModelTrainingService::class)->runNext())->toBeTrue()
+        ->and($model->fresh()->state)->toBe('failed')->and($model->fresh()->artifact_path)->toBeNull()
+        ->and(app(RcModelRegistry::class)->state()['version_id'])->toBeNull();
+});
+it('returns only active type labels to Admin research without exposing vehicles or customers', function () {
+    VehicleConfigurationOption::where('section', 'vehicle_type')->where('name', 'Van')->update(['is_active' => false]);
+    $this->withToken($this->admin->createToken('research', ['rc-research'])->plainTextToken)
+        ->getJson('/api/mobile/rc-research/vehicle-types')->assertOk()->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.name', 'Sedan')->assertJsonMissingPath('data.0.vehicle_id');
+});
+
+it('freezes exact reviewed revisions and rejects foreign, unrevised or deviated recordings', function () {
+    $ids = [];
+    foreach (range(1, 3) as $number) {
+        $sessionId = (string) Str::uuid();
+        $mountId = (string) Str::uuid();
+        RcCollectionSession::create(['id' => $sessionId, 'user_id' => $this->admin->id, 'device_profile_id' => (string) Str::uuid(), 'session_number' => $number, 'payload' => [], 'content_sha256' => str_repeat('a', 64)]);
+        RcMountVersion::create(['id' => $mountId, 'session_id' => $sessionId, 'mount_number' => 1, 'payload' => [], 'content_sha256' => str_repeat('a', 64)]);
+        $record = RcNativeRecording::create(['user_id' => $this->admin->id, 'client_recording_id' => (string) Str::uuid(), 'name' => 'Synthetic trial', 'surface' => 'Tiles', 'state' => 'verified', 'capture_state' => 'stopped', 'manifest_path' => 'synthetic', 'manifest_sha256' => str_repeat('b', 64), 'expected_chunks' => 0, 'expected_bytes' => 0, 'duration_ms' => 10000, 'started_at' => now()]);
+        RcCollectionContext::create(['recording_id' => $record->id, 'mount_id' => $mountId, 'preflight_id' => (string) Str::uuid(), 'capture_number' => 1, 'display_code' => 'S'.$number.'-FSS-R001', 'content_sha256' => str_repeat('a', 64), 'payload' => ['session' => ['id' => $sessionId, 'preset_id' => 'mn82s_roof_v1']]]);
+        RcAnnotationRevision::create(['recording_id' => $record->id, 'reviewer_id' => $this->admin->id, 'revision' => 1, 'state' => 'reviewed', 'manifest_sha256' => $record->manifest_sha256, 'fingerprint' => str_repeat('c', 64), 'intervals' => [['movement' => 'braking']], 'created_at' => now()]);
+        RcObservationRevision::create(['id' => (string) Str::uuid(), 'recording_id' => $record->id, 'user_id' => $this->admin->id, 'revision' => 1, 'content_sha256' => str_repeat('d', 64), 'payload' => ['completed_as_planned' => true, 'flags' => []], 'created_at' => now()]);
+        $reference = RcProcessingRun::create(['recording_id' => $record->id, 'version' => RcMotionProcessing::VERSION, 'cutoff_hz' => 5, 'fingerprint' => str_repeat('e', 64), 'payload_path' => 'synthetic', 'payload_sha256' => str_repeat('f', 64)]);
+        RcProcessingRun::create(['recording_id' => $record->id, 'version' => RcMotionProcessing::REUSE_VERSION, 'cutoff_hz' => 5, 'reference_run_id' => $reference->id, 'fingerprint' => str_repeat('f', 64), 'payload_path' => 'synthetic', 'payload_sha256' => str_repeat('e', 64)]);
+        $ids[] = $record->id;
+    }
+    $service = app(RcModelDatasetService::class);
+    $selection = $service->freeze($this->admin, $ids);
+    expect(count($selection))->toBe(3)->and($selection[0]['manifest_sha256'])->toBe(str_repeat('b', 64));
+    $foreign = User::factory()->create();
+    expect(fn () => $service->freeze($foreign, $ids))->toThrow(ValidationException::class);
+    $annotation = RcAnnotationRevision::where('recording_id', $ids[0])->first();
+    $annotation->replicate()->fill(['id' => (string) Str::uuid(), 'revision' => 2, 'state' => 'draft'])->save();
+    expect(fn () => $service->freeze($this->admin, $ids))->toThrow(ValidationException::class);
+    $annotation->where('recording_id', $ids[0])->where('revision', 2)->delete();
+    $observation = RcObservationRevision::where('recording_id', $ids[0])->first();
+    $observation->update(['payload' => ['completed_as_planned' => true, 'flags' => ['collision']]]);
+    expect(fn () => $service->freeze($this->admin, $ids))->toThrow(ValidationException::class);
+});
+
+it('trains a synthetic 35-feature candidate whose exported probabilities match PHP', function () {
+    $service = app(RcModelTrainingService::class);
+    if (! $service->available()) {
+        $this->markTestSkipped('The project Python environment is required.');
+    }
+    $examples = [];
+    foreach (range(1, 3) as $group) {
+        foreach (RcPilotTrainingService::CLASSES_V2 as $index => $class) {
+            foreach ([0, 1] as $repeat) {
+                $examples[] = ['id' => "$group-$index-$repeat", 'group' => "synthetic-$group", 'target' => $class,
+                    'features' => array_map(fn ($feature) => $index * 5.0 + $feature * .1 + $repeat * .01 + $group * .001, range(0, 34))];
+            }
+        }
+    }
+    $result = $service->train($examples);
+    RcRuntimeArtifact::validate($result['forest'], $result['forest']['model_sha256']);
+    $predictions = app(RcRuntimeForestService::class)->probabilitiesWithForest(array_column($examples, 'features'), $result['forest']);
+    foreach ($result['parity'] as $i => $check) {
+        foreach ($check['probabilities'] as $j => $probability) {
+            expect(abs($predictions[$i][$j] - $probability))->toBeLessThan(1e-10);
+        }
+    }
+    expect($result['validation']['group_count'])->toBe(3)->and($result['validation']['folds'])->toBe(3);
+});

@@ -7,7 +7,7 @@ type GridValue = { state: "original" | "interpolated" | "gap" | "outside"; value
 export type ProcessingRun = { id: string; recording_id: string; reference_run_id: string | null; version: string; cutoff_hz: number; fingerprint: string; created_at: string };
 export type ReferenceRunOption = { id: string; recording_id: string; recording_name: string; created_at: string; cutoff_hz: number; compatible: boolean; unavailable_reason: string | null };
 export type ProcessingDetail = { run: ProcessingRun; result: {
-  version: string; source: { recording_id: string; manifest_sha256: string; chunk_inventory_sha256: string; protocol_version: 2 };
+  version: string; source: { recording_id: string; manifest_sha256: string; chunk_inventory_sha256: string; protocol_version: 2 | 3; normalization?: "ios_core_motion_canonical_v1"; timing?: "core_motion_source_relative_v1" };
   config: ProcessingRequestValues;
   reference_origin?: { run_id: string; recording_id: string; recording_name: string; version: string; run_fingerprint: string;
     payload_sha256: string; manifest_sha256: string; chunk_inventory_sha256: string; ranges: ProcessingRunValues["ranges"];

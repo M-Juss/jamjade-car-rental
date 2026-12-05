@@ -47,6 +47,10 @@ func runMotionQueueTests() throws {
     "model_sha256": "4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18", "predictions": [["id": window.id]]]
   func response(_ value: [String: Any]) throws -> Data { try JSONSerialization.data(withJSONObject: ["success": true, "data": value]) }
   check(IosMotionAcknowledgment.accepts(data: try response(result), status: 200, batch: batch, session: session))
+  let trainedHash = String(repeating: "a", count: 64)
+  let trainedResult = result.merging(["model_sha256": trainedHash]) { _, rhs in rhs }
+  check(IosMotionAcknowledgment.accepts(data: try response(trainedResult), status: 200, batch: batch, session: session, expectedModel: trainedHash))
+  check(!IosMotionAcknowledgment.accepts(data: try response(result), status: 200, batch: batch, session: session, expectedModel: trainedHash))
   for change in [["model_sha256": "different-model"], ["predictions": [["id": "other-window"]]], ["predictions": []]] as [[String: Any]] {
     check(!IosMotionAcknowledgment.accepts(data: try response(result.merging(change) { _, rhs in rhs }), status: 200, batch: batch, session: session))
   }

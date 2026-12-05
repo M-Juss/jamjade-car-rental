@@ -142,7 +142,7 @@ function OriginalSignalChart({ window, origin, bounds, recordingId, onChannelCha
   const { selection, setSelection, cursor, setCursor } = useReviewSelection(bounds);
   const points = useMemo(() => nativeSignalPoints(window.events, origin), [window.events, origin]);
   const stats = nativeIntervalStats(points, ...selection);
-  const unit = window.channel === "gyroscope" ? "rad/s" : window.channel === "rotation_vector" ? "unitless XYZ" : "m/s²";
+  const unit = window.unit ?? (window.channel === "gyroscope" ? "rad/s" : window.channel === "rotation_vector" ? "unitless XYZ" : "m/s²");
   const channelHeading = <div className="flex min-w-0 items-center gap-2">
           <FilterSelect height="compact" value={window.channel} onValueChange={value => onChannelChange(value as NativeChannel)} ariaLabel="Original sensor channel"
             className="w-full sm:w-72" options={(["accelerometer", "gyroscope"] as NativeChannel[]).map(value => ({ value, label: value === "accelerometer" ? "Acceleration" : "Gyroscope" }))} />
@@ -171,7 +171,7 @@ function NativePreparation({ inspection, onSaved }: { inspection: NativeInspecti
   if (inspection.manifest.context.recording_kind === "maneuver_trial") return <NativeSignalWindow record={inspection.recording} channels={boundsOnlyChannels}>
     {(_, bounds) => <ReuseReferenceForm recordingId={inspection.recording.id} bounds={bounds} onSaved={onSaved} />}
   </NativeSignalWindow>;
-  return <NativeSignalWindow record={inspection.recording} channels={referenceChannels}>
+  return <NativeSignalWindow record={inspection.recording} channels={referenceChannels} canonical>
     {(windows, bounds) => inspection.manifest.context.recording_kind === "forward_reference"
       ? <ForwardReferencePreview recordingId={inspection.recording.id} acceleration={windows[0].events} gyroscope={windows[1].events}
         origin={inspection.manifest.started_elapsed_ns} bounds={bounds} onSaved={onSaved} />

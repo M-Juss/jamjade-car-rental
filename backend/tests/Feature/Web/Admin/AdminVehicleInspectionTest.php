@@ -28,6 +28,7 @@ function completeVehiclePayload(array $conditionOverrides = []): array
     return [
         'name' => 'Toyota Vios XLE',
         'brand' => 'Toyota',
+        'vehicle_type' => 'Sedan',
         'model' => 'Vios XLE',
         'plate_number' => 'INS-1234',
         'price_per_day' => 2500,

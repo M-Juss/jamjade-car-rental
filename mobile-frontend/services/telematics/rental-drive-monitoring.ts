@@ -3,6 +3,8 @@ import nativeRecorder, { assertRentalMotionBuild } from '@/modules/rc-recorder/r
 import { AppState, Platform } from 'react-native';
 import { prepareIosRentalMotion } from './ios-rental-motion-access';
 import { getRentalMotion, startRentalMotion, stopRentalMotion } from '@/services/api/rental-motion.service';
+import { z } from 'zod';
+import { apiGet } from '@/services/http';
 import { getApiAuthToken } from '@/services/http/auth-token';
 import { API_BASE_URL } from '@/services/http/config';
 export type RentalMotionStatus = {
@@ -18,7 +20,9 @@ async function transfer(owner: number, booking: string, session: string) {
   if (!token) throw new Error('Sign in again to start monitoring.');
   const url = new URL(`${API_BASE_URL}/mobile/bookings/${encodeURIComponent(booking)}/motion-monitoring/sessions/${encodeURIComponent(session)}/batches`);
   if (url.protocol !== 'https:') throw new Error('Motion monitoring requires a secure backend connection.');
-  return { owner_id: String(owner), booking_code: booking, session_id: session, api_url: url.toString(), token };
+  const model = nativeRecorder?.modelRegistryVersion?.() === 1
+    ? z.object({ model_sha256: z.string().regex(/^[a-f0-9]{64}$/) }).parse((await apiGet(`/mobile/bookings/${encodeURIComponent(booking)}/motion-monitoring/sessions/${encodeURIComponent(session)}`)).data) : {};
+  return { ...model, owner_id: String(owner), booking_code: booking, session_id: session, api_url: url.toString(), token };
 }
 export async function beginRentalDriveMonitoring(owner: number, booking: string, isCurrent: () => boolean = () => true): Promise<void> {
   assertRentalMotionBuild();
@@ -36,6 +40,7 @@ export async function beginRentalDriveMonitoring(owner: number, booking: string,
   const clientId = await nativeRecorder.rentalMonitoringPrepare(String(owner), booking);
   if (!isCurrent()) { await nativeRecorder.rentalMonitoringDiscardStart?.(); throw new Error('Monitoring start was cancelled.'); }
   const session = await startRentalMotion(booking, { client_session_id: clientId,
+    model_contract_version: nativeRecorder.modelRegistryVersion?.() === 1 ? 'rc-model-registry-v1' : undefined,
     consent_version: Platform.OS === 'ios' ? 'rental-rc-motion-ios-v1' : 'rental-rc-motion-v1', consent: true, same_mount_confirmed: true });
   if (session.status !== 'active') {
     await nativeRecorder.rentalMonitoringDiscardStart?.();

@@ -54,6 +54,7 @@ function mapVehicle(record: MobileVehicleRecord): Vehicle {
     images,
     seats: Number(record.seats),
     transmission: record.transmission,
+    vehicleType: record.vehicleType,
     fuelType: record.fuelType,
     color: record.color,
     features: record.features ?? [],

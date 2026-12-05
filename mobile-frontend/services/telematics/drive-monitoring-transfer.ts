@@ -1,4 +1,6 @@
 import nativeRecorder from '@/modules/rc-recorder';
+import { z } from 'zod';
+import { apiGet } from '@/services/http';
 import { API_BASE_URL } from '@/services/http/config';
 import { getApiAuthToken } from '@/services/http/auth-token';
 import { driveMonitoringBatchSchema, type DriveMonitoringBatch } from '@/validation/research/drive-monitoring';
@@ -23,7 +25,9 @@ export async function connectDriveMonitoringTransfer(sessionId: string): Promise
   if (apiUrl.protocol !== 'https:') {
     throw new Error('Monitoring transfer requires a secure backend connection.');
   }
-  await nativeRecorder.configureDriveUpload(JSON.stringify({ session_id: sessionId, api_url: apiUrl.toString(), token }));
+  const model = nativeRecorder.modelRegistryVersion?.() === 1
+    ? z.object({ model_sha256: z.string().regex(/^[a-f0-9]{64}$/) }).parse((await apiGet(`/mobile/rc-research/drive-monitoring/sessions/${encodeURIComponent(sessionId)}`)).data) : {};
+  await nativeRecorder.configureDriveUpload(JSON.stringify({ session_id: sessionId, api_url: apiUrl.toString(), token, ...model }));
 }
 
 export async function queueDriveMonitoringBatch(sessionId: string, input: DriveMonitoringBatch): Promise<void> {

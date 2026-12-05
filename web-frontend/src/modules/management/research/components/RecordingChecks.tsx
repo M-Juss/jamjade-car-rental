@@ -53,7 +53,8 @@ export function RecordingDetailsDialog({ inspection, annotationState }: { inspec
         ['Phone', manifest.device?.model ?? 'Not recorded'], ['RC model', manifest.context.rc_model ?? 'Not recorded'],
         ['Mount method', manifest.context.mount_method], ['Orientation', humanize(manifest.context.mount_orientation)],
         ['Setup check', review.collection ? `${humanize(review.collection.preflight_result)} · pilot only` : 'Not recorded'],
-        ['Interval labels', humanize(annotationState)], ['Source', 'Android SensorManager'], ['Coordinates', 'Android natural device axes'],
+        ['Interval labels', humanize(annotationState)], ['Source', manifest.source === 'ios_core_motion_v3' ? 'Apple Core Motion' : 'Android SensorManager'],
+        ['Coordinates', manifest.coordinate_frame === 'core_motion_device' ? 'Core Motion device axes' : 'Android natural device axes'],
       ]} />
       <details className="border-t border-border pt-3"><summary className="min-h-9 cursor-pointer text-sm font-medium">Sensor timing</summary>
         <div className="mt-2 space-y-4">{Object.entries(recording.summary ?? {}).map(([channel, stats]) => <ChannelQuality key={channel} title={humanize(channel)} stats={stats} />)}</div>

@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/bookings';
 import { locationConsentSchemaFor, type LocationConsentInput, type LocationMonitoringPolicy } from '@/validation/telematics/location-monitoring';
+import { TelematicsDisclosureSection } from './TelematicsDisclosureSection';
 
 export function DeviceSetupDisclosureDialog({ visible, resetsCalibration, monitoringPolicy, isDriver = false, offerMotion, onCancel, onContinue, onDismiss }: {
   visible: boolean;
@@ -30,14 +31,24 @@ export function DeviceSetupDisclosureDialog({ visible, resetsCalibration, monito
           <View className="border-b border-border p-card">
             <Text accessibilityRole="header" className="font-sans text-section font-semibold text-foreground">Before device setup</Text>
           </View>
-          <ScrollView className="shrink" contentContainerClassName="gap-3 p-card" showsVerticalScrollIndicator>
-            <Text className="font-sans text-body leading-6 text-foreground">Keep the vehicle parked and the phone secured in its mount. We’ll check the sensors, location and permissions.</Text>
-            <Text className="font-sans text-body leading-6 text-secondary-foreground">After the rental starts, JamJade will attempt to start GPS{offerMotion ? ' and use acceleration and rotation readings to detect driving events' : ''}. Monitoring can continue while your screen is locked and uses battery. {Platform.OS === 'ios' ? 'iOS will show a location indicator and requires Always location access for background GPS.' : 'Android will show a notification and may ask for background location access.'}</Text>
-            <Text className="font-sans text-body leading-6 text-secondary-foreground">{isDriver ? 'Authorized staff and the booking customer' : 'Authorized staff'} can see the latest location. It is cleared when the vehicle is received or within {monitoringPolicy ? monitoringPolicy.retentionHours + 1 : 'the configured number of'} hours of its last update. One location reading checks GPS during setup; setup coordinates aren’t saved.</Text>
-            {offerMotion ? <Text className="font-sans text-body leading-6 text-secondary-foreground">Motion summaries and detected driving events are sent to JamJade for staff review.{Platform.OS === 'ios' ? ' Background motion uses Always location access with a visible location indicator.' : ''}</Text> : null}
-            <Text className="font-sans text-body leading-6 text-secondary-foreground">Keep Telematics open until monitoring starts. You can pause monitoring; after an interruption, resume it manually.{offerMotion ? ' If the phone moves before release, cancel automatic monitoring and repeat calibration.' : ''}</Text>
-            {resetsCalibration ? <Text className="font-sans text-caption leading-5 text-warning">Checking setup again resets calibration progress.</Text> : null}
-            {!monitoringPolicy ? <Text accessibilityRole="alert" className="font-sans text-body text-secondary-foreground">Monitoring details are unavailable. Please try again.</Text> : null}
+          <ScrollView className="shrink" contentContainerClassName="gap-4 p-card" showsVerticalScrollIndicator>
+            <TelematicsDisclosureSection title="Prepare" items={[
+              'Park the vehicle; mount the phone securely. Setup checks sensors, location and permissions; its single GPS reading is not saved.',
+            ]} />
+            <TelematicsDisclosureSection title="Monitoring" items={[
+              `After rental start, JamJade attempts GPS${offerMotion ? ' and driving-event detection using acceleration and rotation' : ''}. Monitoring uses battery and can run with the screen locked.`,
+              Platform.OS === 'ios'
+                ? `iOS requires Always location access for background GPS${offerMotion ? ' and motion' : ''} and shows a location indicator.`
+                : 'Android shows a notification and may request background location access.',
+            ]} />
+            <TelematicsDisclosureSection title="Data and controls" items={[
+              `${isDriver ? 'Authorized staff and the booking customer' : 'Authorized staff'} see the latest location; cleared at vehicle receipt or within ${monitoringPolicy ? monitoringPolicy.retentionHours + 1 : 'the configured number of'} hours after its last update.`,
+              ...(offerMotion ? ['JamJade staff review uploaded motion summaries and driving events.'] : []),
+              'Keep Telematics open until monitoring starts. Pause anytime; resume manually after interruptions.',
+              ...(offerMotion ? ['If the phone moves before release, cancel automatic monitoring and recalibrate.'] : []),
+            ]} />
+            {resetsCalibration ? <Text className="font-sans text-caption leading-5 text-warning">Rechecking setup resets calibration.</Text> : null}
+            {!monitoringPolicy ? <Text accessibilityRole="alert" className="font-sans text-body text-secondary-foreground">Monitoring details unavailable. Try again.</Text> : null}
           </ScrollView>
           <View className="gap-3 border-t border-border p-card">
             <ActionButton label="Agree and continue" variant="primary" disabled={!visible || !monitoringPolicy} onPress={agree} />

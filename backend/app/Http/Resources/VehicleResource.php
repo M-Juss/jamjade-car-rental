@@ -58,6 +58,7 @@ class VehicleResource extends JsonResource
             'model' => $this->model,
             'pricePerDay' => (float) $this->price_per_day,
             'price' => (float) $this->price_per_day,
+            'vehicleType' => $this->vehicle_type,
             'seats' => $this->seats,
             'transmission' => $this->transmission,
             'fuelType' => $this->fuel_type,

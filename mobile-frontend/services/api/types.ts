@@ -176,6 +176,7 @@ export type MobileVehicleRecord = {
   images?: (string | null)[];
   seats: number | string;
   transmission: string;
+  vehicleType?: string | null;
   fuelType: string;
   color: string;
   features?: string[];
@@ -257,6 +258,7 @@ export type MobileBookingRecord = {
   driverType: 'Self-Drive' | "Owner's Driver";
   bookingType: 'Self-Drive' | "Owner's Driver";
   transmission: string;
+  vehicleType?: string | null;
   fuelType: string;
   seats: number;
   pricePerDay: number;

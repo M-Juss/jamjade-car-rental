@@ -6,6 +6,7 @@ import android, { type RcRecorderNative } from './index';
 type RentalNative = Pick<RcRecorderNative, 'beginRentalMotion' | 'readRentalMotion' | 'cancelRentalMotion'
   | 'rentalMonitoringPrepare' | 'rentalMonitoringStart' | 'rentalMonitoringStop' | 'rentalMonitoringLock'
   | 'rentalMonitoringStatus' | 'rentalMonitoringRecover' | 'rentalMonitoringDiscardStart' | 'rentalMonitoringDiscardCompleted'> & {
+  modelRegistryVersion?(): number;
   capabilities?(): unknown;
 };
 const ios = Platform.OS === 'ios' ? requireOptionalNativeModule<RentalNative>('JamJadeIosMotionRuntime') : null;

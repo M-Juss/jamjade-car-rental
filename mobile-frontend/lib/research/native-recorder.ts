@@ -26,7 +26,7 @@ export type NativeChannel = {
   unit: string; statistics?: NativeChannelStats;
 };
 export type NativeRecording = {
-  recording_id: string; protocol_version: 2; source: 'android_sensor_manager_v2';
+  recording_id: string; protocol_version: 2 | 3; source: 'android_sensor_manager_v2' | 'ios_core_motion_v3';
   state: 'preparing' | 'recording' | 'stopping' | 'stopped' | 'interrupted' | 'unavailable';
   started_at_utc: string | null; ended_at_utc: string | null; duration_ms: number | null;
   context: { name?: string; recording_kind?: string; surface?: string; rc_model?: string;
@@ -54,10 +54,13 @@ export const NATIVE_RECORDING_PURPOSES = [
   { value: 'forward_reference', label: 'Forward reference capture' },
 ];
 export const NATIVE_CHANNEL_LABELS: Record<string, string> = {
-  accelerometer: 'Accelerometer', gyroscope: 'Gyroscope', gravity: 'Gravity',
+  device_motion: 'Processed motion', accelerometer: 'Accelerometer', gyroscope: 'Gyroscope', gravity: 'Gravity',
   linear_acceleration: 'Linear acceleration', rotation_vector: 'Rotation vector',
 };
 export const NATIVE_END_REASONS: Record<string, string> = {
+  user_stopped: 'Stopped by operator', completed: 'Duration limit reached', runtime_lost: 'Recording interrupted',
+  location_error: 'Location access interrupted', sensor_error: 'Motion sensor interrupted', sensor_stall: 'Motion readings stopped',
+  access_expired: 'Research access expired', account_locked: 'Signed out', transfer_interrupted: 'Monitoring transfer needs review',
   operator_stopped: 'Stopped by operator', task_removed: 'App removed from recents', signed_out: 'Signed out',
   account_changed: 'Account changed', authorization_expired: 'Research access expired', storage_limit: 'Storage limit reached',
   required_sensor_no_data: 'Required sensor returned no data', required_sensor_stalled: 'Required sensor stopped delivering',

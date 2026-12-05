@@ -49,6 +49,15 @@ class RcReferenceReuseService
 
     private function profile(array $manifest): ?array
     {
+        if (($manifest['protocol_version'] ?? null) === 3) {
+            $context = array_intersect_key($manifest['context'], array_flip(['recording_group_id', 'preset_id', 'mount_method', 'surface', 'slope']));
+            if (count($context) !== 5 || ! Str::isUuid($context['recording_group_id']) || ($manifest['source'] ?? null) !== 'ios_core_motion_v3') {
+                return null;
+            }
+
+            return ['source' => $manifest['source'], 'coordinate_frame' => $manifest['coordinate_frame'],
+                'context' => $context, 'channels' => $manifest['channels']];
+        }
         $profile = [];
         foreach (['context' => ['recording_group_id', 'preset_id', 'rc_model', 'mount_method', 'mount_location',
             'mount_orientation', 'screen_facing', 'phone_top_toward_rc_front', 'surface', 'slope'],
@@ -116,8 +125,8 @@ class RcReferenceReuseService
             409, 'The saved reference source could not be matched.');
         $config = $payload['config'];
         // Re-read and hash-verify source originals; never use client matrices or fit the maneuver trial.
-        $a = $this->research->window($source, 'accelerometer', $config['start_ms'], $config['end_ms'])['events'];
-        $g = $this->research->window($source, 'gyroscope', $config['start_ms'], $config['end_ms'])['events'];
+        $a = $this->research->processingWindow($source, 'accelerometer', $config['start_ms'], $config['end_ms'])['events'];
+        $g = $this->research->processingWindow($source, 'gyroscope', $config['start_ms'], $config['end_ms'])['events'];
         $recomputed = $this->motion->calculate($a, $g, $sourceManifest['started_elapsed_ns'], $config)['reference'];
         foreach (['rotation_rfu', 'acceleration_mean', 'gyroscope_mean'] as $field) {
             abort_unless(Protocol::canonical($recomputed[$field]) === Protocol::canonical($payload['reference'][$field] ?? null),

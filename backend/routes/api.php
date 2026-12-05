@@ -52,6 +52,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
     Route::middleware(['auth:sanctum', RestrictRcResearchToken::class, 'active_user', 'throttle:mobile-api'])->group(function () {
         Route::get('/rc-research', [RcResearchController::class, 'show'])->name('rc-research.show');
         Route::get('/rc-research/drive-monitoring/reference', [DriveMonitoringSessionController::class, 'reference'])->name('rc-research.drive-monitoring.reference');
+        Route::get('/rc-research/drive-monitoring/sessions/{session}', [DriveMonitoringSessionController::class, 'show'])->whereUuid('session')->name('rc-research.drive-monitoring.sessions.show');
         Route::post('/rc-research/drive-monitoring/sessions/{session}/batches', [DriveMonitoringSessionController::class, 'batch'])
             ->whereUuid('session')->middleware('throttle:60,1')->name('rc-research.drive-monitoring.sessions.batch');
         Route::post('/rc-research/drive-monitoring/sessions', DriveMonitoringSessionController::class.'@store')
@@ -61,6 +62,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::post('/rc-research/drive-monitoring/inference', RcDemoInferenceController::class)
             ->middleware('throttle:60,1')->name('rc-research.drive-monitoring.inference');
         Route::get('/rc-research/native-access', [RcResearchController::class, 'nativeAccess'])->name('rc-research.native-access');
+        Route::get('/rc-research/vehicle-types', [RcCollectionController::class, 'vehicleTypes'])->name('rc-research.vehicle-types');
         Route::get('/rc-research/catalog', [RcCollectionController::class, 'catalog'])->name('rc-research.catalog');
         Route::get('/rc-research/native-recordings/status', [RcCollectionController::class, 'status'])->name('rc-research.native.status');
         Route::post('/rc-research/native-recordings/{recording}/context', [RcCollectionController::class, 'context'])->whereUuid('recording')->name('rc-research.native.context');
@@ -154,6 +156,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::prefix('/bookings/{booking}/motion-monitoring')->name('motion-monitoring.')->group(function () {
             Route::get('/', [RentalMotionMonitoringController::class, 'show']);
             Route::post('/start', [RentalMotionMonitoringController::class, 'start'])->name('start');
+            Route::get('/sessions/{session}', [RentalMotionMonitoringController::class, 'session'])->whereUuid('session')->name('session');
             Route::post('/sessions/{session}/batches', [RentalMotionMonitoringController::class, 'batch'])->whereUuid('session');
             Route::post('/sessions/{session}/stop', [RentalMotionMonitoringController::class, 'stop'])->whereUuid('session');
         });

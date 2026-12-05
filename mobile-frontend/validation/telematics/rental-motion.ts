@@ -1,5 +1,6 @@
 import { z } from 'zod';
 export const rentalMotionConsentSchema = z.object({
+  model_contract_version: z.literal('rc-model-registry-v1').optional(),
   client_session_id: z.string().uuid(),
   consent_version: z.enum(['rental-rc-motion-v1', 'rental-rc-motion-ios-v1']),
   consent: z.literal(true),

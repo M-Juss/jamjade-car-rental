@@ -1,12 +1,12 @@
 import { apiDelete, apiGet, apiPost, apiPut } from "@/services/http";
 import type { VehicleOptionValues } from "@/validations/vehicle/configuration";
 
-export const VEHICLE_OPTION_SECTIONS = ["brand", "feature", "transmission", "fuel_type", "exterior", "interior", "equipment"] as const;
+export const VEHICLE_OPTION_SECTIONS = ["vehicle_type", "brand", "feature", "transmission", "fuel_type", "exterior", "interior", "equipment"] as const;
 export type VehicleOptionSection = (typeof VEHICLE_OPTION_SECTIONS)[number];
 export type ChecklistCategory = "exterior" | "interior" | "equipment";
 export type ChecklistDefinition = Record<ChecklistCategory, Record<string, string>>;
 export type VehicleOptions = {
-  options: Record<"brand" | "feature" | "transmission" | "fuel_type", string[]>;
+  options: Record<"vehicle_type" | "brand" | "feature" | "transmission" | "fuel_type", string[]>;
   checklist: ChecklistDefinition;
   checklist_version: string;
 };

@@ -51,7 +51,7 @@ class RentalMotionMonitoringService
                 'client_session_id' => $input['client_session_id'], 'reference_run_id' => null,
                 'coverage_version' => 1,
                 'sensor_platform' => 'rc', 'consent_version' => $expectedConsent, 'status' => 'active', 'runtime_reference' => $reference,
-                'capture_started_ms' => now()->getTimestampMs(), 'model_sha256' => RcDemoInferenceService::MODEL_SHA256, 'consented_at' => now()]);
+                'capture_started_ms' => now()->getTimestampMs(), 'model_sha256' => ($input['model_contract_version'] ?? null) === 'rc-model-registry-v1' ? app(RcModelRegistry::class)->currentHash() : RcDemoInferenceService::MODEL_SHA256, 'consented_at' => now()]);
         });
     }
 
@@ -105,6 +105,11 @@ class RentalMotionMonitoringService
         return ['available' => $this->enabled() && $this->locations->canMonitor($booking),
             'sensor_platform' => 'rc', 'active_session_id' => $active?->id,
             'report_sync_closed' => ! app(RentalDrivingReportService::class)->acceptsLateReadings($booking)];
+    }
+
+    public function details(User $user, string $code, string $id): DriveMonitoringSession
+    {
+        return DB::transaction(fn () => $this->session($this->booking($user, $code), $user, $id));
     }
 
     private function booking(User $user, string $code): Booking

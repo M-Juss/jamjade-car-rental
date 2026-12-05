@@ -24,7 +24,7 @@ class SaveVehicleOptionRequest extends BaseFormRequest
     {
         $section = $this->route('option')?->section ?? $this->input('section');
         $max = match ($section) {
-            'brand' => 80, 'transmission', 'fuel_type' => 40, default => 120
+            'brand' => 80, 'vehicle_type', 'transmission', 'fuel_type' => 40, default => 120
         };
 
         return [

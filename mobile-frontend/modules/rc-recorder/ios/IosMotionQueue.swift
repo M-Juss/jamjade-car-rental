@@ -83,6 +83,8 @@ struct IosMotionDestination: Decodable {
   let session_id: String
   let api_url: String
   let token: String
+  var model_sha256: String?
+  var purpose: String?
   var reference: IosDriveReference?
 
   func url(closing: Bool = false) throws -> URL {
@@ -91,9 +93,10 @@ struct IosMotionDestination: Decodable {
       components.user == nil, components.password == nil, components.query == nil, components.fragment == nil,
       UUID(uuidString: session_id) != nil, !booking_code.isEmpty, booking_code.count <= 100,
       booking_code.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95 }),
-      components.path.hasSuffix("/mobile/bookings/\(booking_code)/motion-monitoring/sessions/\(session_id)/batches"),
+      (purpose == "research" ? components.path.hasSuffix("/mobile/rc-research/drive-monitoring/sessions/\(session_id)/batches") : components.path.hasSuffix("/mobile/bookings/\(booking_code)/motion-monitoring/sessions/\(session_id)/batches")),
       !token.isEmpty, token.count <= 8192,
       token.unicodeScalars.allSatisfy({ (33...126).contains($0.value) }) else { throw IosSharedMotionIssue.destination }
+    if let model_sha256 { guard model_sha256.count == 64, model_sha256.allSatisfy({ "0123456789abcdef".contains($0) }) else { throw IosSharedMotionIssue.destination } }
     if !closing { return url }
     return url.deletingLastPathComponent().appendingPathComponent("stop")
   }

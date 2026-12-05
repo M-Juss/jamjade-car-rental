@@ -402,11 +402,11 @@ export default function Dashboard() {
         )}
       </div>
 
+      <DashboardOperations overview={data.overview} basePath={basePath} />
+
       {data.canManageBookings && (
         <DashboardAttentionPanel bookings={data.attentionBookings} total={data.summary.bookingsNeedingAttention} bookingPath={bookingPath} />
       )}
-
-      <DashboardOperations overview={data.overview} basePath={basePath} />
 
       <Dialog
         open={Boolean(selectedEvent)}

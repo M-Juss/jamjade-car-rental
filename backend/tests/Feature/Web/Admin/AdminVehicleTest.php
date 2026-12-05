@@ -28,6 +28,7 @@ function vehiclePayload(array $overrides = []): array
 {
     return array_merge([
         'name' => 'Toyota Vios XLE',
+        'vehicle_type' => 'Sedan',
         'brand' => 'Toyota',
         'model' => 'Vios XLE',
         'plate_number' => 'ABC 1234',

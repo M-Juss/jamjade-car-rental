@@ -44,7 +44,7 @@ class DriveMonitoringSessionService
                 'reference_run_id' => $run->id, 'status' => 'active',
                 'research_session_id' => $input['research_session_id'], 'mount_version_id' => $input['mount_version_id'],
                 'runtime_reference' => $reference,
-                'model_sha256' => RcDemoInferenceService::MODEL_SHA256, 'consented_at' => now(),
+                'model_sha256' => ($input['model_contract_version'] ?? null) === 'rc-model-registry-v1' ? app(RcModelRegistry::class)->currentHash() : RcDemoInferenceService::MODEL_SHA256, 'consented_at' => now(),
             ]);
         });
     }

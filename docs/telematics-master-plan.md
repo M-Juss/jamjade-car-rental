@@ -1,5 +1,113 @@
 # Telematics and RC Research: central implementation guide
 
+
+### RC model versions and real-vehicle preparation — 2026-12-05
+
+**Implemented in this checkout; deployment and physical acceptance pending.**
+The capstone still uses RC measurements and the RC classification flow in
+bookings. A fleet vehicle's Sedan/SUV/Van label does not select or imply a
+real-car model. Real-car collection and model validation remain future work.
+The shared Admin mobile selector reads configured vehicle types plus RC. Only
+RC can create a research session, record, calibrate or start research monitoring;
+other choices retain the existing setup preview. Android and iOS share this UI.
+Vehicle configuration belongs to [its own guide](vehicle-configuration.md).
+
+The website's Model Explorer → Models adds **Train new version**, results review,
+explicit **Activate**, and **Restore baseline**. Prior ready versions remain
+available for activation. Baseline comparison retains its frozen experiment and
+original model. Training never overwrites that baseline or activates itself.
+The original encrypted model must remain installed for baseline sessions and
+restoration. Versions are technical Admin-owned; activation selects the shared
+RC model for future capable-client monitoring sessions. An already started
+session retains its model, and stored predictions/reports are not reclassified.
+Pausing and starting a new monitoring segment creates a new session and may use
+the newly active model. None of this adds a real-car accuracy claim.
+
+**Training input and validation.** The Admin explicitly approves 3–200 owned,
+verified/stopped RC originals. Each must have collection context, current reviewed
+annotation and observations, the existing MN82 preset, completed-as-planned
+observations with no unresolved flags, and a prepared 5 Hz reused-reference run.
+The request freezes original, annotation, observation and processing hashes/IDs.
+The worker verifies those dependencies, reference reuse, source inventory and
+complete paired 20 ms grid/provenance. Stationary intervals remain context;
+only reviewed observed/operator-reported moving labels become examples.
+Legacy lane-change meaning is preserved. No signal-only labels, identifiers,
+vehicle metadata or session names enter the 35 measured feature inputs.
+
+Every one of the seven classes must have examples in at least two research
+sessions, with at least three sessions total. The worker uses the project's pinned
+Python environment and the existing balanced 300-tree/depth-6 forest recipe,
+with session-grouped cross-validation (up to five folds), then fits a candidate on
+the approved selection. This is RC research cross-validation, not an independent
+final road-accuracy test. New recordings must be uploaded, observed, prepared and
+reviewed before they can contribute. Training is a fresh fit over the explicitly
+selected reviewed recordings; selecting only additions does not automatically
+include older training data. Include the desired old and new recordings together.
+
+**Storage and operation.** `RcModelDatasetService` freezes/reads evidence;
+`RcModelTrainingService` coordinates bounded training and verifies exported
+predictions against PHP float32 forest traversal. It stores an encrypted JSON
+forest plus encrypted selection/metrics under private storage; no pickle or model
+weights are sent to browsers/phones. `RcRuntimeArtifact` checks the runtime tree
+contract; `RcModelRegistry` verifies checksums and switches the active pointer in
+a revision-checked transaction. Failed/interrupted jobs cannot replace it.
+`rc_model_versions` and singleton `rc_model_state` are created by migration
+`2026_12_05_000003_create_rc_model_versions.php`.
+
+Project-local worker commands, run from `backend/` after deployment/migration and
+with the already documented pinned `ml/.venv` environment available:
+
+```sh
+php artisan rc:models:work --once
+# Or keep a project worker running to process queued versions:
+php artisan rc:models:work
+```
+
+Roll out the backend and migrations before updated mobile clients. Keep the
+project worker running when training is needed; install and physically test the
+updated Android/iOS builds before activating a candidate for the demo.
+
+No OS packages, global Python environment, server services or hosted installation
+were changed by this work. The button queues work; it requires this project worker
+to actually run. The command marks jobs interrupted for over ten minutes failed.
+Training concurrency is one unfinished job per Admin; selection and model-version
+counts are bounded. The worker does not collect new data or enable sensors.
+
+**Mobile compatibility.** Updated Android/iOS native modules advertise
+`modelRegistryVersion() == 1`; new start DTOs include
+`model_contract_version: rc-model-registry-v1`. Laravel pins the active hash in
+that session. Authorized session reads provide it to native upload/recovery;
+acknowledgments must match that hash before queued features are removed.
+Older installed clients omit the capability and continue using the original
+baseline. Existing consent, canonical sensor transforms, batch IDs, original
+protocols and completion cutoff are preserved.
+
+Primary sources: `backend/app/Services/RcModel{Dataset,Training,Registry}*.php`,
+`backend/app/Console/Commands/WorkRcModelTraining.php`,
+`backend/ml/train_rc_model_version.py`, the model-version Form Requests/Resource,
+`web-frontend/src/modules/management/research/components/RcModelVersions.tsx`,
+`web-frontend/src/services/research/model-training.service.ts`, and the shared
+mobile monitoring transfer services/native uploaders. Verification below records
+only checks actually run for this increment.
+
+Verification for this increment: full `composer test` passed 1,733 tests
+(13,197 assertions), using a per-command 600-second runner timeout after a
+concurrent-build run reached Composer's default limit. The focused model/hosted-demo/vehicle-inspection
+regression suite passed 35 tests (497 assertions), including an actual synthetic
+35-feature Python fit and PHP probability parity. Two Python unit tests passed
+reproducibility and invalid/incomplete-input checks. Focused mobile workflow,
+iOS recorder and model-binding checks passed; Android recorder unit tests passed
+54 tests and release Kotlin compilation passed. The iPhone Release build and
+Swift harness passed, including 181 shared feature windows and pinned-model
+acknowledgments. Web/mobile lint and TypeScript, the Next.js production build,
+Expo dependency verification, Expo Doctor (18/18), and Android/iOS JavaScript
+exports passed. An isolated preview of the actual web components with built CSS
+and synthetic data checked training/results/error states at desktop and 390px;
+result columns fit without horizontal overflow. Scoped Pint passed; full Pint
+retains the pre-existing invitation-migration formatting failure. No hosted
+migration, server installation, user-data model fit/activation, installed-phone
+update or physical new-version acceptance was performed.
+
 ### Completed-rental monitoring cutoff — 2026-12-03
 
 The authorized Complete action is the final cutoff for monitoring, uploads and
@@ -610,6 +718,98 @@ extension must update authoritative Laravel validation and every affected client
 in the same increment. The temporary iOS recording screen has not been merged
 into the shared workflow yet; no code was changed during this clarification review.
 
+### Shared Admin research parity — 2026-12-05
+
+The operator has now explicitly included Admin research in Android/iPhone parity.
+This supersedes the earlier decision to remove the separate iPhone recording UI:
+both platforms use `screens/research/RcResearchScreen.tsx` and the existing
+Collect/Recordings panel. No new model or training collection is requested.
+
+`modules/rc-recorder/ios-collection-recorder.ts` adapts the shared recorder
+interface to `JamJadeIosResearchRecorder`. Groups, allocation counters, device
+profile/session/mount UUIDs, observations and transfer receipts use authenticated,
+owner-bound native files. Session/mount metadata is separate from original
+measurements. Allocation happens before Start; failed starts do not reuse numbers.
+Remounts invalidate setup evidence; maneuver trials require a prior stopped
+forward recording on that same session/mount with readings on all three channels.
+Confirmed local reset deletes originals explicitly; it never resumes capture.
+The native preflight requires five seconds of stable delivery, restarts on motion
+or interruption, returns bounded Welford summaries and remains **inconclusive**.
+Its provisional 0.5 m/s² / 0.10 rad/s limits do not establish accepted alignment.
+
+`IosResearchTransfer.swift` exports exact authenticated protocol-3 NDJSON frames,
+including the lifecycle/gap journal, with per-chunk SHA-256, bytes, counts and a
+canonical inventory hash. The encrypted cached transfer manifest remains immutable
+when observations/receipts change, supporting idempotent upload/retry. Originals
+and old local pilot files remain unchanged. Old unbound pilot files cannot acquire
+a fabricated collection binding. Chunk plaintext crosses JS only for an explicit
+upload; tokens/coordinates are never stored in originals or the feature queue.
+
+Laravel `RcIosOriginalProtocol` validates protocol 3 / `ios_core_motion_v3` /
+`core_motion_device`, three original channel layouts, native g/rad/s/composite
+units, per-record receipt intervals and bounded journals. The standard native
+upload/finalize/owner authorization/storage-budget flow also handles these files.
+The migration `2026_12_05_000001_identify_native_research_sources.php` persists
+source/version with protocol-2 Android defaults for historical rows; Resources
+report their real source. Native access advertises `[2,3]` while retaining the
+legacy scalar `capture_protocol_version=2` for existing Android clients.
+
+For inspection, `sensor_origin_s` is the earliest original Core Motion source
+stamp; derived decimal `sensor_timestamp_ns` and `elapsed_ms` express source-relative
+time. Original `sensor_timestamp_s`, independent `received_elapsed_ns`, segment
+and flags remain present. Receipt and Core Motion boot clocks are never subtracted.
+The separate `collection_started_elapsed_ns` binds the preflight's continuous clock
+without pretending it is the original source clock. Raw inspection keeps native
+units. Canonical preparation explicitly derives acceleration from processed motion
+as `(userAcceleration - gravity) × 9.80665`; gyro stays rad/s, matching the existing
+rental canonical contract. It never negates raw total acceleration or overwrites
+originals. Processing fingerprints identify protocol 3, canonical conversion and
+source-relative timing. Windows crossing receipt/segment breaks require review;
+charts break at native discontinuity markers.
+
+Admin monitoring uses the same `IosDriveMotionPipeline` (35 features), pinned
+Laravel forest, encrypted `IosMotionQueue` and strict-acknowledgment uploader.
+Its research destination is explicit and separate from rental URLs; reference
+source/session/mount must match. Stop drains queued windows and closes the server
+session; runtime loss restores transfer-only state with no sensor auto-resume.
+Raw recording and feature extraction share one native sensor owner. Background
+recording requires explicit Motion + Always-location consent, visible Core Location
+activity and no retained coordinates. Research remains RC Pilot only.
+
+The original 600-second native recorder deadline and existing storage/access
+budgets remain; these are experimental iPhone limits, not Android-duration parity.
+Physical Admin capture/upload/reference/monitoring acceptance, interruption recovery,
+power behavior, additional phone models and iPads remain pending. User-reported
+Customer/Driver success does not certify this new research path or classifier accuracy.
+No deployment, server package change, training or dataset rewrite is performed.
+
+Verification for the 2026-12-05 implementation:
+
+- Mobile lint/type-check and 46 focused collection, upload, access-cleanup and
+  monitoring service tests passed. Expo dependency checks passed; Expo Doctor
+  passed 18/18. Android production export passed; no Android device/emulator was
+  connected for a physical smoke test.
+- The Swift harness passed stable-window/reset tests, encrypted-frame selection,
+  owner isolation, cached manifest/chunk/journal integrity and recovery checks.
+  Existing 181-window / 35-feature Android/PHP parity fixtures still pass. A
+  Swift-produced transport fixture was accepted by Laravel with matching hashes
+  for all four chunks and 121 original/journal rows.
+- Full backend `composer test`: 1,713 tests / 12,790 assertions passed. Final
+  focused upload/context/observation/reference/processing checks after the last
+  preview changes: 59 tests / 288 assertions passed. The collection test verifies
+  preflight binding through its continuous clock independently of source-relative
+  original timing.
+- Changed PHP files pass Pint. Full `pint --test` still flags the pre-existing
+  `2026_11_11_210000_add_owner_and_admin_invitations.php` formatting issue; that
+  unrelated migration was left unchanged.
+- Website lint, type-check and production build passed. The signed ARM64 iPhone
+  Release build passed with current bundled sources. No install/physical research
+  capture occurred: the phone was unavailable and the operator chose to reconnect
+  later. Native build success does not validate hardware/background behavior.
+- No hosted deployment/migration, commit/push, training or server package change
+  was performed. Deployment must include the new source/version migration before
+  the updated iPhone Admin workflow can verify protocol-3 access.
+
 ### iOS local recording pilot: originals, gaps and encrypted recovery — 2026-12-02
 
 Historical engineering slice: its separate screen entry and unused UI were removed
@@ -975,6 +1175,47 @@ consent is not reused as motion consent. `DeviceSetupDisclosureDialog.tsx` and
 `TelematicsSetupChecklist.tsx` own this flow; release and native permission gates
 remain unchanged. Mobile lint, TypeScript, and 11 release/motion tests passed;
 physical device acceptance is pending.
+
+#### Readable setup and calibration disclosures — 2026-12-04
+
+Both **Before device setup** and **Before calibration** now replace dense
+paragraphs with short, grouped bullets. Device setup uses Prepare, Monitoring
+and Data and controls; calibration uses Captures, Safety, and Recording and
+consent. The local shared `TelematicsDisclosureSection.tsx` keeps the existing
+Urbanist/body type, semantic colors, wrapping text and consistent spacing without
+extra cards. Decorative bullets are hidden from screen readers; section headings
+remain accessible. Existing bounded scrolling, safe-area margins, fixed footer
+actions and modal close/cancel behavior are preserved.
+
+The wording retains the setup-only unsaved GPS check, post-release startup,
+Android/iOS permissions and indicators, lock-screen/battery effects, authorized
+latest-location access, configured retention, optional motion-summary/event
+transfer, manual pause/resume and pre-release remount consequence. Calibration
+retains both exercises/timing, controlled-area staff supervision, parked/idling
+or powered/stopped RC instructions, secure/untouched phone mounting, summary-only
+storage, explicit per-exercise start, stop-on-exit, the RC prototype limitation
+and both rental/recording agreement statements. Reset and missing-policy warnings
+remain conditional. No purpose, consent version/payload, permission request,
+collection timing, API, backend or dependency changed.
+
+Sources: `components/telematics/DeviceSetupDisclosureDialog.tsx`,
+`CalibrationDisclosureDialog.tsx`, `TelematicsDisclosureSection.tsx` and
+`setup-disclosures.test.mjs` in `mobile-frontend`. Forty focused disclosure,
+permission-transition, calibration-transition and setup tests passed, including
+GPS-only/combined motion, Customer/Driver, Android/iOS, missing policy, reset
+warnings and unchanged agree/decline actions.
+
+The final shortening pass merges repeated safety/recording instructions while
+retaining the same disclosed facts. A rendered-text comparison against the first
+bulleted draft (iPhone Customer with motion enabled, standard calibration, a
+24-hour policy and no reset warning) counted setup 144 → 116 words and calibration
+149 → 97 words, including titles/headings but excluding unchanged button labels.
+That is approximately 19% and 35% shorter, or 27% combined. Conditional Driver,
+Android, RC and reset-warning disclosures remain covered by the focused checks.
+Mobile lint, TypeScript, Android/iOS JavaScript exports and `git diff --check`
+passed for the final copy. Physical layout/text-scaling review and installing
+this final shortened copy remain
+pending; the previous installation attempt lost its device connection.
 
 Last reconciled: **2026-11-06**. Scope: Laravel, the Next.js management website,
 and the Android-only Expo application. The active workspace uses the native v2
@@ -3567,8 +3808,8 @@ Web lint, TypeScript and the production build passed. Twelve targeted backend
 tests passed with 99 assertions, including confirmed maneuver totals. Scoped
 PHP formatting and diff checks passed. Browser verification remains pending.
 
-Completed bookings expose Driving Analysis in the web booking details dialog
-for viewers with both booking management and fleet permissions. The read-only
+The Driving Analysis tab was removed from the booking details dialog on 2026-12-04.
+The History row action and Driving Analysis page remain available. The read-only
 `GET /admin/bookings/{booking}/driving-analysis` endpoint uses
 `RentalDrivingAnalysisService` and `RentalDrivingAnalysisResource` to return
 the same trip-scoped event counts and bounded preview as Fleet Monitoring.

@@ -170,7 +170,7 @@ internal class RcRecorderEngine private constructor(private val context: Applica
   fun configureDriveUpload(config: String) = call {
     val local = authorized()
     val input = JSONObject(config)
-    require(input.keys().asSequence().toSet() == setOf("session_id", "api_url", "token"))
+    require(input.keys().asSequence().toSet() in setOf(setOf("session_id", "api_url", "token"), setOf("session_id", "api_url", "token", "model_sha256")))
     val session = input.getString("session_id")
     require(Regex("[0-9a-fA-F-]{36}").matches(session) && UUID.fromString(session).toString().equals(session, true))
     val queue = local.driveUploadQueue()
@@ -193,7 +193,7 @@ internal class RcRecorderEngine private constructor(private val context: Applica
       DriveTransferQueue.bind(queue, session, activeId!!)
       local.saveDriveUploadQueue(queue)
     }
-    driveUploader.start(session, url.toString(), token, finishing)
+    driveUploader.start(session, url.toString(), token, finishing, input.optString("model_sha256", "4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18"))
     null
   }
 

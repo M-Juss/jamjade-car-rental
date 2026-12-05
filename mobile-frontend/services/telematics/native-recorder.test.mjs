@@ -35,7 +35,7 @@ function harness({ sdk = 33, permission = 'granted', present = true, response, r
     '@/lib/research/native-recorder': setup,
     '@/validation/research/native-upload': uploadValidation,
     '@/validation/research/collection': collectionValidation,
-    'react-native': { AppState: appState, Platform: { Version: sdk }, PermissionsAndroid: {
+    'react-native': { AppState: appState, Platform: { OS: 'android', Version: sdk }, PermissionsAndroid: {
       PERMISSIONS: { POST_NOTIFICATIONS: 'notification' }, RESULTS: { GRANTED: 'granted' },
       request: async () => { calls.push(['permission']); return request ? request() : permission; },
     } },
@@ -203,7 +203,7 @@ test('sign-out while the permission prompt is open prevents a late Start', async
 test('a missing native module has an explicit build requirement and no v1 fallback', async () => {
   const h = harness({ present: false });
   assert.equal(h.api.available, false);
-  await assert.rejects(h.api.start(7, values), /Install the updated Android/);
+  await assert.rejects(h.api.start(7, values), /Install the updated mobile/);
   await h.api.lock();
   assert.equal(h.calls.length, 0);
 });
@@ -285,7 +285,7 @@ test('sign-out during the fresh group read prevents creation with stale access',
 test('an older native module cannot claim support for saved setup groups', async () => {
   const h = harness();
   delete h.module.groups;
-  await assert.rejects(h.api.start(7, values), /updated Android development build/);
+  await assert.rejects(h.api.start(7, values), /updated mobile development build/);
   assert.equal(h.calls.length, 0);
 });
 

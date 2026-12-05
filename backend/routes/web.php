@@ -25,6 +25,7 @@ use App\Http\Controllers\Web\Admin\PersonnelController;
 use App\Http\Controllers\Web\Admin\RcAnnotationController;
 use App\Http\Controllers\Web\Admin\RcDemoInferenceController;
 use App\Http\Controllers\Web\Admin\RcManeuverComparisonController;
+use App\Http\Controllers\Web\Admin\RcModelTrainingController;
 use App\Http\Controllers\Web\Admin\RcNativeRecordingController;
 use App\Http\Controllers\Web\Admin\RcProcessingRunController;
 use App\Http\Controllers\Web\Admin\RcResearchController;
@@ -55,6 +56,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('/navigation-counts', ManagementNavigationController::class)->name('navigation-counts');
         Route::middleware(['role:admin', 'permission:view research', 'throttle:60,1'])->prefix('rc-research')->name('rc-research.')->group(function () {
+            Route::get('/model-versions', [RcModelTrainingController::class, 'index'])->name('model-versions.index');
+            Route::get('/model-versions/recordings', [RcModelTrainingController::class, 'recordings'])->name('model-versions.recordings');
+            Route::post('/model-versions', [RcModelTrainingController::class, 'store'])->middleware('throttle:6,1')->name('model-versions.store');
+            Route::post('/model-versions/activate', [RcModelTrainingController::class, 'activate'])->name('model-versions.activate');
             Route::get('/model-explorer/{example?}', ModelExplorerController::class)->where('example', '[0-9]{1,3}')->name('model-explorer');
             Route::get('/model-explorer/maneuvers', [RcManeuverComparisonController::class, 'index'])->name('maneuvers.index');
             Route::get('/model-explorer/maneuvers/{recording}/{annotation}/{index}', [RcManeuverComparisonController::class, 'signal'])

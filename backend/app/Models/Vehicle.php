@@ -19,6 +19,7 @@ class Vehicle extends Model
     protected $fillable = [
         'name',
         'current_condition_inspection_id',
+        'vehicle_type',
         'brand',
         'model',
         'plate_number',

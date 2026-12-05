@@ -9,11 +9,11 @@ import { nativeCollectionGroupFormSchema, nativeCollectionGroupSchema, nativeRec
 import { nativeManifestUploadSchema, nativeChunkUploadSchema, nativeUploadIdSchema } from '@/validation/research/native-upload';
 import type { DriveReference } from '@/services/api/drive-monitoring.service';
 
-type NativeAccess = { owner_id: string; valid_for_seconds: number; expires_at: string; capture_protocol_version: 2; upload_available: boolean };
+type NativeAccess = { owner_id: string; valid_for_seconds: number; expires_at: string; capture_protocol_version: 2; capture_protocol_versions?: number[]; upload_available: boolean };
 type NativeUploadReceipt = { id: string; client_recording_id: string; manifest_sha256: string; state: 'incomplete' | 'verified';
   expected_chunks: number; received_chunks: number; accepted_chunks?: { channel: string; chunk_index: number }[] };
 type ExportedManifest = { manifest_json: string; manifest_sha256: string };
-type UploadManifest = { recording_id: string; chunks: { channel: 'accelerometer' | 'gyroscope' | 'gravity' | 'linear_acceleration' | 'rotation_vector'; chunk_index: number }[] };
+type UploadManifest = { recording_id: string; chunks: { channel: 'accelerometer' | 'gyroscope' | 'gravity' | 'linear_acceleration' | 'rotation_vector' | 'device_motion' | 'events'; chunk_index: number }[] };
 let authorizedOwner: number | null = null;
 let serverUploadAvailable = false;
 const uploading = new Set<string>();
@@ -33,13 +33,13 @@ function checkRevision(revision: number) {
 
 function moduleOrThrow() {
   if (!nativeModule || typeof nativeModule.groups !== 'function' || typeof nativeModule.createGroup !== 'function') {
-    throw new NativeRecorderError('Install the updated Android development build for collection groups and phone power information.');
+    throw new NativeRecorderError('Install the updated mobile development build for collection groups and phone power information.');
   }
   return nativeModule;
 }
 
 export async function ensureMotionNotificationPermission(purpose: 'recording' | 'monitoring' = 'recording') {
-  if (Number(Platform.Version) < 33) return;
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 33) return;
   const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS, {
     title: purpose === 'recording' ? 'Recording notification' : 'Monitoring notification',
     message: 'Show the recording status and a Stop action while the screen is locked.',
@@ -60,7 +60,7 @@ export const nativeRecorder = {
     const started = performance.now();
     const { data } = await apiGet<NativeAccess>('/mobile/rc-research/native-access');
     const seconds = Math.floor(data.valid_for_seconds - (performance.now() - started) / 1000);
-    if (data.owner_id !== String(ownerId) || data.capture_protocol_version !== 2 || !Number.isFinite(seconds) || seconds < 1 || seconds > 28800) {
+    if (data.owner_id !== String(ownerId) || !(Platform.OS === 'ios' ? data.capture_protocol_versions?.includes(3) : data.capture_protocol_version === 2) || !Number.isFinite(seconds) || seconds < 1 || seconds > 28800) {
       throw new NativeRecorderError('Research access could not be verified. Sign in again.');
     }
     await mutate(async () => {
@@ -73,6 +73,7 @@ export const nativeRecorder = {
   },
   async lock() {
     accessRevision++;
+    nativeModule?.invalidateAccess?.();
     authorizedOwner = null;
     serverUploadAvailable = false;
     const module = nativeModule;
@@ -91,7 +92,7 @@ export const nativeRecorder = {
       if (AppState.currentState !== 'active') throw new NativeRecorderError('Open Data Collection before starting.');
       if (runtime) {
         const module = moduleOrThrow();
-        if (!module.startDriveMonitoring) throw new NativeRecorderError('Install the updated JamJade APK for Drive Monitoring.');
+        if (!module.startDriveMonitoring) throw new NativeRecorderError('Install the updated JamJade app for Drive Monitoring.');
         await module.startDriveMonitoring(JSON.stringify(config), JSON.stringify(runtime));
       } else await moduleOrThrow().start(JSON.stringify(config));
     });
@@ -100,7 +101,7 @@ export const nativeRecorder = {
   async status(): Promise<NativeRecorderState> { return JSON.parse(await moduleOrThrow().status()); },
   async list(offset = 0): Promise<NativeRecording[]> { return JSON.parse(await moduleOrThrow().list(offset)); },
   async collectionPage(offset: number, filter: 'all' | 'current' | 'pilot'): Promise<{ records: NativeRecording[]; total: number; offset: number; limit: number }> {
-    if (!this.pagingAvailable) throw new NativeRecorderError('Install the updated Android app for the recording library.');
+    if (!this.pagingAvailable) throw new NativeRecorderError('Install the updated mobile app for the recording library.');
     return JSON.parse(await moduleOrThrow().collectionPage(offset, filter));
   },
   async listCollection(offset: number, filter: 'all' | 'current' | 'pilot'): Promise<NativeRecording[]> {
@@ -126,7 +127,7 @@ export const nativeRecorder = {
   async details(id: string): Promise<NativeRecording> { return JSON.parse(await moduleOrThrow().details(id)); },
   async upload(ownerId: number, id: string, onProgress: (sent: number, total: number) => void = () => {}) {
     nativeUploadIdSchema.parse(id);
-    if (!this.uploadAvailable) throw new NativeRecorderError('Install the updated Android app to upload recordings.');
+    if (!this.uploadAvailable) throw new NativeRecorderError('Install the updated mobile app to upload recordings.');
     if (uploading.size) throw new NativeRecorderError('Wait for the current recording upload.');
     const revision = accessRevision;
     uploading.add(id);

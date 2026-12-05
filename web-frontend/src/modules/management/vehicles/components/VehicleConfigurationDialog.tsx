@@ -16,6 +16,7 @@ import { ApiError } from "@/services/http";
 import { appToast } from "@/lib/toast";
 
 const cards = [
+  { key: "vehicle_type", title: "Vehicle types", singular: "Vehicle type", icon: Car },
   { key: "brand", title: "Brands", singular: "Brand", icon: Tag },
   { key: "feature", title: "Features", singular: "Feature", icon: CheckSquare },
   { key: "transmission", title: "Transmissions", singular: "Transmission", icon: Settings2 },

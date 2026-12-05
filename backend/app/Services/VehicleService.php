@@ -131,6 +131,7 @@ class VehicleService
                 'model',
                 'plate_number',
                 'price_per_day',
+                'vehicle_type',
                 'seats',
                 'transmission',
                 'fuel_type',

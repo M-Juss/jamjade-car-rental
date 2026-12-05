@@ -58,7 +58,7 @@ class RcNativeResearchService
                 $written = $path;
 
                 return RcNativeRecording::create(['id' => $id, 'user_id' => $user->id,
-                    'client_recording_id' => $manifest['recording_id'], 'name' => $manifest['context']['name'],
+                    'client_recording_id' => $manifest['recording_id'], 'protocol_version' => $manifest['protocol_version'], 'source' => $manifest['source'], 'name' => $manifest['context']['name'],
                     'surface' => $manifest['context']['surface'], 'capture_state' => $manifest['state'], 'state' => 'incomplete',
                     'manifest_path' => $path, 'manifest_sha256' => $hash, 'expected_chunks' => count($manifest['chunks']),
                     'expected_bytes' => $bytes, 'duration_ms' => $manifest['duration_ms'], 'started_at' => $manifest['started_at_utc']]);
@@ -109,26 +109,29 @@ class RcNativeResearchService
                     return $record;
                 }
                 abort_unless($record->state === 'incomplete', 409, 'The verified recording cannot be changed.');
-                $events = Protocol::events($payload, $channel);
+                $events = Protocol::events($payload, $channel, $manifest);
                 $first = $events[0];
                 $last = $events[array_key_last($events)];
-                if (count($events) !== $descriptor['event_count'] || $first['sequence'] !== $descriptor['first_sequence']
+                if (count($events) !== $descriptor['event_count']) {
+                    Protocol::invalid('payload');
+                }
+                if ($manifest['protocol_version'] === 2 && ($first['sequence'] !== $descriptor['first_sequence']
                     || $last['sequence'] !== $descriptor['last_sequence']
                     || $first['sensor_timestamp_ns'] !== $descriptor['first_sensor_timestamp_ns']
-                    || $last['sensor_timestamp_ns'] !== $descriptor['last_sensor_timestamp_ns']) {
+                    || $last['sensor_timestamp_ns'] !== $descriptor['last_sensor_timestamp_ns'])) {
                     Protocol::invalid('payload');
                 }
                 $start = Protocol::ns($manifest['started_elapsed_ns']);
                 $end = Protocol::ns($manifest['ended_elapsed_ns']);
                 foreach ($events as $event) {
-                    if (Protocol::ns($event['received_elapsed_ns']) < $start || Protocol::ns($event['received_elapsed_ns']) > $end) {
+                    if ($channel !== 'events' && (Protocol::ns($event['received_elapsed_ns']) < $start || Protocol::ns($event['received_elapsed_ns']) > $end)) {
                         Protocol::invalid('payload');
                     }
                 }
                 $path = 'rc-research-v2/'.$record->id.'/'.Str::uuid().'.encrypted';
                 abort_unless(Storage::disk('local')->put($path, Crypt::encryptString($payload)), 503, 'Recording storage is unavailable.');
                 $written = $path;
-                $times = array_map(fn ($event) => Protocol::ns($event['sensor_timestamp_ns']), $events);
+                $times = array_map(fn ($event) => Protocol::ns($event['sensor_timestamp_ns'] ?? $event['elapsed_ns']), $events);
                 $record->chunks()->create(['channel' => $channel, 'chunk_index' => $index, 'sha256' => $hash,
                     'payload_path' => $path, 'logical_bytes' => strlen($payload), 'event_count' => count($events),
                     'summary' => ['min_timestamp_ns' => (string) min($times), 'max_timestamp_ns' => (string) max($times)]]);
@@ -152,10 +155,18 @@ class RcNativeResearchService
             abort_unless($chunks->count() === $record->expected_chunks && $chunks->sum('logical_bytes') === $record->expected_bytes,
                 409, 'Upload is incomplete. Retry the missing chunks.');
             $summary = [];
-            foreach (array_keys(Protocol::CHANNELS) as $channel) {
+            foreach (array_keys($manifest['channels']) as $channel) {
                 $analysis = new RcNativeChannelAnalysis(Protocol::ns($manifest['started_elapsed_ns']), Protocol::ns($manifest['ended_elapsed_ns']));
+                $lastReceipt = null;
                 foreach ($chunks->where('channel', $channel) as $chunk) {
-                    foreach (Protocol::events($this->verifiedFile($chunk->payload_path, $chunk->sha256), $channel) as $event) {
+                    foreach (Protocol::events($this->verifiedFile($chunk->payload_path, $chunk->sha256), $channel, $manifest) as $event) {
+                        if ($manifest['protocol_version'] === 3) {
+                            $receipt = Protocol::ns($event['received_elapsed_ns']);
+                            if ($lastReceipt !== null && $receipt < $lastReceipt) {
+                                Protocol::invalid('payload');
+                            }
+                            $lastReceipt = $receipt;
+                        }
                         $analysis->add($event);
                     }
                 }
@@ -173,13 +184,14 @@ class RcNativeResearchService
         abort_unless($endMs > $startMs && $endMs - $startMs <= 30000 && $endMs <= max(1, $record->duration_ms), 422, 'Select an interval of at most 30 seconds within the recording.');
         $manifest = $this->manifest($record);
         $origin = Protocol::ns($manifest['started_elapsed_ns']);
+        abort_unless(isset($manifest['channels'][$channel]), 422, 'This channel is unavailable in this recording.');
         $events = [];
         foreach ($record->chunks()->where('channel', $channel)->orderBy('chunk_index')->get() as $chunk) {
             if ((Protocol::ns($chunk->summary['max_timestamp_ns']) - $origin) / 1e6 < $startMs
                 || (Protocol::ns($chunk->summary['min_timestamp_ns']) - $origin) / 1e6 > $endMs) {
                 continue;
             }
-            foreach (Protocol::events($this->verifiedFile($chunk->payload_path, $chunk->sha256), $channel) as $event) {
+            foreach (Protocol::events($this->verifiedFile($chunk->payload_path, $chunk->sha256), $channel, $manifest) as $event) {
                 $ms = (Protocol::ns($event['sensor_timestamp_ns']) - $origin) / 1e6;
                 if ($ms >= $startMs && $ms <= $endMs) {
                     $events[] = [...$event, 'elapsed_ms' => $ms];
@@ -188,6 +200,38 @@ class RcNativeResearchService
             }
         }
 
-        return ['channel' => $channel, 'start_ms' => $startMs, 'end_ms' => $endMs, 'events' => $events];
+        return ['unit' => $manifest['channels'][$channel]['unit'], 'channel' => $channel, 'start_ms' => $startMs, 'end_ms' => $endMs, 'events' => $events];
+    }
+
+    public function canonicalWindow(RcNativeRecording $record, string $channel, float $startMs, float $endMs): array
+    {
+        return $this->processingWindow($record, $channel, $startMs, $endMs, false);
+    }
+
+    public function processingWindow(RcNativeRecording $record, string $channel, float $startMs, float $endMs, bool $requireContinuous = true): array
+    {
+        abort_unless(in_array($channel, ['accelerometer', 'gyroscope'], true), 422, 'Select acceleration or gyroscope for preparation.');
+        $ios = $this->manifest($record)['protocol_version'] === 3;
+        $window = $this->window($record, $ios && $channel === 'accelerometer' ? 'device_motion' : $channel, $startMs, $endMs);
+        if ($ios) {
+            $segment = null;
+            $receipt = null;
+            foreach ($window['events'] as &$event) {
+                abort_if($requireContinuous && (($segment !== null && $segment !== $event['segment']) || $event['flags'] !== []
+                    || ($receipt !== null && Protocol::ns($event['received_elapsed_ns']) - $receipt > 250000000)), 422,
+                    'Select an uninterrupted sensor interval before processing.');
+                $segment = $event['segment'];
+                $receipt = Protocol::ns($event['received_elapsed_ns']);
+                if ($channel === 'accelerometer') {
+                    // Exactly the existing canonical rental contract: (user - down) × g.
+                    $event['values'] = array_map(fn ($axis) => 9.80665 * ($event['values'][$axis + 3] - $event['values'][$axis]), [0, 1, 2]);
+                }
+            }
+            $window['channel'] = $channel;
+            $window['unit'] = $channel === 'accelerometer' ? 'm/s²' : 'rad/s';
+            $window['signal_space'] = 'ios_core_motion_canonical_v1';
+        }
+
+        return $window;
     }
 }

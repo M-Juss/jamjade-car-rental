@@ -16,6 +16,7 @@ class RcRecorderModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("JamJadeRcRecorder")
+    Function("modelRegistryVersion") { 1 }
     AsyncFunction("rentalMonitoringDiscardStart") { RentalDriveMonitoring.get(context()).discardStart(); null }
     AsyncFunction("rentalMonitoringPrepare") { owner: String, booking: String -> RentalDriveMonitoring.get(context()).prepare(owner, booking) }
     AsyncFunction("rentalMonitoringStatus") { owner: String -> RentalDriveMonitoring.get(context()).status(owner) }

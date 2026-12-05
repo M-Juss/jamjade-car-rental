@@ -4,12 +4,14 @@ import { intervalStats, type SignalPoint } from "./recording-analysis";
 export function nativeSignalPoints(events: NativeEvent[], origin: string): SignalPoint[] {
   const start = BigInt(origin);
   const points: SignalPoint[] = [];
+  let segment: number | undefined;
   for (const event of events) {
     const time = Number(BigInt(event.sensor_timestamp_ns) - start) / 1e6;
     const previous = points.at(-1);
-    if (previous && (time <= previous.time || time - previous.time > 250)) {
+    if (previous && (time <= previous.time || time - previous.time > 250 || (event.segment != null && segment !== event.segment) || Boolean(event.flags?.length))) {
       points.push({ time: (time + previous.time) / 2, x: null, y: null, z: null });
     }
+    segment = event.segment;
     points.push({ time, x: event.values[0], y: event.values[1], z: event.values[2] });
   }
   return points;

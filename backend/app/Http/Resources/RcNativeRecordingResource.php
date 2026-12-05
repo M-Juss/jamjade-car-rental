@@ -16,7 +16,7 @@ class RcNativeRecordingResource extends JsonResource
             'manifest_sha256' => $this->manifest_sha256, 'expected_chunks' => $this->expected_chunks,
             'received_chunks' => $this->whenCounted('chunks'), 'summary' => $this->summary,
             'annotation_state' => $this->relationLoaded('latestAnnotation') ? ($this->latestAnnotation?->state ?? 'unlabeled') : 'unlabeled',
-            'protocol_version' => 2, 'source' => 'android_sensor_manager_v2',
+            'protocol_version' => (int) $this->protocol_version, 'source' => $this->source,
             'accepted_chunks' => $this->whenLoaded('chunks', fn () => $this->chunks->map(fn ($chunk) => [
                 'channel' => $chunk->channel, 'chunk_index' => $chunk->chunk_index])->values())];
     }
