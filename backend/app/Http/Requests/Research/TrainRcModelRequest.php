@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Research;
 
 use App\Http\Requests\BaseFormRequest;
+use Illuminate\Support\Str;
 
 class TrainRcModelRequest extends BaseFormRequest
 {
@@ -20,6 +21,10 @@ class TrainRcModelRequest extends BaseFormRequest
 
     public function rules(): array
     {
-        return ['name' => ['required', 'string', 'max:80'], 'recording_ids' => ['required', 'array', 'list', 'min:3', 'max:200'], 'recording_ids.*' => ['required', 'uuid', 'distinct'], 'approved' => ['required', 'accepted']];
+        return ['name' => ['required', 'string', 'max:80'], 'base_model_id' => ['required', 'string', function ($attribute, $value, $fail) {
+            if (! in_array($value, ['baseline', 'new'], true) && ! Str::isUuid($value)) {
+                $fail('Select a saved model.');
+            }
+        }], 'recording_ids' => ['required', 'array', 'list', 'min:'.($this->input('base_model_id') === 'new' ? 3 : 1), 'max:200'], 'recording_ids.*' => ['required', 'uuid', 'distinct'], 'approved' => ['required', 'accepted']];
     }
 }

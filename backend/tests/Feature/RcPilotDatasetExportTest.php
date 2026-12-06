@@ -181,3 +181,11 @@ it('requires the same frozen snapshot and rejects unsupported stream partitions'
     expect(fn () => $this->export->verify('pilot-split-v2'))
         ->toThrow(RuntimeException::class, 'The private export file is unavailable.');
 });
+
+it('reads only partition identities from a checksum-bound frozen training inventory', function () {
+    $fixture = privatePilotExportFixture($this->interval, $this->result);
+    $json = Crypt::decryptString(Storage::disk('local')->get('rc-research-v2/datasets/pilot-split-v2.json.encrypted'));
+    $inventory = $this->export->frozenSelectionInventory('pilot-split-v2', hash('sha256', $json));
+    expect($inventory)->toHaveCount(1)->and($inventory[0]['partition'])->toBe('development')->and($inventory[0])->not->toHaveKey('intervals')->not->toHaveKey('file');
+    expect(fn () => $this->export->frozenSelectionInventory('pilot-split-v2', str_repeat('0', 64)))->toThrow(RuntimeException::class);
+});

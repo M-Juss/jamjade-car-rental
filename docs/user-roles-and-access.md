@@ -110,7 +110,7 @@ Accounts remain in `users`, with role membership in the existing Spatie tables. 
 | Reports | All sections and exports; feedback curation | Denied | Booking outcomes and telematics only, including their CSV exports |
 | Fee Pricing / refunds / charge corrections | Direct authorized writes | Denied | Authorized writes require Owner email verification |
 | Personnel | Manage Admin, Staff and Driver accounts | Denied | Driver directory only; no credential/status/photo/lifecycle writes |
-| Data Collection / Model Explorer | Denied | Existing account-bound research access | Denied |
+| Data Collection / Model Explorer | Denied | Shared web recording review; account-bound mobile collection and owned model versions | Denied |
 | Activity Log | Business actions and Owner-verification audit | Own research upload/sign-in records | Denied |
 
 The Drive Monitoring research route retains its existing restricted API and remains hidden from the sidebar. Technical views do not imply service uptime checks, model training, or validated physical sensor behavior. Driving Analysis uses a dedicated limited booking Resource and read endpoint; financial totals, documents, internal notes, inspections, customer email and phone are absent. Fleet troubleshooting also excludes emergency contacts and operator contact details for technical Admins.

@@ -230,6 +230,18 @@ class RcPilotDatasetExportService
         }
     }
 
+    /** Read-only partition identities from the exact frozen baseline snapshot. */
+    public function frozenSelectionInventory(string $snapshot, string $expectedHash): array
+    {
+        $path = Storage::disk('local')->path('rc-research-v2/datasets/'.$snapshot.'.json.encrypted');
+        $this->ensure(is_file($path) && is_readable($path) && filesize($path) <= 8_388_608, 'The frozen training snapshot is unavailable.');
+        [$json, $selection] = $this->snapshot($snapshot);
+        $this->ensure(hash_equals($expectedHash, hash('sha256', $json)), 'The frozen training snapshot differs.');
+        $this->validateSplit($selection['recordings']);
+
+        return array_map(fn ($entry) => array_intersect_key($entry, array_flip(['recording_id', 'session_id', 'mount_id', 'partition'])), $selection['recordings']);
+    }
+
     /** Bounded development-only reader for the frozen model explainer. */
     public function streamFrozenDevelopment(string $snapshot, string $expectedSnapshotSha256): Generator
     {

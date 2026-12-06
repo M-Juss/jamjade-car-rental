@@ -6,7 +6,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as jsxRuntime from "react/jsx-runtime";
 import ts from "typescript";
-import { bodyDiagramForSeats } from "./body-diagram.ts";
+import { bodyDiagramForSeats, bodyDiagramForVehicleType } from "./body-diagram.ts";
 import { VAN_ARTWORK } from "./panels/van-artwork-paths.ts";
 import * as carPaths from "./panels/vehicle-artwork-paths.ts";
 
@@ -28,6 +28,19 @@ test("selects vans at 10 seats and keeps smaller vehicles on car diagrams", () =
   for (const seats of [1, 5, 9, "9"]) assert.equal(bodyDiagramForSeats(seats), "car");
   for (const seats of [10, 11, 20, "10"]) assert.equal(bodyDiagramForSeats(seats), "van");
   for (const seats of ["", undefined, null]) assert.equal(bodyDiagramForSeats(seats), "car");
+});
+
+test("vehicle type takes priority over seats, with the legacy fallback for unclassified and custom types", () => {
+  for (const vehicleType of ["Sedan", "SUV", " sedan ", "sUv"]) {
+    assert.equal(bodyDiagramForVehicleType(vehicleType, 12), "car");
+  }
+  for (const vehicleType of ["Van", " van ", "VAN"]) {
+    assert.equal(bodyDiagramForVehicleType(vehicleType, 5), "van");
+  }
+  for (const vehicleType of [null, undefined, "", "Pickup"]) {
+    assert.equal(bodyDiagramForVehicleType(vehicleType, 9), "car");
+    assert.equal(bodyDiagramForVehicleType(vehicleType, 10), "van");
+  }
 });
 
 test("renders each van view and its matching silhouette from the standalone SVG source", () => {

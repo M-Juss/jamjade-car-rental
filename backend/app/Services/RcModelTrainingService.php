@@ -15,11 +15,11 @@ use Throwable;
 
 class RcModelTrainingService
 {
-    public function __construct(private readonly RcModelDatasetService $datasets) {}
+    public function __construct(private readonly RcModelDatasetService $datasets, private readonly RcModelTrainingSourceService $sources) {}
 
     public function recipeHash(): string
     {
-        $files = ['app/Services/RcModelDatasetService.php', 'app/Services/DriveMonitoringFeatureService.php', 'app/Services/RcPilotFeatureService.php', 'app/Services/RcPilotDatasetExportService.php', 'app/Services/RcMotionProcessing.php', 'ml/train_rc_model_version.py', 'ml/train_pilot_v2.py', 'ml/requirements.txt'];
+        $files = ['app/Services/RcModelDatasetService.php', 'app/Services/RcModelTrainingSourceService.php', 'app/Services/RcBaselineTrainingService.php', 'app/Services/DriveMonitoringFeatureService.php', 'app/Services/RcPilotFeatureService.php', 'app/Services/RcPilotDatasetExportService.php', 'app/Services/RcMotionProcessing.php', 'ml/train_rc_model_version.py', 'ml/train_pilot_v2.py', 'ml/requirements.txt'];
 
         return hash('sha256', implode('|', array_map(fn ($file) => hash_file('sha256', base_path($file)), $files)));
     }
@@ -40,11 +40,21 @@ class RcModelTrainingService
             abort_if(RcModelVersion::where('user_id', $actor->id)->count() >= 100, 409, 'Model version limit reached.');
             $ids = $input['recording_ids'];
             sort($ids);
-            $selection = $this->datasets->freeze($actor, $ids);
-            abort_if(RcModelVersion::where('user_id', $actor->id)->where('state', 'ready')->where('dataset_sha256', hash('sha256', RcNativeProtocol::canonical($selection)))->exists(), 409, 'This reviewed selection already has a trained version.');
+            $source = $this->sources->resolve($actor, $input['base_model_id']);
+            if (array_intersect($ids, $source['included_ids'])) {
+                throw ValidationException::withMessages(['recording_ids' => 'These recordings are already included through the selected model.']);
+            }
+            $added = $this->datasets->freeze($actor, $ids, $input['base_model_id'] !== 'new');
+            $this->sources->guardReserved($added, $source);
+            $selection = [...$source['selection'], ...$added];
+            usort($selection, fn ($a, $b) => strcmp($a['recording_id'], $b['recording_id']));
+            abort_if(count($selection) + $source['basis']['baseline_recording_count'] > 1000, 422, 'The combined recording set exceeds its limit.');
+            $basis = [...$source['basis'], 'additional_recording_count' => count($added)];
+            $datasetHash = hash('sha256', RcNativeProtocol::canonical(['selection' => $selection, 'baseline_snapshot_sha256' => $basis['baseline_snapshot_sha256']]));
+            abort_if(RcModelVersion::where('user_id', $actor->id)->where('state', 'ready')->where('dataset_sha256', $datasetHash)->exists(), 409, 'This reviewed selection already has a trained version.');
 
-            return RcModelVersion::create(['user_id' => $actor->id, 'name' => $input['name'], 'selection' => $selection,
-                'recipe_sha256' => $this->recipeHash(), 'dataset_sha256' => hash('sha256', RcNativeProtocol::canonical($selection)), 'state' => 'queued']);
+            return RcModelVersion::create(['user_id' => $actor->id, 'name' => $input['name'], 'selection' => $selection, 'training_basis' => $basis,
+                'recipe_sha256' => $this->recipeHash(), 'dataset_sha256' => $datasetHash, 'state' => 'queued']);
         });
     }
 
@@ -66,7 +76,8 @@ class RcModelTrainingService
             $actor = User::findOrFail($model->user_id);
             abort_unless($actor->is_active && $actor->hasRole('admin') && app(RcResearchAccessService::class)->enabled(), 403);
             abort_unless(hash_equals($model->recipe_sha256, $this->recipeHash()), 409, 'The training recipe changed. Queue a new version.');
-            $examples = $this->datasets->examples($model->selection, $actor->id);
+            $examples = [...$this->sources->examples($model->training_basis), ...$this->datasets->examples($model->selection, $actor->id, false)];
+            $this->datasets->validateCoverage($examples);
             $result = $this->train($examples);
             RcRuntimeArtifact::validate($result['forest'], $result['forest']['model_sha256']);
             $json = json_encode($result['forest'], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);

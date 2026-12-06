@@ -324,7 +324,7 @@ export function VehicleDetailsPage({ section = "general" }: { section?: VehicleD
         </aside>
       </div>}
 
-      <InitialConditionDialog open={setupOpen} onOpenChange={setSetupOpen} vehicleId={vehicleId} seats={vehicle.seats} personnelName={personnelName} onSaved={loadVehicleData} />
+      <InitialConditionDialog open={setupOpen} onOpenChange={setSetupOpen} vehicleId={vehicleId} seats={vehicle.seats} vehicleType={vehicle.vehicleType} personnelName={personnelName} onSaved={loadVehicleData} />
       {currentCondition && (
         <UpdateConditionDialog
           open={updateOpen || (section === "condition" && Boolean(maintenanceRecordId))}
@@ -334,6 +334,7 @@ export function VehicleDetailsPage({ section = "general" }: { section?: VehicleD
           }}
           vehicleId={vehicleId}
           seats={vehicle.seats}
+          vehicleType={vehicle.vehicleType}
           currentCondition={currentCondition}
           personnelName={personnelName}
           onSaved={loadVehicleData}

@@ -13,6 +13,6 @@ class RcModelVersion extends Model
 
     protected function casts(): array
     {
-        return ['selection' => 'encrypted:array', 'metrics' => 'encrypted:array', 'started_at' => 'immutable_datetime', 'finished_at' => 'immutable_datetime'];
+        return ['training_basis' => 'encrypted:array', 'selection' => 'encrypted:array', 'metrics' => 'encrypted:array', 'started_at' => 'immutable_datetime', 'finished_at' => 'immutable_datetime'];
     }
 }

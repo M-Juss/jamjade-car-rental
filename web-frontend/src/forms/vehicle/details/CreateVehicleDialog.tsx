@@ -36,7 +36,7 @@ import {
   FormDialogHeader,
 } from "@/components/common/forms/FormDialogLayout";
 import { VehicleConditionForm } from "@/modules/management/vehicles/inspection";
-import { bodyDiagramForSeats } from "@/modules/management/vehicles/inspection/body-diagram";
+import { bodyDiagramForVehicleType } from "@/modules/management/vehicles/inspection/body-diagram";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -303,7 +303,7 @@ export function VehicleFormDialog({
   const [isProcessingImages, setIsProcessingImages] = useState(false);
   const [step, setStep] = useState<"vehicle" | "condition">("vehicle");
   const [conditionValidationAttempted, setConditionValidationAttempted] = useState(false);
-  const [pendingSeats, setPendingSeats] = useState<string | null>(null);
+  const [pendingBodyChange, setPendingBodyChange] = useState<{ field: "seats" | "vehicle_type"; value: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const previewUrlsRef = useRef<string[]>([]);
 
@@ -347,7 +347,7 @@ export function VehicleFormDialog({
   };
 
   const resetForm = () => {
-    setPendingSeats(null);
+    setPendingBodyChange(null);
     reset(INITIAL_FORM);
     setStep("vehicle");
     setConditionValidationAttempted(false);
@@ -823,9 +823,9 @@ export function VehicleFormDialog({
                       value={selectedSeats}
                       onChange={(event) => {
                         const nextSeats = event.currentTarget.value;
-                        if (bodyDiagramForSeats(nextSeats) !== bodyDiagramForSeats(selectedSeats)
+                        if (bodyDiagramForVehicleType(selectedVehicleType, nextSeats) !== bodyDiagramForVehicleType(selectedVehicleType, selectedSeats)
                           && (initialCondition.markers.length > 0 || initialCondition.signature_data)) {
-                          setPendingSeats(nextSeats);
+                          setPendingBodyChange({ field: "seats", value: nextSeats });
                           return;
                         }
                         setValue("seats", nextSeats, { shouldDirty: true });
@@ -852,7 +852,14 @@ export function VehicleFormDialog({
                     <SelectWithLabel
                       id="vehicle-type" label="Vehicle type" required
                       value={selectedVehicleType} options={vehicleSelectOptions(configuration?.options.vehicle_type ?? [])}
-                      onValueChange={value => setValue("vehicle_type", value, { shouldValidate: true, shouldDirty: true })}
+                      onValueChange={(value) => {
+                        if (bodyDiagramForVehicleType(value, selectedSeats) !== bodyDiagramForVehicleType(selectedVehicleType, selectedSeats)
+                          && (initialCondition.markers.length > 0 || initialCondition.signature_data)) {
+                          setPendingBodyChange({ field: "vehicle_type", value });
+                          return;
+                        }
+                        setValue("vehicle_type", value, { shouldValidate: true, shouldDirty: true });
+                      }}
                       disabled={isSubmitting}
                       labelClassName="text-xs font-semibold tracking-normal normal-case text-muted-foreground"
                       triggerClassName="text-base sm:text-sm rounded-xl border-border bg-background"
@@ -950,7 +957,7 @@ export function VehicleFormDialog({
                 </>
               ) : (
                 <VehicleConditionForm
-                  bodyDiagram={bodyDiagramForSeats(selectedSeats)}
+                  bodyDiagram={bodyDiagramForVehicleType(selectedVehicleType, selectedSeats)}
                   value={initialCondition}
                   errors={conditionValidationAttempted ? errors.initial_condition : undefined}
                   disabled={isSubmitting}
@@ -1001,22 +1008,22 @@ export function VehicleFormDialog({
           </FormDialogFooter>
         </form>
       </FormDialogContent>
-      <AlertDialog open={pendingSeats !== null} onOpenChange={(nextOpen) => { if (!nextOpen) setPendingSeats(null); }}>
+      <AlertDialog open={pendingBodyChange !== null} onOpenChange={(nextOpen) => { if (!nextOpen) setPendingBodyChange(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Change vehicle body?</AlertDialogTitle>
             <AlertDialogDescription>
-              Changing the seat count switches the body diagram. Existing body issue markers and the signature will be cleared. Review the condition and sign again.
+              This change switches the body diagram. Existing body issue markers and the signature will be cleared. Review the condition and sign again.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={() => {
-              if (pendingSeats === null) return;
+              if (pendingBodyChange === null) return;
               setValue("initial_condition", { ...initialCondition, markers: [], signature_data: "" }, { shouldDirty: true });
-              setValue("seats", pendingSeats, { shouldDirty: true });
+              setValue(pendingBodyChange.field, pendingBodyChange.value, { shouldValidate: true, shouldDirty: true });
               clearErrors("initial_condition");
-              setPendingSeats(null);
+              setPendingBodyChange(null);
             }}>Change body</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

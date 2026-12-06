@@ -3,6 +3,85 @@
 
 ### RC model versions and real-vehicle preparation — 2026-12-05
 
+
+#### Reuse a model's saved training set — 2026-12-05
+
+**Implemented locally; deployment and hosted-data verification pending.** The web
+training dialog now starts with **Use recordings from**: the original RC baseline,
+one of the current Admin's ready model versions, or **New training set** for an
+independent dataset. Selecting a model includes its exact saved training evidence
+automatically. Only additional recordings need checkbox selection. The dialog
+shows inherited and combined recording counts; changing the source clears
+additional selections and approval. Saved versions show their source name and
+number of additions. Training still creates a fresh candidate forest; it neither
+merges weights into the parent nor activates itself.
+
+For the original baseline, `RcBaselineTrainingService` reads only the supervised
+**development** examples in the checksum-bound `pilot-split-v3` export
+(`7cc3b2efe0f3284af6bea681c879db0497890bdca92a69e112b6d5845dff7498`).
+Local read-only verification found **144 training recordings / 353 intervals**.
+The frozen split's **76 final-evaluation recordings** and their entire research
+sessions are excluded from additions, both in the picker and on submission.
+Other records from the shared 281-recording live library are not automatically
+assumed to have trained the baseline. The baseline's encrypted model weights alone
+cannot recover its training data. If the original private snapshot/export is
+missing or fails verification, source choices are unavailable; there is no fallback
+to all old recordings and no need to invent labels or re-record valid evidence.
+
+`RcModelTrainingSourceService` resolves an Admin-owned ready version into its
+saved frozen annotation/observation/processing selections plus its original
+baseline reference when applicable. The child copies these selections rather
+than reading the latest replacement labels or recursively depending on future
+parent changes. New additions are frozen separately, combined deterministically,
+and checked against inherited recording identities and reserved evaluation
+sessions. Duplicate inherited recordings cannot be selected again. There is at
+least one addition when reusing a source; independent datasets retain the minimum
+of three sessions. The seven-class/two-session coverage rule applies to the
+**combined** examples, so one new trial does not need to contain all classes.
+The limits are 200 additions, 1,000 combined recordings and 10,000 labeled examples.
+
+Training addition reads now match the established **shared technical Admin web
+research review** scope. The prior same-uploader filter could hide existing,
+reviewable recordings from the model picker. This change does not transfer
+original ownership or loosen the account-bound mobile upload/context/observation
+contracts. Model versions, job ownership, parent-version choices and activation
+remain bound to the technical Admin who created them; the pinned baseline remains
+a shared source.
+
+Migration `2026_12_05_000004_save_rc_model_training_basis.php` adds nullable,
+encrypted `training_basis` metadata. Existing selection snapshots remain readable.
+The request adds `base_model_id` (`baseline`, `new`, or a ready owned version UUID);
+the new training-sources endpoint returns only safe names, availability and counts.
+The additions endpoint requires that source reference and excludes already
+included/reserved evidence. Laravel Form Requests, web Zod/RHF form, services and
+response types were updated together. `RcPilotDatasetExportService` gained a
+bounded, read-only partition inventory; the original export and model remain
+unchanged. No mobile or native contract and no Python dependency changed.
+
+Verification: **1,744 backend tests / 13,252 assertions passed**. The 47 focused
+checks cover inherited evidence plus one addition reaching the trainer, preserved
+parent selections, shared Admin recording reads, private model ownership,
+reserved-session rejection, duplicate rejection, missing/unknown snapshots,
+independent-set validation and checksum-bound partition inventory. Web lint,
+TypeScript and the Next.js production build passed. Scoped Pint and
+`git diff --check` passed. The unchanged full-Pint invitation-migration formatting
+issue remains outside this increment. The actual dialog was exercised with
+sample services at desktop and 390px: source changes reset selections, counts
+update correctly, and the compact modal retains scrolling and fixed actions.
+A read-only split check using the actual 353 baseline examples plus one synthetic
+addition confirmed all five development-training folds retain all seven classes;
+no model was fitted on user recordings during this increment.
+
+Rollout: stop any old project training worker, deploy the backend/web update,
+apply migration `000004`, and verify that the hosted project has the original
+private baseline snapshot **and its matching encrypted export**. Matching
+application encryption keys and readable private files are required. The new
+source picker reports unavailable data instead of assuming that hosted raw
+recordings or model weights are sufficient. Restart the project-local worker only
+when training is requested. No hosted migration, upload, permission change,
+global package/service operation, user-data training, activation, commit or push
+was performed by the agent.
+
 **Implemented in this checkout; deployment and physical acceptance pending.**
 The capstone still uses RC measurements and the RC classification flow in
 bookings. A fleet vehicle's Sedan/SUV/Van label does not select or imply a
@@ -23,8 +102,8 @@ session retains its model, and stored predictions/reports are not reclassified.
 Pausing and starting a new monitoring segment creates a new session and may use
 the newly active model. None of this adds a real-car accuracy claim.
 
-**Training input and validation.** The Admin explicitly approves 3–200 owned,
-verified/stopped RC originals. Each must have collection context, current reviewed
+**Training input and validation.** The original direct-selection flow approved reviewed originals. The
+model-based source/additions contract above supersedes that input arrangement. Each must have collection context, current reviewed
 annotation and observations, the existing MN82 preset, completed-as-planned
 observations with no unresolved flags, and a prepared 5 Hz reused-reference run.
 The request freezes original, annotation, observation and processing hashes/IDs.
@@ -40,9 +119,9 @@ Python environment and the existing balanced 300-tree/depth-6 forest recipe,
 with session-grouped cross-validation (up to five folds), then fits a candidate on
 the approved selection. This is RC research cross-validation, not an independent
 final road-accuracy test. New recordings must be uploaded, observed, prepared and
-reviewed before they can contribute. Training is a fresh fit over the explicitly
-selected reviewed recordings; selecting only additions does not automatically
-include older training data. Include the desired old and new recordings together.
+reviewed before they can contribute. Training is a fresh fit over the selected model's inherited dataset plus the
+explicitly selected additions. The old examples are included automatically when
+a source model is chosen; New training set retains independent manual selection.
 
 **Storage and operation.** `RcModelDatasetService` freezes/reads evidence;
 `RcModelTrainingService` coordinates bounded training and verifies exported

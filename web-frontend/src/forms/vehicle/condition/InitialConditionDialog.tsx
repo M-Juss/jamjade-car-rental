@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { VehicleConditionForm } from "@/modules/management/vehicles/inspection";
-import { bodyDiagramForSeats } from "@/modules/management/vehicles/inspection/body-diagram";
+import { bodyDiagramForVehicleType } from "@/modules/management/vehicles/inspection/body-diagram";
 import { appToast } from "@/lib/toast";
 import { ApiError } from "@/services/http";
 import { setInitialVehicleCondition } from "@/services/vehicle";
@@ -30,6 +30,7 @@ type InitialConditionDialogProps = {
   onOpenChange: (open: boolean) => void;
   vehicleId: string;
   seats: number;
+  vehicleType?: string | null;
   personnelName?: string;
   onSaved: () => void | Promise<void>;
 };
@@ -39,6 +40,7 @@ export function InitialConditionDialog({
   onOpenChange,
   vehicleId,
   seats,
+  vehicleType,
   personnelName,
   onSaved,
 }: InitialConditionDialogProps) {
@@ -113,7 +115,7 @@ export function InitialConditionDialog({
           <ScrollArea className="min-h-0 flex-1">
             <div className="p-4 sm:p-6">
               <VehicleConditionForm
-                bodyDiagram={bodyDiagramForSeats(seats)}
+                bodyDiagram={bodyDiagramForVehicleType(vehicleType, seats)}
                 value={condition}
                 errors={validationAttempted ? errors : undefined}
                 personnelName={personnelName}

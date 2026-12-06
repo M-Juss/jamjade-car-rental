@@ -14,20 +14,25 @@ beforeEach(function () {
     Storage::fake('local');
 });
 
-it('selects the initial diagram from saved seats and ignores client diagram overrides', function (int $seats, string $diagram) {
-    $vehicle = availableVehicle(['seats' => $seats]);
+it('selects the initial diagram from saved type and ignores client diagram overrides', function (?string $vehicleType, int $seats, string $diagram) {
+    $vehicle = availableVehicle(['vehicle_type' => $vehicleType, 'seats' => $seats]);
     $this->actingAs(vehicleManagerUser())->postJson("/admin/vehicles/{$vehicle->id}/initial-condition", [
         'condition' => vehicleConditionPayload(['body_diagram' => $diagram === 'car' ? 'van' : 'car']),
     ])->assertCreated()->assertJsonPath('data.bodyDiagram', $diagram);
 
     expect($vehicle->fresh()->currentCondition->body_diagram->value)->toBe($diagram);
-})->with([[9, 'car'], [10, 'van'], [11, 'van'], [20, 'van']]);
+})->with([
+    ['Sedan', 12, 'car'], ['SUV', 12, 'car'], ['Van', 5, 'van'],
+    [' van ', 7, 'van'], ['sUv', 10, 'car'],
+    [null, 9, 'car'], [null, 10, 'van'], [null, 11, 'van'], [null, 20, 'van'],
+    ['Pickup', 5, 'car'], ['Custom bus', 20, 'van'],
+]);
 
-it('keeps history frozen while a manual reinspection uses the current seat specification', function () {
-    $vehicle = availableVehicle(['seats' => 10]);
+it('keeps history frozen while a manual reinspection uses the current vehicle type', function () {
+    $vehicle = availableVehicle(['vehicle_type' => 'Van', 'seats' => 5]);
     $actor = vehicleManagerUser();
     $initial = app(VehicleInspectionService::class)->configureInitial($vehicle, vehicleConditionPayload(), $actor);
-    $vehicle->update(['seats' => 9]);
+    $vehicle->update(['vehicle_type' => 'SUV']);
 
     $this->actingAs($actor)->postJson("/admin/vehicles/{$vehicle->id}/condition-updates", [
         'reason' => 'issue_discovered',
@@ -49,7 +54,7 @@ it('converts a legacy car baseline to van through a new signed reinspection with
     $oldSignedAt = $initial->signatures->first()->signed_at;
     $oldPath = $initial->signatures->first()->signature_path;
     $oldBytes = Storage::disk('local')->get($oldPath);
-    $vehicle->update(['seats' => 12]);
+    $vehicle->update(['vehicle_type' => 'Van']);
 
     $response = $this->actingAs($actor)->postJson("/admin/vehicles/{$vehicle->id}/condition-updates", [
         'reason' => 'correction_reinspection',
@@ -72,7 +77,7 @@ it('rejects stale body reviews and preserves the current inspection and private 
     $actor = vehicleManagerUser();
     $initial = app(VehicleInspectionService::class)->configureInitial($vehicle, vehicleConditionPayload(), $actor);
     $files = Storage::disk('local')->allFiles();
-    $vehicle->update(['seats' => 10]);
+    $vehicle->update(['vehicle_type' => 'Van']);
     $condition = vehicleConditionPayload();
     if ($bodyDiagram !== null) {
         $condition['body_diagram'] = $bodyDiagram;
@@ -91,7 +96,7 @@ it('rechecks the reviewed diagram for direct service calls', function () {
     $vehicle = availableVehicle(['seats' => 9]);
     $actor = vehicleManagerUser();
     $initial = app(VehicleInspectionService::class)->configureInitial($vehicle, vehicleConditionPayload(), $actor);
-    $vehicle->update(['seats' => 10]);
+    $vehicle->update(['vehicle_type' => 'Van']);
     $files = Storage::disk('local')->allFiles();
 
     expect(fn () => app(VehicleInspectionService::class)->updateCurrentCondition(

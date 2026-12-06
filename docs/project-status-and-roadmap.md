@@ -1,6 +1,16 @@
 # Project status and roadmap
 
 
+Model-based training-data reuse — **2026-12-05**: the training dialog now selects
+a saved model's corpus automatically, with checkboxes only for additions. The
+original baseline maps to 144 development recordings / 353 intervals; reserved
+evaluation sessions remain excluded. Shared Admin recording visibility is aligned
+with Data Collection, while versions and activation remain Admin-owned. The new
+training-basis migration and hosted private-export verification are pending rollout.
+The full backend suite passed 1,744 tests; web lint/types/build and focused
+inheritance/quality checks passed. See the central guide's
+[reuse contract](telematics-master-plan.md#reuse-a-models-saved-training-set--2026-12-05).
+
 RC versioning and future vehicle collection — **2026-12-05**: configurable
 Sedan/SUV/Van vehicle types and shared Admin research choices are implemented.
 Real-car choices remain setup previews; capstone booking monitoring stays RC.

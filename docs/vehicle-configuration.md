@@ -45,7 +45,7 @@ unclassified until edited. No migration guesses their type from name, seats or
 model. Owner Configure can add/rename/deactivate types using the existing stable
 keys and saved-name preservation rules. Saving a vehicle keeps historical values
 under the same rules as brand/transmission; other vehicles cannot newly select a
-retired value. Type changes do not affect rental pricing, eligibility or seats.
+retired value. Type changes do not affect rental pricing, eligibility or seats. As of 2026-12-06, Sedan/SUV select the car inspection SVGs and Van selects the van SVGs. Legacy null and custom types retain the seat-based fallback; saved inspection history is unchanged. See [vehicle condition diagrams](vehicle-condition-architecture.md#car-and-van-diagrams--2026-12-01).
 
 Laravel `VehicleRequest`, `VehicleConfigurationService`, `VehicleService` and
 `VehicleResource` own validation/storage and the response `vehicleType`.

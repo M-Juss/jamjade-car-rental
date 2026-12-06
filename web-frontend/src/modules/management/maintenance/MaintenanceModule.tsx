@@ -83,6 +83,7 @@ export function MaintenanceModule({ fixedVehicleId, compact = false }: Maintenan
     record: MaintenanceRecord;
     currentCondition: VehicleInspectionRecord;
     seats: number;
+    vehicleType?: string | null;
     personnelName?: string;
   } | null>(null);
 
@@ -155,7 +156,7 @@ export function MaintenanceModule({ fixedVehicleId, compact = false }: Maintenan
         getMaintenanceCompletionCondition(record.id),
         getAuthenticatedUser(),
       ]);
-      setConditionFlow({ record, currentCondition, seats: vehicle.seats, personnelName: auth.user.name });
+      setConditionFlow({ record, currentCondition, seats: vehicle.seats, vehicleType: vehicle.vehicleType, personnelName: auth.user.name });
       await load();
     } catch {
       appToast.error("Vehicle Condition verification could not be loaded. Please try again.");
@@ -255,6 +256,7 @@ export function MaintenanceModule({ fixedVehicleId, compact = false }: Maintenan
           onOpenChange={(open) => { if (!open) setConditionFlow(null); }}
           vehicleId={conditionFlow.record.vehicleId}
           seats={conditionFlow.seats}
+          vehicleType={conditionFlow.vehicleType}
           currentCondition={{ ...conditionFlow.currentCondition, odometer: conditionFlow.record.odometerAtCompletion ?? conditionFlow.currentCondition.odometer }}
           personnelName={conditionFlow.personnelName}
           defaultReason={conditionFlow.record.category === "body_repair" ? "repair_completed" : "maintenance_completed"}

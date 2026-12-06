@@ -9,13 +9,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog } from '@/components/ui/dialog';
 import { FormDialogContent, FormDialogHeader, FormDialogFooter } from '@/components/common/forms/FormDialogLayout';
+import { SelectWithLabel } from '@/components/common/forms/SelectWithLabel';
 import { InputWithLabel } from '@/components/common/forms/InputWithLabel';
 import { FormFieldError } from '@/components/common/forms/FormFieldError';
 import { TablePagination } from '@/components/common/tables/TablePagination';
 import { ManagementTable as Table, ManagementTableCell as TableCell, TableCard } from '@/components/common/tables/ManagementTable';
 import { Table as ScoreTable, TableCell as ScoreCell, TableBody, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { getRcModels, getRcTrainingRecordings, trainRcModel, activateRcModel, type RcModelLibrary, type RcModelVersion } from '@/services/research/model-training.service';
+import { getRcModels, getRcTrainingSources, getRcTrainingRecordings, trainRcModel, activateRcModel, type RcModelLibrary, type RcModelVersion, type RcTrainingSource } from '@/services/research/model-training.service';
 import { trainRcModelSchema, type TrainRcModelValues } from '@/validations/research/model-training';
 import { ApiError } from '@/services/http';
 import { appToast } from '@/lib/toast';
@@ -48,7 +49,7 @@ export function RcModelVersions() {
     </Card>
     <TableCard><Table><TableHeader><TableRow><TableHead>Version</TableHead><TableHead>Status</TableHead><TableHead>Validation F1</TableHead><TableHead>Created</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
       <TableBody>{library.versions.length ? library.versions.map(v => <TableRow key={v.id}>
-        <TableCell data-label="Version"><div className="font-medium">{v.name}</div><div className="text-xs text-muted-foreground">{v.recording_count} recordings</div>{v.error && <p role="alert" className="text-sm text-destructive">{v.error}</p>}</TableCell>
+        <TableCell data-label="Version"><div className="font-medium">{v.name}</div><div className="text-xs text-muted-foreground">{v.recording_count} recordings</div>{Boolean(v.training_source?.inherited_recording_count) && <p className="text-xs text-muted-foreground">From {v.training_source?.model_name} · {v.training_source?.additional_recording_count} added</p>}{v.error && <p role="alert" className="text-sm text-destructive">{v.error}</p>}</TableCell>
         <TableCell data-label="Status"><Badge variant="outline">{library.active.version_id === v.id ? 'Active' : humanize(v.state)}</Badge></TableCell>
         <TableCell data-label="Validation F1">{v.metrics ? percent(v.metrics.validation.macro_f1_fixed_seven_classes) : '—'}</TableCell>
         <TableCell data-label="Created">{formatReturnDateTime(v.created_at)}</TableCell>
@@ -71,29 +72,94 @@ export function RcModelVersions() {
 }
 
 function TrainRcModelDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (v: boolean) => void; onSaved: () => Promise<void> }) {
-  const [page, setPage] = useState(1), [result, setResult] = useState<Awaited<ReturnType<typeof getRcTrainingRecordings>> | null>(null), [error, setError] = useState<unknown>(null);
-  const { control, register, handleSubmit, setValue, setError: setFieldError, reset, formState: { errors, isSubmitting } } = useForm<TrainRcModelValues>({ resolver: zodResolver(trainRcModelSchema), defaultValues: { name: '', recording_ids: [], approved: false } });
+  const [page, setPage] = useState(1);
+  const [sources, setSources] = useState<RcTrainingSource[] | null>(null);
+  const [sourcesError, setSourcesError] = useState<unknown>(null);
+  const [sourcesRevision, setSourcesRevision] = useState(0);
+  const [result, setResult] = useState<(Awaited<ReturnType<typeof getRcTrainingRecordings>> & { sourceId: string }) | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [revision, setRevision] = useState(0);
+  const { control, register, handleSubmit, setValue, setError: setFieldError, clearErrors, reset, formState: { errors, isSubmitting } } = useForm<TrainRcModelValues>({
+    resolver: zodResolver(trainRcModelSchema), defaultValues: { name: '', base_model_id: '', recording_ids: [], approved: false },
+  });
   const selected = useWatch({ control, name: 'recording_ids' });
-  useEffect(() => { if (!open) return; const controller = new AbortController(); void getRcTrainingRecordings(page, controller.signal).then(value => { setResult(value); setError(null); }).catch(e => { if (!controller.signal.aborted) setError(e); }); return () => controller.abort(); }, [open, page]);
+  const sourceId = useWatch({ control, name: 'base_model_id' });
+  const source = sources?.find(item => item.id === sourceId);
+  const currentResult = result?.sourceId === sourceId && result.page === page ? result : null;
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    void getRcTrainingSources(controller.signal).then(value => { setSources(value); setSourcesError(null); })
+      .catch(e => { if (!controller.signal.aborted) setSourcesError(e); });
+    return () => controller.abort();
+  }, [open, sourcesRevision]);
+  useEffect(() => {
+    if (!open || !sourceId) return;
+    const controller = new AbortController();
+    void getRcTrainingRecordings(page, sourceId, controller.signal).then(value => { setResult({ ...value, sourceId }); setError(null); })
+      .catch(e => { if (!controller.signal.aborted) setError(e); });
+    return () => controller.abort();
+  }, [open, sourceId, page, revision]);
+  const changeSource = (value: string) => {
+    setValue('base_model_id', value, { shouldDirty: true, shouldValidate: true });
+    setValue('recording_ids', []); setValue('approved', false); clearErrors(['recording_ids', 'approved']);
+    setPage(1); setResult(null); setError(null);
+  };
   const submit = handleSubmit(async values => {
-    try { await trainRcModel(values); appToast.success('Training queued.'); reset(); onOpenChange(false); await onSaved(); }
+    try { await trainRcModel(values); appToast.success('Training queued.'); reset(); setPage(1); setResult(null); onOpenChange(false); await onSaved(); }
     catch (e) {
-      if (e instanceof ApiError && e.status === 422) { for (const [field, messages] of Object.entries(e.errors ?? {})) { const key = field.startsWith('recording_ids') ? 'recording_ids' : field; if (key === 'name' || key === 'recording_ids' || key === 'approved') setFieldError(key, { message: messages[0] }); } appToast.error(e.message); }
-      else appToast.error(e instanceof ApiError ? e.message : 'Unable to queue training.');
+      if (e instanceof ApiError && e.status === 422) {
+        for (const [field, messages] of Object.entries(e.errors ?? {})) {
+          const key = field.startsWith('recording_ids') ? 'recording_ids' : field;
+          if (key === 'name' || key === 'base_model_id' || key === 'recording_ids' || key === 'approved') setFieldError(key, { message: messages[0] });
+        }
+      }
+      appToast.error(e instanceof ApiError ? e.message : 'Unable to queue training.');
     }
   }, () => appToast.error('Review the highlighted fields.'));
-  return <Dialog open={open} onOpenChange={v => { if (!isSubmitting) onOpenChange(v); }}><FormDialogContent className="sm:max-w-3xl"><FormDialogHeader title="Train RC model" icon={BrainCircuit} onClose={() => { if (!isSubmitting) onOpenChange(false); }} closeLabel="Close training" closeDisabled={isSubmitting} />
-    <form onSubmit={submit} className="contents"><div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"><InputWithLabel id="rc-model-name" label="Version name" required error={errors.name?.message} {...register('name')} />
-      <p className="text-sm text-muted-foreground">Select the full RC training set from at least three sessions, with each of the seven classes in at least two sessions.</p>
-      {error || !result ? <ResearchState loading={!error} error={error} onRetry={() => { setError(null); void getRcTrainingRecordings(page).then(setResult).catch(setError); }} /> : <>
-        <div className="divide-y divide-border rounded-xl border border-border">{result.records.length ? result.records.map(record => <label key={record.id} className="flex min-h-14 cursor-pointer items-center gap-3 p-3">
-          <Checkbox disabled={isSubmitting} checked={selected.includes(record.id)} onCheckedChange={v => setValue('recording_ids', v ? [...selected, record.id] : selected.filter(id => id !== record.id), { shouldValidate: true })} />
-          <span className="min-w-0 text-sm">{record.display_code ?? record.name}</span></label>) : <p className="p-6 text-center text-sm text-muted-foreground">No eligible reviewed recordings.</p>}</div>
-        <TablePagination page={result.page} lastPage={result.lastPage} total={result.total} onPageChange={setPage} disabled={isSubmitting} />
-      </>}
-      <FormFieldError message={errors.recording_ids?.message} />
-      <Controller control={control} name="approved" render={({ field }) => <label className="flex min-h-11 items-center gap-3 text-sm"><Checkbox checked={field.value} onCheckedChange={v => field.onChange(v === true)} />Use these {selected.length} reviewed recordings for training.</label>} />
-      <FormFieldError message={errors.approved?.message} />
-    </div><FormDialogFooter><Button type="button" variant="outline" disabled={isSubmitting} onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Queuing…' : 'Train new version'}</Button></FormDialogFooter></form>
-  </FormDialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={v => { if (!isSubmitting) onOpenChange(v); }}>
+    <FormDialogContent className="sm:max-w-3xl">
+      <FormDialogHeader title="Train RC model" icon={BrainCircuit} onClose={() => { if (!isSubmitting) onOpenChange(false); }} closeLabel="Close training" closeDisabled={isSubmitting} />
+      <form onSubmit={submit} className="contents">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          <InputWithLabel id="rc-model-name" label="Version name" required error={errors.name?.message} disabled={isSubmitting} {...register('name')} />
+          {sourcesError || !sources ? <ResearchState subject="models" loading={!sourcesError} error={sourcesError} onRetry={() => { setSourcesError(null); setSourcesRevision(v => v + 1); }} /> : <>
+            <SelectWithLabel id="rc-model-base" label="Use recordings from" required value={sourceId} placeholder="Select a model" disabled={isSubmitting}
+              options={sources.map(item => ({ value: item.id, label: item.name, disabled: !item.available,
+                description: item.available ? `${item.recording_count} recordings${item.created_at ? ` · ${formatReturnDateTime(item.created_at)}` : ''}` : item.reason ?? 'Saved training data unavailable' }))}
+              error={errors.base_model_id?.message} onValueChange={changeSource} />
+            {!sources.some(item => item.available) && <p role="status" className="text-sm text-muted-foreground">The saved training data must be restored before creating a new version.</p>}
+          </>}
+          {source?.available && <>
+            <p className="text-sm text-muted-foreground">{source.id === 'new' ? 'Include at least three sessions, with each class in at least two sessions.' : `${source.recording_count} recordings from ${source.name} included automatically.`}</p>
+            <div className="space-y-3">
+              <p className="text-sm font-medium">Add recordings</p>
+              {error || !currentResult ? <ResearchState loading={!error} error={error} onRetry={() => { setError(null); setRevision(v => v + 1); }} /> : <>
+                <div className="divide-y divide-border rounded-xl border border-border">
+                  {currentResult.records.length ? currentResult.records.map(record => <label key={record.id} className="flex min-h-14 cursor-pointer items-center gap-3 p-3">
+                    <Checkbox disabled={isSubmitting} checked={selected.includes(record.id)} onCheckedChange={v => {
+                      setValue('recording_ids', v === true ? [...selected, record.id] : selected.filter(id => id !== record.id), { shouldDirty: true, shouldValidate: true });
+                      setValue('approved', false);
+                    }} />
+                    <span className="min-w-0 text-sm">{record.display_code ?? record.name}</span>
+                  </label>) : <p className="p-6 text-center text-sm text-muted-foreground">No additional reviewed recordings.</p>}
+                </div>
+                <TablePagination page={currentResult.page} lastPage={currentResult.lastPage} total={currentResult.total} onPageChange={value => { setPage(value); setError(null); }} disabled={isSubmitting} />
+              </>}
+            </div>
+            <FormFieldError message={errors.recording_ids?.message} />
+            <Controller control={control} name="approved" render={({ field }) => <label className="flex min-h-11 items-center gap-3 text-sm">
+              <Checkbox checked={field.value} disabled={isSubmitting || selected.length === 0} onCheckedChange={v => field.onChange(v === true)} />
+              Use {(source.recording_count ?? 0) + selected.length} recordings for this version ({selected.length} added).
+            </label>} />
+            <FormFieldError message={errors.approved?.message} />
+          </>}
+        </div>
+        <FormDialogFooter>
+          <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button type="submit" disabled={isSubmitting || !source?.available || selected.length === 0}>{isSubmitting ? 'Queuing…' : 'Train new version'}</Button>
+        </FormDialogFooter>
+      </form>
+    </FormDialogContent>
+  </Dialog>;
 }

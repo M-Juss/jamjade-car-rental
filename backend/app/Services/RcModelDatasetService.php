@@ -15,12 +15,14 @@ class RcModelDatasetService
 {
     public function eligible(User $owner): Builder
     {
-        return RcNativeRecording::where('user_id', $owner->id)->where('state', 'verified')->where('capture_state', 'stopped')
+        abort_unless($owner->is_active && $owner->hasRole('admin'), 403);
+
+        return RcNativeRecording::where('state', 'verified')->where('capture_state', 'stopped')
             ->whereHas('collectionContext')->whereHas('latestAnnotation', fn ($q) => $q->where('state', 'reviewed'))
             ->whereHas('latestObservation')->with(['collectionContext', 'latestAnnotation', 'latestObservation']);
     }
 
-    public function freeze(User $owner, array $ids): array
+    public function freeze(User $owner, array $ids, bool $partial = false): array
     {
         $records = $this->eligible($owner)->whereIn('id', $ids)->get()->keyBy('id');
         if ($records->count() !== count($ids)) {
@@ -45,18 +47,20 @@ class RcModelDatasetService
                 'annotation_id' => $a->id, 'annotation_fingerprint' => $a->fingerprint, 'observation_id' => $o->id, 'observation_sha256' => $o->content_sha256,
                 'processing_id' => $run->id, 'processing_sha256' => $run->payload_sha256];
         }
-        if (count(array_unique(array_column($selection, 'session_id'))) < 3) {
+        if (! $partial && count(array_unique(array_column($selection, 'session_id'))) < 3) {
             $this->invalid('Select recordings from at least three research sessions.');
         }
 
         return $selection;
     }
 
-    public function examples(array $selection, int $owner): array
+    public function examples(array $selection, int $owner, bool $checkCoverage = true): array
     {
+        $actor = User::findOrFail($owner);
+        abort_unless($actor->is_active && $actor->hasRole('admin'), 403);
         $rows = [];
         foreach ($selection as $entry) {
-            $record = RcNativeRecording::where('user_id', $owner)->findOrFail($entry['recording_id']);
+            $record = RcNativeRecording::findOrFail($entry['recording_id']);
             abort_unless($record->state === 'verified' && $record->capture_state === 'stopped' && hash_equals($record->manifest_sha256, $entry['manifest_sha256']), 409, 'A training source changed.');
             $annotation = RcAnnotationRevision::where('recording_id', $record->id)->findOrFail($entry['annotation_id']);
             $observation = RcObservationRevision::where('recording_id', $record->id)->findOrFail($entry['observation_id']);
@@ -98,6 +102,21 @@ class RcModelDatasetService
                 }
             }
         }
+        if ($checkCoverage) {
+            $this->validateCoverage($rows);
+        }
+
+        return $rows;
+    }
+
+    public function validateCoverage(array $rows): void
+    {
+        if (count($rows) > 10000 || count(array_unique(array_column($rows, 'id'))) !== count($rows)) {
+            $this->invalid('The training set exceeds its limit or contains duplicate intervals.');
+        }
+        if (count(array_unique(array_column($rows, 'group'))) < 3) {
+            $this->invalid('Training needs at least three research sessions in the combined dataset.');
+        }
         foreach (RcPilotTrainingService::CLASSES_V2 as $target) {
             $groups = array_unique(array_column(array_filter($rows, fn ($row) => $row['target'] === $target), 'group'));
             if (count($groups) < 2) {
@@ -105,7 +124,6 @@ class RcModelDatasetService
             }
         }
 
-        return $rows;
     }
 
     public function target(array $label): ?string

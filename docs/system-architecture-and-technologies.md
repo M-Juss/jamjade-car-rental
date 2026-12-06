@@ -16,7 +16,11 @@ Laravel now owns a versioned RC model registry and immutable training selections
 An explicit web Admin action queues a candidate; the project-local
 `rc:models:work` Artisan worker uses pinned `backend/ml/.venv` Python/scikit-learn,
 exports an encrypted private JSON forest, and checks PHP prediction parity.
-Session-grouped validation precedes separate activation/rollback. Active-session
+The web source chooser can inherit the baseline's checksum-bound frozen
+training export or a ready owned version's immutable evidence selections, then
+append new reviewed recordings. Encrypted training-basis metadata records that
+lineage; evaluation recordings/sessions remain excluded. Shared Admin web reads
+preserve original mobile ownership. Session-grouped validation precedes separate activation/rollback. Active-session
 model hashes remain fixed. Updated Kotlin/Swift uploaders accept that pinned hash;
 older clients retain baseline behavior. No model weights move into either frontend.
 This adds no global server service or external training provider. Real-car vehicle
@@ -143,9 +147,10 @@ compiled the optimized build; the production build did not finish type-checking
 because of existing errors in `FleetTrackerModule.tsx`. Browser/network timing
 was not measured.
 
-Vehicle condition diagrams — 2026-12-01: initial inspections use the car artwork
-below 10 seats and separate van SVGs at 10 or more seats. Laravel stores the
-diagram on each inspection. Standalone reinspections use current seats and
+Vehicle condition diagrams — updated 2026-12-06: initial inspections use car SVGs
+for Sedan/SUV and van SVGs for Van, independent of seats. Legacy null and custom
+types retain the previous seat-based fallback. Laravel stores the
+diagram on each inspection. Standalone reinspections use current vehicle type and fallback seats and
 require fresh damage review when the body changes; booking inspections inherit
 their baseline diagram. Historical markers and signatures remain intact. The web reuses its inline SVG,
 silhouette, marker and zoom renderer. No mobile catalog contract or package

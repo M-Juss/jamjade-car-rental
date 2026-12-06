@@ -10,10 +10,12 @@ use App\Models\RcObservationRevision;
 use App\Models\RcProcessingRun;
 use App\Models\User;
 use App\Models\VehicleConfigurationOption;
+use App\Services\RcBaselineTrainingService;
 use App\Services\RcDemoInferenceService;
 use App\Services\RcModelDatasetService;
 use App\Services\RcModelRegistry;
 use App\Services\RcModelTrainingService;
+use App\Services\RcModelTrainingSourceService;
 use App\Services\RcMotionProcessing;
 use App\Services\RcPilotTrainingService;
 use App\Services\RcRuntimeForestService;
@@ -88,7 +90,7 @@ it('keeps versions account bound and restricts model writes to technical Admin',
     $this->postJson('/admin/rc-research/model-versions', ['name' => 'Candidate', 'recording_ids' => [], 'approved' => true])->assertForbidden();
 })->with(['owner', 'staff', 'customer', 'driver']);
 it('requires training confirmation and reviewed source ids before queueing', function () {
-    $this->actingAs($this->admin, 'web')->postJson('/admin/rc-research/model-versions', ['name' => 'Candidate', 'recording_ids' => [(string) Str::uuid()], 'approved' => false])
+    $this->actingAs($this->admin, 'web')->postJson('/admin/rc-research/model-versions', ['name' => 'Candidate', 'recording_ids' => [], 'approved' => false])
         ->assertUnprocessable()->assertJsonValidationErrors(['recording_ids', 'approved']);
     $this->assertDatabaseCount('rc_model_versions', 0);
 });
@@ -113,14 +115,19 @@ it('freezes an approved selection, processes one job and does not automatically 
     $datasets = $this->mock(RcModelDatasetService::class);
     $datasets->shouldReceive('freeze')->once()->andReturn($selection);
     $datasets->shouldReceive('examples')->once()->andReturn($examples);
+    $datasets->shouldReceive('validateCoverage')->once();
+    $sources = $this->mock(RcModelTrainingSourceService::class);
+    $sources->shouldReceive('resolve')->once()->andReturn(['selection' => [], 'included_ids' => [], 'reserved_ids' => [], 'reserved_sessions' => [], 'basis' => ['model_id' => 'baseline', 'model_name' => 'Synthetic base', 'model_sha256' => str_repeat('a', 64), 'baseline_snapshot_sha256' => null, 'baseline_recording_count' => 0, 'inherited_recording_count' => 0]]);
+    $sources->shouldReceive('guardReserved')->once();
+    $sources->shouldReceive('examples')->once()->andReturn([]);
     $template = modelVersionFixture($this->admin);
     $forest = app(RcModelRegistry::class)->artifact($template->model_sha256);
-    $service = Mockery::mock(RcModelTrainingService::class, [$datasets])->makePartial();
+    $service = Mockery::mock(RcModelTrainingService::class, [$datasets, $sources])->makePartial();
     $service->shouldReceive('available')->andReturn(true);
     $service->shouldReceive('train')->once()->andReturn(['forest' => $forest, 'validation' => [
         ...$template->metrics['validation'], 'method' => 'grouped-session-cross-validation-v1'],
         'parity' => array_map(fn ($row) => ['features' => $row['features'], 'probabilities' => array_fill(0, 7, 1 / 7)], $examples)]);
-    $model = $service->request($this->admin, ['name' => 'RC candidate', 'recording_ids' => $ids, 'approved' => true]);
+    $model = $service->request($this->admin, ['base_model_id' => 'baseline', 'name' => 'RC candidate', 'recording_ids' => $ids, 'approved' => true]);
     expect($model->state)->toBe('queued');
     expect(fn () => $service->request($this->admin, ['name' => 'Duplicate', 'recording_ids' => $ids, 'approved' => true]))->toThrow(HttpException::class);
     expect($service->runNext())->toBeTrue()->and($service->runNext())->toBeFalse()
@@ -143,7 +150,7 @@ it('returns only active type labels to Admin research without exposing vehicles 
         ->assertJsonPath('data.0.name', 'Sedan')->assertJsonMissingPath('data.0.vehicle_id');
 });
 
-it('freezes exact reviewed revisions and rejects foreign, unrevised or deviated recordings', function () {
+it('shares reviewed sources between authorized Admins and rejects unrevised or deviated recordings', function () {
     $ids = [];
     foreach (range(1, 3) as $number) {
         $sessionId = (string) Str::uuid();
@@ -162,7 +169,9 @@ it('freezes exact reviewed revisions and rejects foreign, unrevised or deviated 
     $selection = $service->freeze($this->admin, $ids);
     expect(count($selection))->toBe(3)->and($selection[0]['manifest_sha256'])->toBe(str_repeat('b', 64));
     $foreign = User::factory()->create();
-    expect(fn () => $service->freeze($foreign, $ids))->toThrow(ValidationException::class);
+    expect(fn () => $service->freeze($foreign, $ids))->toThrow(HttpException::class);
+    $foreign->assignRole('admin');
+    expect($service->freeze($foreign, $ids))->toBe($selection);
     $annotation = RcAnnotationRevision::where('recording_id', $ids[0])->first();
     $annotation->replicate()->fill(['id' => (string) Str::uuid(), 'revision' => 2, 'state' => 'draft'])->save();
     expect(fn () => $service->freeze($this->admin, $ids))->toThrow(ValidationException::class);
@@ -195,4 +204,27 @@ it('trains a synthetic 35-feature candidate whose exported probabilities match P
         }
     }
     expect($result['validation']['group_count'])->toBe(3)->and($result['validation']['folds'])->toBe(3);
+});
+
+it('trains with the inherited corpus and one addition instead of learning only from the addition', function () {
+    $old = [];
+    foreach (range(1, 3) as $group) {
+        foreach (RcPilotTrainingService::CLASSES_V2 as $target) {
+            $old[] = ['id' => "old-$group-$target", 'group' => "old-$group", 'target' => $target, 'features' => array_fill(0, 35, 0)];
+        }
+    }
+    $new = [['id' => 'new-addition', 'group' => 'new-session', 'target' => 'normal_motion', 'features' => array_fill(0, 35, 0)]];
+    $datasets = Mockery::mock(RcModelDatasetService::class)->makePartial();
+    $datasets->shouldReceive('examples')->once()->andReturn($new);
+    $sources = Mockery::mock(RcModelTrainingSourceService::class);
+    $sources->shouldReceive('examples')->once()->andReturn($old);
+    $template = modelVersionFixture($this->admin);
+    $forest = app(RcModelRegistry::class)->artifact($template->model_sha256);
+    $service = Mockery::mock(RcModelTrainingService::class, [$datasets, $sources])->makePartial();
+    $service->shouldReceive('train')->once()->withArgs(fn ($rows) => count($rows) === 22 && $rows[0]['id'] === $old[0]['id'] && $rows[21]['id'] === 'new-addition')->andReturn([
+        'forest' => $forest, 'validation' => ['method' => 'grouped-session-cross-validation-v1', 'group_count' => 4],
+        'parity' => array_map(fn ($row) => ['features' => $row['features'], 'probabilities' => array_fill(0, 7, 1 / 7)], [...$old, ...$new])]);
+    $job = RcModelVersion::create(['user_id' => $this->admin->id, 'name' => 'Combined synthetic candidate', 'state' => 'queued', 'selection' => [['recording_id' => (string) Str::uuid()]], 'training_basis' => ['baseline_snapshot_sha256' => RcBaselineTrainingService::SNAPSHOT_SHA256], 'recipe_sha256' => $service->recipeHash(), 'dataset_sha256' => str_repeat('d', 64)]);
+    $service->runNext();
+    expect($job->fresh()->state)->toBe('ready')->and($job->fresh()->metrics['examples'])->toBe(22)->and(app(RcModelRegistry::class)->state()['version_id'])->toBeNull();
 });

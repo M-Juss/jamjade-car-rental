@@ -43,13 +43,14 @@ import {
 } from "@/validations/vehicle/schemas";
 
 import { conditionFromSnapshot } from "./update-condition-defaults";
-import { bodyDiagramForSeats, type VehicleBodyDiagram } from "@/modules/management/vehicles/inspection/body-diagram";
+import { bodyDiagramForVehicleType, type VehicleBodyDiagram } from "@/modules/management/vehicles/inspection/body-diagram";
 
 type UpdateConditionDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   vehicleId: string;
   seats: number;
+  vehicleType?: string | null;
   currentCondition: VehicleInspectionRecord;
   personnelName?: string;
   onSaved: () => void | Promise<void>;
@@ -85,6 +86,7 @@ export function UpdateConditionDialog({
   onOpenChange,
   vehicleId,
   seats,
+  vehicleType,
   currentCondition,
   personnelName,
   onSaved,
@@ -94,7 +96,7 @@ export function UpdateConditionDialog({
   finalizeCondition,
   successMessage = "Current vehicle condition updated and finalized successfully.",
 }: UpdateConditionDialogProps) {
-  const bodyDiagram = bodyDiagramForSeats(seats);
+  const bodyDiagram = bodyDiagramForVehicleType(vehicleType, seats);
   const bodyChanged = bodyDiagram !== currentCondition.bodyDiagram;
   const schema = useMemo(
     () => createVehicleConditionUpdateSchema(currentCondition.odometer),

@@ -43,6 +43,15 @@ function completeVehiclePayload(array $conditionOverrides = []): array
     ];
 }
 
+it('uses the vehicle type for the creation inspection regardless of seat count', function (string $vehicleType, int $seats, string $diagram) {
+    $payload = array_replace(completeVehiclePayload(), ['vehicle_type' => $vehicleType, 'seats' => $seats]);
+    $response = $this->actingAs(vehicleManagerUser())->postJson('/admin/vehicles', $payload)
+        ->assertCreated()->assertJsonPath('data.vehicleType', $vehicleType);
+
+    $inspection = VehicleInspection::query()->where('vehicle_id', $response->json('data.id'))->firstOrFail();
+    expect($inspection->body_diagram->value)->toBe($diagram);
+})->with([['Sedan', 12, 'car'], ['SUV', 12, 'car'], ['Van', 5, 'van']]);
+
 it('creates and finalizes an initial condition with a private personnel signature', function () {
     $manager = vehicleManagerUser();
 

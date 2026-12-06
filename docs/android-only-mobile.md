@@ -47,6 +47,23 @@ iPad acceptance, longer background/power acceptance and physical Admin research
 capture → upload → preparation → monitoring remain required. Customer/Driver
 acceptance reported below does not cover this new Admin increment.
 
+### Connected iPhone update — 2026-12-06
+
+The current signed ARM64 Release app was rebuilt and installed over the existing
+JamJade installation on the connected iPhone 14 Pro Max, without uninstalling or
+clearing app data. The build includes bundled JavaScript and uses the hosted
+JamJade API. Strict/deep code-signature verification passed; device installation
+and foreground launch succeeded, and a subsequent device process query found
+the same app process still running. No debugger or Metro was required.
+
+Mobile lint, TypeScript and 22 focused iOS collection-adapter/research-recorder/
+research-capture tests passed. These checks verify installation and launch only;
+manual Admin collection, lock-screen continuity, save/reopen, observations,
+resumable upload, web preparation and monitoring acceptance remain pending.
+No Android update or hosted deployment was performed. The pending model-source
+migration and vehicle-type diagram changes are backend/web rollout work and do
+not require another mobile build by themselves.
+
 ## iOS foundation and full parity target — 2026-12-01
 
 The operator requested every implemented Android Customer, assigned Driver and

@@ -57,6 +57,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/navigation-counts', ManagementNavigationController::class)->name('navigation-counts');
         Route::middleware(['role:admin', 'permission:view research', 'throttle:60,1'])->prefix('rc-research')->name('rc-research.')->group(function () {
             Route::get('/model-versions', [RcModelTrainingController::class, 'index'])->name('model-versions.index');
+            Route::get('/model-versions/training-sources', [RcModelTrainingController::class, 'sources'])->name('model-versions.training-sources');
             Route::get('/model-versions/recordings', [RcModelTrainingController::class, 'recordings'])->name('model-versions.recordings');
             Route::post('/model-versions', [RcModelTrainingController::class, 'store'])->middleware('throttle:6,1')->name('model-versions.store');
             Route::post('/model-versions/activate', [RcModelTrainingController::class, 'activate'])->name('model-versions.activate');
