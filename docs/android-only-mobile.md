@@ -676,3 +676,13 @@ alone does not establish physical GPS, calibration or background reliability.
 - No Android device or emulator was connected. Native launch, visual/keyboard
   checks, real payment/upload flows, permissions, sensor axes, moving calibration
   and foreground/background GPS still require the physical checks above.
+
+### Connected iPhone update — 2026-12-08
+
+The latest local main checkout passed mobile lint and TypeScript checking. Its bundled Release iOS build succeeded with existing signing and installed on the connected iPhone 14 Pro Max using Expo run:ios and the Desktop Xcode installation. The build includes neutral light vehicle feature chips and the configured hosted HTTPS API. The app process was observed after installation. Build warnings were duplicate libc++ linking and dependency deployment targets. Customer PayPal approval, the PHP 10 amount and original-payable settlement remain manual hosted acceptance checks. No live payment was captured by this update.
+
+The Customer payment card heading is now `Payment option` for both PayPal and Cash (`app/browse/payment.tsx`). Mobile lint and TypeScript checks passed, and the corrected standalone Release build installed and launched on the connected iPhone on 2026-12-08. Backend configuration owns the PayPal environment.
+
+Customer booking forms, checkout and price breakdowns use `Number of day(s)` with a numeric count. The booking Duration field uses `1 day` / `2 days`. Sources are `forms/booking/BookingForm.tsx`, `app/browse/checkout.tsx`, `components/browse/BrowseComponents.tsx`, `components/bookings/PricingBreakdown.tsx` and `BookingDetailsContent.tsx`. Mobile lint, TypeScript and the iOS Release build passed; the updated app installed and launched on the connected iPhone on 2026-12-08.
+
+Completed-booking actions — 2026-12-08: Book Again uses the default stretched ActionButton width in `screens/bookings/BookingDetailsScreen.tsx`, matching the feedback action. Feedback uses the existing soft yellow warning variant in both this screen and `components/bookings/booking-actions.ts`. Lint, TypeScript and the Release build passed; the update installed and launched on the connected iPhone.

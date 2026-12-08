@@ -143,10 +143,10 @@ export function FeatureBadge({ label, tone = 'light' }: { label: string; tone?: 
     <View
       className={cx(
         'min-w-0 flex-1 items-center justify-center rounded-field border px-2 py-2',
-        tone === 'light' && 'border-border bg-muted',
+        tone === 'light' && 'border-border bg-background',
         tone === 'dark' && 'border-surface/25 bg-surface/15',
       )}>
-      <Text className={cx('font-sans', 'text-center text-[12px] font-medium leading-4', tone === 'light' ? 'text-primary' : 'text-surface')}>
+      <Text className={cx('font-sans', 'text-center text-[12px] font-medium leading-4', tone === 'light' ? 'text-muted-foreground' : 'text-surface')}>
         {label}
       </Text>
     </View>
@@ -458,7 +458,7 @@ export function PriceBreakdownCard({ breakdown }: { breakdown: PriceBreakdown })
         <Text className="font-sans text-[18px] font-semibold text-foreground">Price Breakdown</Text>
       </View>
       <BreakdownRow label="Price per day" value={formatPeso(breakdown.pricePerDay)} />
-      <BreakdownRow label="Number of days" value={`${breakdown.numberOfDays}`} />
+      <BreakdownRow label="Number of day(s)" value={`${breakdown.numberOfDays}`} />
       <BreakdownRow label="Rental subtotal" value={formatPeso(breakdown.subtotal)} />
       {breakdown.deliveryTollFee > 0 && <BreakdownRow label="Delivery toll" value={formatPeso(breakdown.deliveryTollFee)} />}
       {breakdown.deliveryFee > 0 && (
@@ -472,8 +472,6 @@ export function PriceBreakdownCard({ breakdown }: { breakdown: PriceBreakdown })
       )}
       <View className="my-2 h-px bg-border" />
       <BreakdownRow label="Total amount" value={formatPeso(breakdown.totalAmount)} strong />
-      <BreakdownRow label="Down payment (50%)" value={formatPeso(breakdown.downPaymentAmount)} />
-      <BreakdownRow label="Remaining balance" value={formatPeso(breakdown.remainingBalance)} />
     </View>
   );
 }

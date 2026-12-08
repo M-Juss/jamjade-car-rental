@@ -97,7 +97,7 @@ class FleetTrackerService
         return ['rentals' => $rentals, 'totalOngoing' => $totalOngoing];
     }
 
-    private function latestLocation(Booking $booking): ?array
+    public function latestLocation(Booking $booking): ?array
     {
         $trip = $booking->telematicsTrip;
         if (! app(TelematicsOperatorService::class)->supports($booking)

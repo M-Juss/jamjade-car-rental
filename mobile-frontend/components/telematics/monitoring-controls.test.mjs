@@ -4,18 +4,22 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-function controls({ gpsActive = false, motionActive = false, motionStarting = false, ended = false, offerMotion = true } = {}) {
+function controls({ gpsActive = false, motionActive = false, motionStarting = false, ended = false, offerMotion = true, automatic = false, released = true, blocked = false, canMonitor = true, focused = true, hasConsent = true, holdRefresh = false } = {}) {
+  let finishRefresh;
   let resumeCheck;
+  const effects = [];
+  const disclosures = [];
+  let taken = false;
   const starts = [];
   const alerts = [];
   let pauses = 0;
   const consent = { consent: true, consent_version: 3, sharing_mode: 'foreground' };
-  const snapshot = { bookingCode: 'BK-1', canMonitor: true, tripStatus: 'started', policy: { consentVersion: 3 } };
+  const snapshot = { bookingCode: 'BK-1', canMonitor, tripStatus: 'started', policy: { consentVersion: 3 } };
   const monitoring = {
     active: gpsActive, motionActive, motionStarting, snapshot, loading: false,
     sharing: { phase: gpsActive ? 'waiting' : 'error' },
-    refresh: async () => snapshot,
-    getRememberedConsent: async () => consent,
+    refresh: async () => holdRefresh ? new Promise(resolve => { finishRefresh = () => resolve(snapshot); }) : snapshot,
+    getRememberedConsent: async () => hasConsent ? consent : null,
     start: (...args) => starts.push(args),
     stop: () => { pauses++; },
   };
@@ -23,12 +27,14 @@ function controls({ gpsActive = false, motionActive = false, motionStarting = fa
   const dependencies = {
     'react/jsx-runtime': { jsx: element, jsxs: element },
     react: {
-      useCallback: callback => callback, useEffect() {},
-      useRef: current => ({ current }), useState: value => [value, () => {}],
+      useCallback: callback => callback, useEffect: callback => effects.push(callback), useSyncExternalStore: (_subscribe, get) => get(),
+      useRef: current => ({ current }), useState: value => [value, next => disclosures.push(next)],
     },
+    '@react-navigation/native': { useIsFocused: () => focused, useFocusEffect: callback => effects.push(callback) },
+    '@/lib/telematics/driver-release-start': { clearDriverReleaseStart() {}, getDriverReleaseStart: () => automatic ? { userId: 7, bookingCode: 'BK-1' } : null, subscribeDriverReleaseStart() {}, takeDriverReleaseStart: () => { if (taken) return false; taken = true; return automatic; } },
     'react-native': {
       Platform: { OS: 'android' },
-      AppState: { currentState: 'active' },
+      AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
       Alert: { alert: (title, message, buttons) => alerts.push({ title, message, buttons }) },
       View: 'View',
     },
@@ -42,14 +48,14 @@ function controls({ gpsActive = false, motionActive = false, motionStarting = fa
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, { exports, require: name => { assert(name in dependencies, name); return dependencies[name]; } });
   const tree = exports.TelematicsMonitoringControls({
-    monitoring, released: true, ended, offerMotion, blocked: false, unread: 0,
+    monitoring, operatorId: 7, released, ended, offerMotion, blocked, unread: 0,
     onActivity() {}, onResumeCheck: callback => { resumeCheck = callback; },
   });
   const items = tree.props.children[0].props.children.props.items;
   return {
     start: items.find(item => item.key === 'monitoring'),
     pause: items.find(item => item.key === 'pause'),
-    starts, alerts, resume: () => resumeCheck?.(),
+    finishRefresh: () => finishRefresh?.(), effects, disclosures, starts, alerts, resume: () => resumeCheck?.(),
     get requiresCheck() { return Boolean(resumeCheck); },
     get pauses() { return pauses; },
   };
@@ -91,4 +97,61 @@ test('resuming stopped motion retains the existing stationary check and explicit
   h.alerts.at(-1).buttons.find(button => button.text === 'Start').onPress();
   assert.equal(h.starts.length, 1);
   assert.equal(h.starts[0][2], true);
+});
+
+
+test('a fresh Driver release starts both collectors once using saved consent', async () => {
+  const h = controls({ automatic: true });
+  h.effects.forEach(effect => effect());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.starts.length, 1);
+  assert.equal(h.starts[0][2], true);
+  assert.equal(h.alerts.length, 0);
+  assert.equal(h.requiresCheck, false);
+  h.effects.forEach(effect => effect());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.starts.length, 1);
+});
+
+test('automatic release respects focus, release, eligibility and ended gates', async () => {
+  for (const gate of [{ released: false }, { focused: false }, { canMonitor: false }, { blocked: true }, { ended: true }]) {
+    const h = controls({ automatic: true, ...gate });
+    h.effects.forEach(effect => effect());
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(h.starts.length, 0);
+  }
+});
+
+test('automatic release asks for missing location consent before collecting', async () => {
+  const h = controls({ automatic: true, hasConsent: false });
+  h.effects.forEach(effect => effect());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.starts.length, 0);
+  assert.ok(h.disclosures.includes(true));
+});
+
+
+test('leaving Telematics cancels a release start waiting for refreshed eligibility', async () => {
+  const h = controls({ automatic: true, holdRefresh: true });
+  const cleanups = h.effects.map(effect => effect()).filter(value => typeof value === 'function');
+  cleanups.forEach(cleanup => cleanup());
+  h.finishRefresh();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.starts.length, 0);
+});
+
+test('a fresh release starts only GPS when the calibration profile offers no motion', async () => {
+  const h = controls({ automatic: true, offerMotion: false });
+  h.effects.forEach(effect => effect());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.starts.length, 1);
+  assert.equal(h.starts[0][2], undefined);
+});
+
+
+test('opening a paused rental without a fresh release request does not restart it', async () => {
+  const h = controls();
+  h.effects.forEach(effect => effect());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.starts.length, 0);
 });

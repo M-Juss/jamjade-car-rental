@@ -6615,6 +6615,10 @@ browser verification confirmed email placement and no card overflow.
 
 ### Fleet readable latest address — 2026-12-07
 
+Superseded provider/lookup implementation: the Geoapify section dated 2026-12-08
+below owns the active address endpoint, timing, temporary caching and UI contract.
+The Google-only implementation and its verification below are historical.
+
 Fleet Monitoring's selected-rental Geofencing Log now shows a readable address
 instead of numeric latitude/longitude. `FleetGeofenceLog.tsx` keeps the existing
 last-fix timestamp, GPS accuracy, events and pagination, and uses the shared
@@ -7348,3 +7352,182 @@ existing formatting issue in
 `database/migrations/2026_11_11_210000_add_owner_and_admin_invitations.php`.
 No scoring snapshot, hosted record, live message or physical-validation claim
 was changed by this review.
+
+### Driver Start Rental monitoring handoff — 2026-12-08
+
+A confirmed assigned-Driver `start_rental` response now arms one in-memory monitoring request scoped to the authenticated operator and booking, with a 60-second expiry. The existing Start rental confirmation explains GPS sharing, supported motion and the unchanged calibrated phone position. The request is armed only while the form is mounted and the app is active, after server release succeeds. Pickup on-way/arrival and failed release requests do not arm it. From booking details, release opens the booking's Driver Telematics Activity view; release within Telematics refreshes its handover and clears the older preparation to avoid duplicate starts.
+
+Only the focused, released, eligible Telematics screen consumes the request. Its existing shared Start path refreshes eligibility and reads the current-version saved GPS agreement. Missing agreement opens the existing disclosure. For an RC profile, the explicit release confirmation supplies the fresh motion/mount opt-in and starts both independent collectors without a second Start prompt. Other profiles start GPS only. Native permission handling, server calibration/device/operator checks, model selection and interrupted sync restrictions retain their existing owners. An already-released rental opened normally still needs explicit Start/Resume. Pause, account reset, backgrounding, navigation away and expiry clear or invalidate the pending instruction; no intent survives process loss. Delayed refresh/consent responses are ignored after cancellation.
+
+Sources: `mobile-frontend/lib/telematics/driver-release-start.ts`, `forms/booking/DriverWorkflowForm.tsx`, `screens/bookings/BookingDetailsScreen.tsx`, `screens/telematics/TelematicsHandoverScreen.tsx`, `components/telematics/TelematicsMonitoringControls.tsx`, and the existing `useTelematicsMonitoring` collectors.
+
+Verification: 25 focused module, workflow, controls and collector checks passed, including owner/booking isolation, expiry, one-time consumption, release/network gates, missing agreement, focus/eligibility/end guards, leaving during refresh, independent streams and preserving explicit Pause/Resume. Mobile lint and TypeScript passed. Android export passed and the signed iPhone Release build installed and launched on the connected iPhone. A new physical Driver release with actual GPS/motion delivery and Android device acceptance remain manual checks. No live booking was released or telemetry collection started by these development checks.
+
+
+### Fleet navigation count and address retries — 2026-12-08
+
+The shared management navigation-count endpoint now includes `fleet`: the count
+of Ongoing bookings, matching Fleet Monitoring's unfiltered `total_ongoing`. Paused
+or not-yet-updating rentals remain included; Returned, Completed and other
+non-Ongoing bookings are excluded. Only viewers with `view fleet tracker` receive
+that count. Technical Admin can read this count without receiving booking or
+document-review counts. The existing yellow `PendingCountBadge` is reused on
+Fleet Monitoring in expanded/collapsed navigation and the mobile website drawer;
+zero hides it. Counts refresh on navigation, focus, existing count invalidations
+and every 30 seconds while visible. This is the number of ongoing rentals in the
+module, not a claim that every phone is currently uploading GPS.
+
+Sources: `backend/app/Services/ManagementNavigationService.php`,
+`backend/app/Http/Controllers/Web/Admin/ManagementNavigationController.php`,
+`web-frontend/src/services/management/navigation.service.ts`,
+`web-frontend/src/modules/management/shell/use-management-navigation-counts.ts`
+and `components/ManagementSidebarNav.tsx` within that shell.
+
+The existing latest-address hook now automatically retries a failed lookup after
+30 seconds and, if needed, another 60 seconds (three attempts total per current
+point/refresh). Failure text stays visible during automatic retries; successful
+addresses are reused for identical coordinates. Refresh starts a new bounded
+attempt sequence. Changed/missing/expired points and panel closure cancel queued
+work and ignore outdated results. The existing 15-second request-start limit
+still applies. No coordinate fallback, map, stored address history or backend
+location-retention change was added.
+
+A real Google lookup with the website key and the public default test point
+returned “You must enable Billing” on 2026-12-08. API enablement/key permission
+changes alone have not established live address availability. Google project
+billing must be configured by the project owner before live provider acceptance
+can pass. No customer GPS was used in that provider diagnostic.
+
+Verification in the running main checkout: all 1,766 backend tests passed
+(13,362 assertions), including ongoing/ended counts and permission isolation.
+Nine address service/hook regressions passed, including automatic recovery,
+retry bounds and cancellation after expiry/closure. Web lint completed with the
+existing unrelated unused `FileCheck` warning; TypeScript and production build
+passed. Scoped PHP formatting and `git diff --check` passed. The local Fleet
+page required sign-in, so populated interactive sidebar acceptance remains a
+manual check. Live rental address acceptance remains blocked by provider billing.
+No hosted deployment, Google Cloud billing change or real rental transition was
+performed.
+
+
+### Geoapify fleet addresses and one-minute updates — 2026-12-08
+
+Selecting a rental in Fleet Monitoring mounts its detail sheet, including the
+Last location/accuracy block in Geofencing Log. This is the location panel. Its
+address now comes from Geoapify through Laravel; Google Maps remains the existing
+map renderer. The private `GEOAPIFY_API_KEY` is read only through
+`services.geoapify.key`. It belongs in `backend/.env` and the hosting site's private
+environment, never in `NEXT_PUBLIC_` configuration. Set it on deployment and clear
+Laravel's configuration cache. This change needs no database migration or new
+package. Geoapify's tested public-point lookup succeeded; Google's Web and Server
+key checks returned billing-required errors in this environment.
+
+`GET /admin/fleet-tracker/{bookingCode}/location-address` uses the existing active
+management session and `view fleet tracker` permission, plus a request throttle.
+It accepts no client coordinate input: `FleetLocationAddressService` reads the
+saved current rental point through the same `FleetTrackerService::latestLocation`
+guards as the map. The rental must be Ongoing, supported, released, consented,
+unreceived and within the existing latest-location retention window. Customer
+and Driver accounts do not gain access. Missing points yield an unavailable
+result without a provider call. Missing configuration, provider denial and
+network failures return a safe 503 without exposing provider URLs or credentials.
+The provider request has bounded connection/response timeouts and no redirects;
+there is no fallback to Google Geocoding.
+
+The service atomically limits starts to one per rental per 60 seconds across
+viewers. A successful identical-point result is reused. The one cache entry per
+rental contains an HMAC coordinate signature, encrypted address and source
+attribution; it never accumulates a point/address history. The expiry cannot
+outlive the source GPS fix's existing retention. A different point invalidates
+the cached result; expiry and consent are rechecked before reuse. During a
+lookup, a moved point, stopped trip or completed/received rental invalidates the
+result. The address endpoint is `private, no-store`; no key or address cache is
+written to browser storage. This server cache is a deliberate change from the
+earlier browser-only Google implementation, to share quota usage safely.
+
+The website fetches immediately when the selected panel opens, then only for
+changed coordinates (or an explicit refresh/failure retry), at most once per
+60 seconds while visible. Closing the panel or hiding the browser tab cancels
+queued work; responses after cancellation are ignored. Failed current-point
+requests get at most two automatic retries at one-minute intervals. GPS
+collection and the existing Fleet list/realtime refresh intervals are unchanged.
+The user explicitly chose to keep the last resolved address visible between
+updates, with the card header showing its source fix time. It is never passed
+off as the address of a newer fix. It disappears on missing/expired locations,
+its own expiry, rental changes or panel closure. The returned Geoapify and data
+source attribution links appear in the card footer, as required by the free plan.
+
+Geoapify currently lists 3,000 free credits per day and one credit per reverse
+geocode. These are shared provider/account limits, not a guarantee of unlimited
+free monitoring: multiple vehicles and other consumers can exhaust them. The
+service does not auto-upgrade the plan or change Cloud billing. The existing
+latest coordinates are disclosed to Geoapify only for this authorized address
+lookup; no route history, identity, booking code or contact information is sent.
+
+Sources: `backend/app/Services/FleetLocationAddressService.php`,
+`backend/app/Http/Resources/FleetLocationAddressResource.php`,
+`backend/app/Http/Controllers/Web/Admin/FleetTrackerController.php`,
+`backend/routes/web.php`, `backend/config/services.php`,
+`web-frontend/src/services/fleet/location-address.ts`,
+`web-frontend/src/modules/management/fleet-tracker/useFleetLocationAddress.ts`,
+and `components/FleetGeofenceLog.tsx` within that module.
+
+Verification: all 1,781 backend tests passed (13,443 assertions), including 56
+focused Fleet/address tests. Seven address service/hook tests passed for immediate
+open, unchanged-point reuse, one-minute movement throttling, timestamped address
+retention, cancellation/hidden tabs, expiry, booking isolation and bounded retries.
+Web lint completed with the existing unrelated unused `FileCheck` warning;
+TypeScript and production build passed. Scoped PHP formatting and diff checks
+passed. A real Geoapify request using the configured private Laravel key returned
+HTTP 200 with an address and OpenStreetMap attribution for a public Manila test
+point. The actual Fleet card with clearly marked sample data was inspected at
+desktop and 390px widths; long addresses and attribution wrap and the unavailable
+state clears address/timestamp/credits when the point disappears. This does not
+claim an authenticated end-to-end live-rental or physical phone acceptance test.
+No hosted deployment or real rental transition was performed.
+
+
+Fleet address copy refinement — 2026-12-08: the Last location value now contains
+only the address. Its source-fix time moved into the existing card header as
+`Location as of …`, preserving the meaning of an address retained between
+one-minute updates. The separate `Address from …` line was removed. Required
+provider/data-source credit moved into a compact card footer, with the provider
+link labeled `Geoapify` rather than `Powered by Geoapify`. Lookup timing,
+permissions, provider requests and retention are unchanged.
+
+Copy-refinement verification: web lint completed with the existing unrelated
+unused `FileCheck` warning; TypeScript, production build and diff checks passed.
+The actual card with sample data was inspected in the browser: the address has
+no subordinate timestamp/provider line, the source-fix time is in the header,
+and required provider/data-source links are in the footer.
+
+
+### Suppress repeated inside-zone baselines — 2026-12-08
+
+Fresh location-sharing starts/resumes deliberately reset the per-zone membership
+baseline. This had produced repeated `geofence_initial_inside` activities and
+Inside zone notifications while the vehicle remained in the same zone. The
+backend now suppresses a new inside baseline when the preceding geofence event
+for that same trip and frozen booking-zone ID is initial-inside or enter. A
+preceding exit still allows a new inside observation after a monitoring gap,
+without claiming an entry crossing. True confirmed exits and entries are not
+deduplicated by this display-state comparison. Baseline establishment, uncertain
+fix handling and independent overlapping-zone state remain intact.
+
+The implementation is `backend/app/Services/GeofenceMonitoringService.php`;
+API regressions are in `backend/tests/Feature/Api/Mobile/LocationMonitoringTest.php`.
+See [the domain rule](geofence-monitoring.md#repeated-inside-baseline-suppression--2026-12-08).
+This changes future writes/notifications for both phone platforms after backend
+deployment, with no migration or mobile contract change. Existing events are not
+deleted or rewritten.
+
+Verification in the running main checkout: the new same-zone restart regression
+first reproduced six initial-inside events instead of two in both foreground and
+foreground/background modes. After the fix, 64 focused foundation/geofence/latest-
+location tests passed (594 assertions). The full backend suite passed 1,785 tests
+(13,490 assertions). Coverage preserves real exits/re-entries, permits a fresh
+Inside observation after a recorded exit without inventing a crossing, and keeps
+overlapping zones and separate rentals independent. Scoped PHP formatting passes
+for both checkouts; full formatting still flags the unchanged
+`2026_11_11_210000_add_owner_and_admin_invitations.php` migration. Diff checks
+passed. No physical GPS, hosted deployment or historical data cleanup was done.

@@ -157,7 +157,20 @@ export function BookingDetailsScreen({ bookingId }: { bookingId?: string }) {
               <ActionButton density="compact" icon={Navigation} label="Telematics activity"
                 onPress={() => router.push(`/${isDriver ? 'driver-telematics' : 'telematics'}/${encodeURIComponent(booking.id)}?tab=activity` as Href)} />
             ) : null}
-            {isDriver && booking.status === 'Confirmed' && booking.driverWorkflow ? <DriverWorkflowForm bookingId={booking.backendId} bookingCode={booking.id} workflow={booking.driverWorkflow} onUpdated={(updated) => { mutationRevision.current += 1; setBooking(updated); if (driverServiceTab(updated) === 'Active') router.replace({ pathname: '/(driver)/services', params: { tab: 'active' } }); }} /> : null}
+            {isDriver && booking.status === 'Confirmed' && booking.driverWorkflow ? (
+              <DriverWorkflowForm operatorId={user?.id} bookingId={booking.backendId} bookingCode={booking.id}
+                workflow={booking.driverWorkflow} onUpdated={(updated, action) => {
+                  mutationRevision.current += 1;
+                  setBooking(updated);
+                  if (action === 'start_rental') {
+                    router.replace(`/driver-telematics/${encodeURIComponent(updated.id)}?tab=activity` as Href);
+                    return;
+                  }
+                  if (driverServiceTab(updated) === 'Active') {
+                    router.replace({ pathname: '/(driver)/services', params: { tab: 'active' } });
+                  }
+                }} />
+            ) : null}
             {isDriver ? <View className="flex-row flex-wrap gap-2">
               {['Active', 'Ongoing'].includes(booking.status) ? <ActionButton density="compact" className="min-w-[45%] flex-1"
                 label="Telematics" icon={Navigation} variant="primary" onPress={() => router.push(`/driver-telematics/${encodeURIComponent(booking.id)}` as Href)} /> : null}
@@ -184,14 +197,13 @@ export function BookingDetailsScreen({ bookingId }: { bookingId?: string }) {
             {!isDriver && ['Completed', 'Cancelled', 'Rejected', 'No-show'].includes(booking.status) ? (
               <ActionButton
                 density="compact"
-                className="self-start"
                 icon={RotateCcw}
                 label="Book Again"
                 variant="primary"
                 onPress={() => router.push("/" as Href)}
               />
             ) : null}
-            {!isDriver && booking.status === 'Completed' && (booking.canLeaveFeedback || booking.feedback) ? <ActionButton density="compact" icon={Star} label={booking.feedback ? 'View feedback' : 'Leave feedback'} onPress={() => setIsFeedbackOpen(true)} /> : null}
+            {!isDriver && booking.status === 'Completed' && (booking.canLeaveFeedback || booking.feedback) ? <ActionButton density="compact" variant="warning" icon={Star} label={booking.feedback ? 'View feedback' : 'Leave feedback'} onPress={() => setIsFeedbackOpen(true)} /> : null}
           </View>
         </View>
       </ScrollView>

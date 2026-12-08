@@ -11,6 +11,7 @@ const compiled = ts.transpileModule(readFileSync(new URL('./DriverWorkflowForm.t
 function form(workflow, update = async () => ({ status: 'Confirmed' })) {
   const routes = [];
   const calls = [];
+  const armed = [];
   const saved = [];
   const errors = [];
   let action;
@@ -22,8 +23,8 @@ function form(workflow, update = async () => ({ status: 'Confirmed' })) {
   const jsx = (type, props) => ({ type, props });
   vm.runInNewContext(compiled, { exports, encodeURIComponent, require(name) {
     if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
-    if (name === 'react') return { useRef: value => ({ current: value }), useState: value => [value, value => errors.push(value)] };
-    if (name === 'react-native') return { Text: 'Text', View: 'View', Alert: { alert: (title, message, buttons) => { dialog = { title, message, buttons }; confirmation = buttons.at(-1).onPress; } } };
+    if (name === 'react') return { useEffect() {}, useRef: value => ({ current: value }), useState: value => [value, value => errors.push(value)] };
+    if (name === 'react-native') return { Text: 'Text', View: 'View', AppState: { currentState: 'active' }, Alert: { alert: (title, message, buttons) => { dialog = { title, message, buttons }; confirmation = buttons.at(-1).onPress; } } };
     if (name === 'expo-router') return { useRouter: () => ({ push: route => routes.push(route) }) };
     if (name === '@hookform/resolvers/zod') return { zodResolver: () => undefined };
     if (name === 'react-hook-form') return { useForm: () => ({
@@ -32,18 +33,19 @@ function form(workflow, update = async () => ({ status: 'Confirmed' })) {
     }) };
     if (name === '@/components/bookings/ActionButton') return { ActionButton: 'ActionButton' };
     if (name === '@/services/api/driver-workflow.service') return { updateDriverWorkflow: async (id, payload) => { calls.push({ id, ...payload }); return update(); } };
+    if (name === '@/lib/telematics/driver-release-start') return { armDriverReleaseStart: (...args) => armed.push(args) };
     if (name === '@/services/http') return { ApiError };
     if (name === '@/validation/booking/driver-workflow') return { driverWorkflowSchema: {} };
     throw new Error(`Unexpected dependency: ${name}`);
   } });
-  const tree = exports.DriverWorkflowForm({ bookingId: 42, bookingCode: 'BK/42', workflow, onUpdated: value => saved.push(value) });
+  const tree = exports.DriverWorkflowForm({ operatorId: 7, bookingId: 42, bookingCode: 'BK/42', workflow, onUpdated: value => saved.push(value) });
   function nodes(node) {
     if (!node || typeof node !== 'object') return [];
     if (Array.isArray(node)) return node.flatMap(nodes);
     return [node, ...nodes(node.props?.children)];
   }
   const buttons = nodes(tree).filter(node => node.type === 'ActionButton');
-  return { routes, calls, saved, errors, buttons, wait: () => Promise.all(pending), confirm: () => confirmation(), dialog: () => dialog };
+  return { armed, routes, calls, saved, errors, buttons, wait: () => Promise.all(pending), confirm: () => confirmation(), dialog: () => dialog };
 }
 
 test('before setup finishes only Begin setup is shown using the canonical booking reference', () => {
@@ -78,6 +80,7 @@ test('release needs confirmation and cannot submit twice while the first request
   await current.wait();
   assert.equal(current.saved.length, 1);
   assert.equal(current.saved[0].status, 'Active');
+  assert.deepEqual(current.armed, [[7, 'BK/42']]);
 });
 
 test('network failure keeps the workflow retryable and does not invoke a saved-state callback', async () => {
@@ -86,6 +89,7 @@ test('network failure keeps the workflow retryable and does not invoke a saved-s
   current.confirm();
   await current.wait();
   assert.equal(current.saved.length, 0);
+  assert.equal(current.armed.length, 0);
   assert.ok(current.errors.some(Boolean));
   current.buttons[0].props.onPress();
   current.confirm();

@@ -57,6 +57,10 @@ return [
         ))),
     ],
 
+    'geoapify' => [
+        'key' => env('GEOAPIFY_API_KEY'),
+    ],
+
     'psgc' => [
         'base_url' => env('PSGC_API_BASE_URL', 'https://psgc.billyjamesramos.com/api/v1'),
         'timeout' => (int) env('PSGC_API_TIMEOUT', 5),

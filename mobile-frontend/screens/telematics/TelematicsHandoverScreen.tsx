@@ -241,7 +241,7 @@ export function TelematicsHandoverScreen() {
           <TelematicsSetupCards handover={handover} disabled={busy || loading || Boolean(loadError)} onOpen={openView}
             repeatLabel={handover.setup?.canRestart ? 'Restart setup' : undefined}
             onRepeatSetup={handover.setup?.canRestart && handover.steps.some(step => isDeviceSetupStep(step.type) && step.attemptCount > 0) ? confirmRestartSetup : overview?.device.canOpen ? repeatSetup : undefined} />
-          {isDriver && handover.setup?.status === 'ready_for_release' && handover.driverWorkflow && handover.driverServiceId ? <DriverWorkflowForm bookingId={handover.driverServiceId} bookingCode={handover.bookingCode} workflow={handover.driverWorkflow} onUpdated={async (updated) => { if (updated.driverWorkflow?.status === 'on_way') { router.replace({ pathname: '/(driver)/services', params: { tab: 'active' } }); return; } setRequestedView('overview'); await refresh(); }} /> : null}
+          {isDriver && handover.setup?.status === 'ready_for_release' && handover.driverWorkflow && handover.driverServiceId ? <DriverWorkflowForm operatorId={user?.id} bookingId={handover.driverServiceId} bookingCode={handover.bookingCode} workflow={handover.driverWorkflow} onUpdated={async (updated, action) => { if (action === 'start_rental') monitoring.prepare(null); if (updated.driverWorkflow?.status === 'on_way') { router.replace({ pathname: '/(driver)/services', params: { tab: 'active' } }); return; } setRequestedView('overview'); await refresh(); }} /> : null}
           {monitoring.prepared ? <Text className="font-sans text-caption text-primary">Keep Telematics open until monitoring starts after release.</Text> : null}
           {view === 'overview' ? feedbackView : null}
         </> : null}
@@ -257,7 +257,7 @@ export function TelematicsHandoverScreen() {
         </> : null}
       </View>
     </TelematicsDrawer>}
-    {handover || monitoring.active || monitoring.motionActive ? <TelematicsMonitoringControls monitoring={monitoring} released={released} ended={handover?.eligibility.state === 'rental_ended' || monitoring.snapshot?.tripStatus === 'ended'} blocked={busy || loading || Boolean(loadError)} unread={activity.unread} offerMotion={handover?.calibration.profile.id === 'rc_demo'} onResumeCheck={stationaryCheck.open} onActivity={() => { selectTab('activity'); setExpanded(true); void activity.refresh(); }} /> : null}
+    {handover || monitoring.active || monitoring.motionActive ? <TelematicsMonitoringControls operatorId={user?.id} monitoring={monitoring} released={released} ended={handover?.eligibility.state === 'rental_ended' || monitoring.snapshot?.tripStatus === 'ended'} blocked={busy || loading || Boolean(loadError)} unread={activity.unread} offerMotion={handover?.calibration.profile.id === 'rc_demo'} onResumeCheck={stationaryCheck.open} onActivity={() => { selectTab('activity'); setExpanded(true); void activity.refresh(); }} /> : null}
     <StationaryResumeCheckDialog check={stationaryCheck} initialSettings={handover?.calibration} />
     <TelematicsStageDialog
       title={view === 'calibration' ? 'Calibration' : 'Device setup'}

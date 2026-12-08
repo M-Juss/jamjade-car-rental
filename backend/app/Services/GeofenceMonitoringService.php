@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\TelematicsEventType;
+use App\Models\BookingGeofence;
 use App\Models\TelematicsEvent;
 use App\Models\TelematicsTrip;
 use Carbon\CarbonImmutable;
@@ -34,7 +35,7 @@ class GeofenceMonitoringService
             $inside = $result['inside'];
             $state->uncertain = false;
             if ($state->inside === null || $state->inside === $inside) {
-                if ($state->inside === null && $inside) {
+                if ($state->inside === null && $inside && $this->shouldRecordInitialInside($trip, $zone)) {
                     TelematicsEvent::create([
                         'trip_id' => $trip->id, 'event_type' => TelematicsEventType::GeofenceInitialInside,
                         'severity' => 'low', 'occurred_at' => $capturedAt,
@@ -87,5 +88,20 @@ class GeofenceMonitoringService
             }
             $state->save();
         }
+    }
+
+    private function shouldRecordInitialInside(TelematicsTrip $trip, BookingGeofence $zone): bool
+    {
+        // A resumed sharing session still needs a fresh baseline. Compare only
+        // its notice with this zone's history; never infer crossings in the gap.
+        $previous = $trip->events()->where('metadata->booking_geofence_id', $zone->id)
+            ->whereIn('event_type', [
+                TelematicsEventType::GeofenceInitialInside,
+                TelematicsEventType::GeofenceEnter,
+                TelematicsEventType::GeofenceExit,
+            ])
+            ->orderByDesc('occurred_at')->orderByDesc('id')->first(['event_type']);
+
+        return $previous === null || $previous->event_type === TelematicsEventType::GeofenceExit;
     }
 }

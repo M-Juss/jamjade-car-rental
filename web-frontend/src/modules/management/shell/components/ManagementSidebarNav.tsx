@@ -136,9 +136,9 @@ function ManagementSidebarNavContent({
   const renderLink = (module: (typeof visibleModules)[number], nested = false) => {
     const Icon = module.icon;
     const active = pathname === module.href || (module.id !== "dashboard" && pathname.startsWith(`${module.href}/`));
-    const hasCounter = module.id === "bookings" || module.id === "verification";
-    const count = module.id === "bookings" ? counts.bookings : counts.verification;
-    const countLabel = module.id === "bookings" ? "pending bookings" : "documents pending review";
+    const hasCounter = module.id === "bookings" || module.id === "verification" || module.id === "fleetTracker";
+    const count = module.id === "bookings" ? counts.bookings : module.id === "fleetTracker" ? counts.fleet : counts.verification;
+    const countLabel = module.id === "bookings" ? "pending bookings" : module.id === "fleetTracker" ? "monitored rentals" : "documents pending review";
     const countDescription = countsError ? "count unavailable" : count === null ? "checking count" : `${count} ${countLabel}`;
     const accessibleLabel = hasCounter ? `${module.label}, ${countDescription}` : module.label;
 

@@ -39,6 +39,7 @@ import { DeliveryRouteForm } from '@/forms/booking/DeliveryRouteForm';
 import { quoteMatches, type DeliveryQuote } from '@/services/api/delivery.service';
 import { getBooking } from '@/services/api/booking.service';
 import type { Booking } from '@/types/booking';
+import { getBookingDetailsDraft, saveBookingDetailsDraft } from '@/lib/browse/booking-details-draft';
 import { startBookingFlow } from '@/lib/browse/booking-flow';
 import { canReviewBooking, overlapsUnavailableDates } from '@/lib/browse/booking-readiness';
 import { getEarliestPickupDate, isFuturePickupTime } from '@/lib/browse/pickup-time';
@@ -228,6 +229,8 @@ export function BookingForm() {
   const scheduleRequest = useRef(false);
   const [checkingAvailability, setCheckingAvailability] = useState(false);
   const customer = useCustomer();
+  const draftKey = customer.id && resolvedVehicleId ? JSON.stringify([customer.id, resolvedVehicleId, revisionId ?? null]) : null;
+  const [initialDraft] = useState(() => getBookingDetailsDraft(draftKey));
   const bookingAvailability = useMemo(() => getBookingAvailability(customer), [customer]);
   const selfDriveAvailability = useMemo(() => getSelfDriveBookingAvailability(customer), [customer]);
   const toast = useFormToast();
@@ -235,13 +238,13 @@ export function BookingForm() {
     clearErrors,
     formState: { errors },
     handleSubmit,
+    getValues,
     setError,
     setValue,
     trigger,
     watch,
   } = useForm<BookingValidationInput>({
     defaultValues: {
-      canSelfDrive: selfDriveAvailability.canSelfDrive,
       deliveryTime: '',
       driverOption: selfDriveAvailability.canSelfDrive ? 'self_drive' : 'owners_driver',
       numberOfDays: 0,
@@ -251,6 +254,8 @@ export function BookingForm() {
       pickupOption: 'shop',
       rentalDate: '',
       returnDate: '',
+      ...initialDraft?.values,
+      canSelfDrive: selfDriveAvailability.canSelfDrive,
       selfDriveMessage: selfDriveAvailability.message,
     },
     resolver: zodResolver(bookingFormSchema),
@@ -264,15 +269,17 @@ export function BookingForm() {
         setRevisionError('This booking can no longer be changed.');
         return;
       }
-      setValue('driverOption', current.driverType === 'Self-Drive' ? 'self_drive' : 'owners_driver');
-      setValue('ownerDriverCoverage', current.ownerDriverCoverage ?? 'metro_manila');
-      setValue('pickupLocation', current.pickupType === 'Delivery' ? current.pickupLocation : '');
-      setValue('notes', current.notes ?? '');
-      setIsGaragePickup(current.pickupType !== 'Delivery');
+      if (!initialDraft) {
+        setValue('driverOption', current.driverType === 'Self-Drive' ? 'self_drive' : 'owners_driver');
+        setValue('ownerDriverCoverage', current.ownerDriverCoverage ?? 'metro_manila');
+        setValue('pickupLocation', current.pickupType === 'Delivery' ? current.pickupLocation : '');
+        setValue('notes', current.notes ?? '');
+        setIsGaragePickup(current.pickupType !== 'Delivery');
+      }
       setRevision(current);
     }).catch(() => { if (active) setRevisionError('The booking could not be loaded.'); });
     return () => { active = false; };
-  }, [revisionId, resolvedVehicleId, setValue]);
+  }, [initialDraft, revisionId, resolvedVehicleId, setValue]);
 
   const rentalDate = watch('rentalDate');
   const returnDate = watch('returnDate');
@@ -280,8 +287,16 @@ export function BookingForm() {
   const notes = watch('notes') ?? '';
   const deliveryTime = watch('deliveryTime');
   const driverOption = watch('driverOption');
-  const [isGaragePickup, setIsGaragePickup] = useState(true);
-  const [deliveryQuote, setDeliveryQuote] = useState<DeliveryQuote | null>(null);
+  const [isGaragePickup, setIsGaragePickup] = useState(initialDraft?.values.pickupOption !== 'delivery');
+  const [deliveryQuote, setDeliveryQuote] = useState<DeliveryQuote | null>(() =>
+    initialDraft?.deliveryQuote && isReadyDeliveryQuote(initialDraft.deliveryQuote) ? initialDraft.deliveryQuote : null,
+  );
+  useEffect(() => {
+    const save = () => saveBookingDetailsDraft(draftKey, getValues(), deliveryQuote);
+    save();
+    const subscription = watch(save);
+    return () => subscription.unsubscribe();
+  }, [deliveryQuote, draftKey, getValues, watch]);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000);
@@ -603,7 +618,7 @@ export function BookingForm() {
                   />
                   <View className="rounded-card bg-muted p-4">
                     <Text className="font-sans text-[12px] font-normal text-secondary-foreground">
-                      Number of days
+                      Number of day(s)
                     </Text>
                     <Text className="font-sans mt-1 text-[22px] font-semibold text-foreground">
                       {numberOfDays} day{numberOfDays > 1 ? 's' : ''}

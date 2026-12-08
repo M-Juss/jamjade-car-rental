@@ -15,6 +15,7 @@ import { FormToast, useFormToast } from '@/forms/shared/FormToast';
 import { useVehicle } from '@/hooks/use-vehicles';
 import { usePayPalBrowser } from '@/hooks/use-paypal-browser';
 import { firstParam } from '@/lib/browse/booking-params';
+import { clearBookingDetailsDraft } from '@/lib/browse/booking-details-draft';
 import { getBookingFlow, resetBookingFlow } from '@/lib/browse/booking-flow';
 import { canUseDownPayment } from '@/lib/browse/payment-options';
 import { formatPeso } from '@/lib/browse/pricing';
@@ -173,6 +174,7 @@ function PaymentScreen() {
 
   const captureCheckout = async (order: PayPalOrderResponse) => {
     const capturedBooking = await capturePayPalOrder(order.orderId);
+    clearBookingDetailsDraft();
 
     resetBookingFlow(flowId);
     router.replace(
@@ -223,6 +225,7 @@ function PaymentScreen() {
         };
       if (paymentMethod === 'cash') {
         const requested = await createCashBookingPayment(paymentPayload, flow?.bookingReference);
+        clearBookingDetailsDraft();
         resetBookingFlow(flowId);
         router.replace(`/bookings/${encodeURIComponent(requested.bookingCode)}` as Href);
         return;
@@ -286,9 +289,9 @@ function PaymentScreen() {
             <Pressable
               disabled={isProcessing}
               accessibilityState={{ disabled: isProcessing }}
-              accessibilityLabel="Restart booking"
+              accessibilityLabel="Back to Review"
               accessibilityRole="button"
-              onPress={restartBooking}
+              onPress={() => router.back()}
               className="h-12 w-12 items-center justify-center rounded-field bg-surface">
               <ArrowLeft size={21} color={themeColors.foreground} strokeWidth={2} />
             </Pressable>
@@ -343,10 +346,7 @@ function PaymentScreen() {
           <View className="mt-section rounded-card border border-border bg-surface p-card">
             <View className="flex-row items-start justify-between gap-4">
               <View className="min-w-0 flex-1">
-                <Text className="font-sans text-[18px] font-semibold text-foreground">{paymentMethod === 'cash' ? 'Cash' : 'PayPal Sandbox'}</Text>
-                {paymentMethod === 'paypal' ? <Text className="font-sans mt-2 text-[13px] font-normal leading-5 text-secondary-foreground">
-                  You will sign in to PayPal and approve the payment securely.
-                </Text> : null}
+                <Text className="font-sans text-[18px] font-semibold text-foreground">Payment option</Text>
               </View>
               <View className="rounded-full bg-[#FFF4D8] px-3 py-2">
                 <Text className="font-sans text-[12px] font-semibold text-foreground">PHP</Text>

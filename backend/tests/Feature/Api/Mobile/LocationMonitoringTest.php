@@ -466,3 +466,68 @@ it('rolls back the point state and crossing when its notification cannot be save
         ->and($trip->geofenceStates()->max('candidate_count'))->toBe(1)
         ->and($trip->last_location_at->equalTo(now()->subSeconds(11)))->toBeTrue();
 });
+
+it('does not repeat inside activity or alerts when sharing restarts in the same zones', function (string $mode) {
+    $booking = locationMonitoringBooking();
+    freezeLocationMonitoringZones($booking);
+    $base = "/api/mobile/bookings/{$booking->booking_code}/location-monitoring";
+    Sanctum::actingAs($booking->user);
+    $start = fn () => $this->postJson($base.'/start', latestLocationPayload([
+        'consent' => true, 'consent_version' => 3, 'sharing_mode' => $mode,
+    ]))->assertOk()->json('data.sessionToken');
+    $token = $start();
+    $this->travel(5)->seconds();
+    $token = $start(); // A repeated start must not create another inside notice.
+    $this->postJson($base.'/pause', ['session_token' => $token])->assertOk();
+    $this->travel(5)->seconds();
+    $token = $start();
+    sendMonitoringFix($this, $booking, $token, 14)->assertOk();
+    $trip = $booking->telematicsTrips()->sole();
+    expect($trip->events()->where('event_type', 'geofence_initial_inside')->count())->toBe(2)
+        ->and($booking->user->notifications()->where('title', 'Inside zone')->count())->toBe(2)
+        ->and($trip->geofenceStates()->where('inside', true)->count())->toBe(2)
+        ->and($trip->events()->whereIn('event_type', ['geofence_enter', 'geofence_exit'])->count())->toBe(0);
+})->with(['foreground', 'foreground_background']);
+
+it('keeps confirmed exits and reentries while suppressing a repeated inside baseline after reentry', function () {
+    $booking = locationMonitoringBooking();
+    freezeLocationMonitoringZones($booking);
+    $token = startLocationSharing($this, $booking);
+    foreach ([14.02, 14.02, 14, 14] as $latitude) {
+        sendMonitoringFix($this, $booking, $token, $latitude)->assertOk();
+    }
+    $base = "/api/mobile/bookings/{$booking->booking_code}/location-monitoring";
+    $this->postJson($base.'/pause', ['session_token' => $token])->assertOk();
+    $this->travel(5)->seconds();
+    startLocationSharing($this, $booking);
+    $trip = $booking->telematicsTrips()->sole();
+    expect($trip->events()->where('event_type', 'geofence_initial_inside')->count())->toBe(2)
+        ->and($trip->events()->where('event_type', 'geofence_enter')->count())->toBe(2)
+        ->and($trip->events()->where('event_type', 'geofence_exit')->count())->toBe(2)
+        ->and($booking->user->notifications()->where('title', 'Inside zone')->count())->toBe(2)
+        ->and($booking->user->notifications()->where('title', 'Zone entered')->count())->toBe(2)
+        ->and($booking->user->notifications()->where('title', 'Zone exited')->count())->toBe(2);
+});
+
+it('compares the previous activity per zone rather than across overlapping zones or other rentals', function () {
+    $booking = locationMonitoringBooking();
+    freezeLocationMonitoringZones($booking);
+    $token = startLocationSharing($this, $booking);
+    // Outside the Garage circle but still inside the larger Town polygon.
+    sendMonitoringFix($this, $booking, $token, 14.006)->assertOk();
+    sendMonitoringFix($this, $booking, $token, 14.006)->assertOk();
+    $base = "/api/mobile/bookings/{$booking->booking_code}/location-monitoring";
+    $this->postJson($base.'/pause', ['session_token' => $token])->assertOk();
+    $this->travel(5)->seconds();
+    startLocationSharing($this, $booking);
+    $trip = $booking->telematicsTrips()->sole();
+    $initial = $trip->events()->where('event_type', 'geofence_initial_inside')->get();
+    expect($initial->where('metadata.zone_name', 'Garage'))->toHaveCount(2)
+        ->and($initial->where('metadata.zone_name', 'Town'))->toHaveCount(1)
+        ->and($trip->events()->where('event_type', 'geofence_enter')->count())->toBe(0)
+        ->and($trip->events()->where('event_type', 'geofence_exit')->count())->toBe(1);
+    $other = locationMonitoringBooking();
+    app(BookingGeofenceService::class)->freezeForRelease($other);
+    startLocationSharing($this, $other);
+    expect($other->telematicsTrips()->sole()->events()->where('event_type', 'geofence_initial_inside')->count())->toBe(1);
+});

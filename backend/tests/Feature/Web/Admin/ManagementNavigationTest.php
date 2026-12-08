@@ -61,7 +61,7 @@ it('counts pending bookings across rental dates without counting confirmed picku
     navigationToll('ready');
     navigationToll('rejected');
     $this->actingAs(vehicleManagerUser())->getJson('/admin/navigation-counts')->assertOk()
-        ->assertExactJson(['success' => true, 'message' => 'Navigation counts.', 'data' => ['bookings' => 3, 'verification' => 0]]);
+        ->assertExactJson(['success' => true, 'message' => 'Navigation counts.', 'data' => ['bookings' => 3, 'verification' => 0, 'fleet' => 1]]);
 
     $pending->update(['status' => 'confirmed']);
     $toll->update(['status' => 'ready']);
@@ -93,9 +93,13 @@ it('returns only counts authorized for the staff member', function (string $perm
     $staff->assignRole('staff');
     $this->actingAs($staff)->getJson('/admin/navigation-counts')->assertOk()
         ->assertJsonPath('data.'.$visible, 0)->assertJsonPath('data.'.$hidden, null);
+    if ($permission !== 'view fleet tracker') {
+        $this->getJson('/admin/navigation-counts')->assertOk()->assertJsonPath('data.fleet', null);
+    }
 })->with([
     ['manage bookings', 'bookings', 'verification'],
     ['review documents', 'verification', 'bookings'],
+    ['view fleet tracker', 'fleet', 'bookings'],
 ]);
 
 it('rejects guests inactive accounts drivers and staff without either permission', function () {
@@ -111,4 +115,22 @@ it('rejects guests inactive accounts drivers and staff without either permission
     $admin = vehicleManagerUser();
     $admin->update(['is_active' => false]);
     $this->actingAs($admin)->getJson('/admin/navigation-counts')->assertForbidden();
+});
+
+it('counts only ongoing fleet rentals and updates when they leave monitoring', function () {
+    $ongoing = navigationBooking('ongoing');
+    navigationBooking('ongoing');
+    foreach (['pending', 'confirmed', 'returned', 'completed', 'cancelled', 'rejected'] as $status) {
+        navigationBooking($status);
+    }
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $this->actingAs($admin)->getJson('/admin/navigation-counts')->assertOk()
+        ->assertJsonPath('data.fleet', 2)
+        ->assertJsonPath('data.bookings', null)
+        ->assertJsonPath('data.verification', null);
+    $ongoing->update(['status' => 'returned']);
+    $this->getJson('/admin/navigation-counts')->assertOk()->assertJsonPath('data.fleet', 1);
+    Booking::where('status', 'ongoing')->update(['status' => 'completed']);
+    $this->getJson('/admin/navigation-counts')->assertOk()->assertJsonPath('data.fleet', 0);
 });

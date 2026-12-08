@@ -18,7 +18,7 @@ The forward migration preserves existing local zone geometry, treats prior booki
 
 ## Crossing evaluation
 
-Both the authorized started-trip history endpoint and the consented latest-location start/update flow evaluate each frozen zone independently in their ingestion transaction under a trip lock. Latest-location sharing evaluates the fix directly without creating route-history points. Zones may overlap. First reliable membership establishes a baseline and creates no entry/exit crossing. An inside baseline records a distinct `geofence_initial_inside` activity for the website, regardless of the alert setting. If entry notifications are enabled, the Customer and assigned Driver also receive an “Inside zone” activity notification. Remaining in the same state creates no repeated crossing event. A confirmed change creates a server-owned `geofence_enter` or `geofence_exit` significant event containing the saved zone identity/name, scope, and whether an in-app alert was requested. Ordinary location points remain route history.
+Both the authorized started-trip history endpoint and the consented latest-location start/update flow evaluate each frozen zone independently in their ingestion transaction under a trip lock. Latest-location sharing evaluates the fix directly without creating route-history points. Zones may overlap. First reliable membership establishes a baseline and creates no entry/exit crossing. An inside baseline records `geofence_initial_inside` activity unless the previous geofence event for that same trip and frozen zone already reports inside (`geofence_initial_inside` or `geofence_enter`), regardless of the alert setting. If entry notifications are enabled, the Customer and assigned Driver also receive an “Inside zone” activity notification. Remaining in the same state creates no repeated crossing event. A confirmed change creates a server-owned `geofence_enter` or `geofence_exit` significant event containing the saved zone identity/name, scope, and whether an in-app alert was requested. Ordinary location points remain route history.
 
 Client-selected `current_zone` and client-claimed geofence events are rejected. Repeated captured timestamps are idempotent; older points may remain route history but cannot overwrite the latest-location cache or change zone state. Implausibly future timestamps are rejected. `telematics_geofence_states` stores independent confirmed/candidate membership and the last processed timestamp per trip/zone.
 
@@ -29,8 +29,9 @@ The defaults in `backend/config/telematics.php` require accuracy no worse than 5
 The Fleet Monitoring detail sheet displays a reverse-geocoded address in place
 of the latest numeric coordinates, preserving its fix time and accuracy.
 This is presentation only: the original point still drives the map and zone
-checks. Provider activation, bounded lookup behavior and verification are owned
-by the [central fleet address section](telematics-master-plan.md#fleet-readable-latest-address--2026-12-07).
+checks. The private Geoapify integration, one-minute updates, dated address display,
+temporary caching and verification are owned by the
+[central fleet address section](telematics-master-plan.md#geoapify-fleet-addresses-and-one-minute-updates--2026-12-08).
 
 Polygon point-count update — 2026-10-17: library and custom booking polygons require at least three boundary points and have no application-level maximum. Coordinate ranges, adjacent-point uniqueness, non-crossing edges, and nonzero area remain validated on the website and Laravel. All supplied points are preserved; there is no automatic simplification. Validation compares pairs of edges (quadratic work), while membership/boundary evaluation scans the edges (linear work per zone and location). Large polygons increase map-marker rendering, request sizes, storage, release snapshots, and processing time; server request-size, execution-time, and browser-memory limits still apply.
 
@@ -72,8 +73,32 @@ Scoped PHP formatting passed. Physical timing on the Redmi remains unverified.
 
 ## Initial inside website activity — 2026-11-15
 
+The original repeated-resume behavior below is superseded by the
+[2026-12-08 suppression rule](#repeated-inside-baseline-suppression--2026-12-08).
+
 Laravel records each reliable inside baseline as a distinct server-owned activity, including on a fresh sharing resume, and exposes it through booking and fleet resources. The existing website activity rows display “Inside” with the saved zone name and observation time. This is an observation, not an inferred entry; the saved alert flag controls participant notifications independently. Existing initial notifications are not backfilled into historical logs. The implementation is in `GeofenceMonitoringService`, `BookingResource`, `FleetRentalResource`, and the booking and fleet activity components. Physical GPS verification remains pending.
 
 Verification: the full backend suite passed 1,326 tests (8,548 assertions); the focused telematics, geofence, mobile location and fleet suites passed 101 tests (829 assertions), and the updated mobile location suite passed 35 tests (412 assertions). Web lint, TypeScript and production build passed. Formatting passed for the changed PHP files; repository-wide Pint reports an unrelated existing migration formatting issue. Browser layout and physical GPS checks were not performed.
 
 The website library table shows shape and boundary details in separate columns: circle radius in metres or polygon point count. Coordinates are available in the geofence details view.
+
+
+## Repeated inside-baseline suppression — 2026-12-08
+
+Starting/resuming latest-location sharing still clears membership/candidate state
+to establish a fresh baseline without inferring crossings during a gap. Previously
+each reliable inside baseline wrote another Inside activity and notification,
+even when the last event for the same zone already reported inside.
+
+`GeofenceMonitoringService::shouldRecordInitialInside` now compares the previous
+initial-inside/enter/exit event for the same trip and frozen booking-zone ID,
+ordered by occurrence time and ID. An initial-inside or enter result suppresses
+both the duplicate initial activity and its participant notification. No prior
+zone event, or a previous exit, permits a new Inside observation; this does not
+invent an entry crossing. Actual confirmed enter/exit events retain their existing
+quality, boundary and confirmation guards, including real re-entry after an
+unobserved gap. Overlapping zones and separate rentals remain independent.
+
+No API/response shape, GPS sampling, database schema or app installation changes
+are required. Existing saved history/notifications are retained; no historical
+cleanup or hosted data mutation was performed. The central guide records checks.

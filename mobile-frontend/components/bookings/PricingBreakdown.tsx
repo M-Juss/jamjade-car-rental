@@ -54,7 +54,7 @@ export function PricingBreakdown({ booking }: { booking: Booking }) {
       {booking.attention ? <Text className="font-sans mb-3 text-[13px] font-semibold text-warning">{booking.attention.label}</Text> : null}
       {(booking.lateReturn?.billableHours ?? 0) > 0 && !booking.lateReturn?.reviewedAt ? <Text className="font-sans mb-3 text-caption text-secondary-foreground">{booking.lateReturn?.billableHours} billable late hour(s). Estimated charge: {booking.lateReturn?.estimatedAmount == null ? 'Staff will review the agreed terms' : formatPeso(booking.lateReturn.estimatedAmount)}. Staff approval is required; this estimate is separate from your payable balance.</Text> : null}
       <PricingRow label="Price per day" value={formatPeso(booking.pricePerDay)} />
-      <PricingRow label="Number of days" value={`${booking.duration} days`} />
+      <PricingRow label="Number of day(s)" value={`${booking.duration}`} />
       <PricingRow label="Subtotal" value={formatPeso(booking.subtotal)} />
       {fees.length > 0 || booking.discount > 0 ? (
         <>
@@ -69,9 +69,6 @@ export function PricingBreakdown({ booking }: { booking: Booking }) {
       ) : null}
       <View className="my-3 h-px bg-border" />
       <PricingRow label="Total Amount" value={formatPeso(booking.totalAmount)} emphasized />
-      <View className="my-3 h-px bg-border" />
-      <PricingRow label="Down Payment" value={formatPesoDeduction(booking.downPayment)} />
-      <PricingRow label="Remaining Balance" value={formatPeso(booking.remainingBalance)} emphasized />
     </View>
   );
 }

@@ -1,4 +1,6 @@
+import { clearDriverReleaseStart } from '@/lib/telematics/driver-release-start';
 import { useSyncExternalStore } from 'react';
+import { clearBookingDetailsDraft } from '@/lib/browse/booking-details-draft';
 
 import type {
   MobileDocument,
@@ -351,6 +353,8 @@ export function hydrateCustomerFromProfile(overview: MobileProfileOverview) {
 }
 
 export function resetCustomer() {
+  clearDriverReleaseStart();
+  clearBookingDetailsDraft();
   customer = {
     ...emptyCustomer,
     emergencyContact: { ...emptyEmergencyContact },

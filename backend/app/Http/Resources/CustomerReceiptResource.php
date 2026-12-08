@@ -21,7 +21,7 @@ class CustomerReceiptResource extends JsonResource
             'amount' => $context['receipt']['amount'],
             'purpose' => $context['receipt']['purpose'],
             'paidAt' => $context['receipt']['paidAt'],
-            'method' => $context['receipt']['method'],
+            'method' => $context['receipt']['method'] === 'PayPal (demo settlement)' ? 'PayPal' : $context['receipt']['method'],
             'transactionReference' => $context['receipt']['transactionId'],
             'vehicleName' => trim(implode(' ', array_filter([
                 $context['vehicle']['brand'], $context['vehicle']['name'], $context['vehicle']['model'],

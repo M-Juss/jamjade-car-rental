@@ -14,7 +14,7 @@ class ManagementNavigationController extends Controller
 
     public function __invoke(Request $request, ManagementNavigationService $navigation): JsonResponse
     {
-        abort_unless($request->user()->canAny(['manage bookings', 'review documents']), 403);
+        abort_unless($request->user()->canAny(['manage bookings', 'review documents', 'view fleet tracker']), 403);
 
         return $this->success('Navigation counts.', $navigation->counts($request->user()));
     }

@@ -27,7 +27,7 @@ export function BookingDetailsContent({ booking, audience = 'customer' }: { book
     <SectionCard title="Rental Schedule" icon={CalendarDays}>
       <InfoRow label="Rental Date" value={booking.rentalDate} />
       <InfoRow label="Return Date" value={booking.returnDate} />
-      <InfoRow label="Duration" value={`${booking.duration} Days`} />
+      <InfoRow label="Duration" value={`${booking.duration} ${booking.duration === 1 ? 'day' : 'days'}`} />
     </SectionCard>
 
     <SectionCard title="Pickup / Return Location" icon={MapPinned}>

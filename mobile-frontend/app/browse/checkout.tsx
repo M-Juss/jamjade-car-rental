@@ -13,7 +13,7 @@ import { AuthenticatedOnly } from '@/components/auth/AuthenticatedOnly';
 import { TermsSignatureModal } from '@/components/browse/TermsSignatureModal';
 import { useVehicle } from '@/hooks/use-vehicles';
 import { firstParam } from '@/lib/browse/booking-params';
-import { getBookingFlow, resetBookingFlow, submitBookingTerms } from '@/lib/browse/booking-flow';
+import { getBookingFlow, resetBookingFlow, returnBookingFlowToReview, submitBookingTerms } from '@/lib/browse/booking-flow';
 import { formatBookingDate, getPriceBreakdown } from '@/lib/browse/pricing';
 import { formatDeliveryTime } from '@/lib/browse/rental-config';
 
@@ -49,7 +49,7 @@ function CheckoutScreen() {
   const flowId = firstParam(params.flow);
   const routeVehicleId = firstParam(params.vehicleId);
   const flow = getBookingFlow(flowId);
-  const booking = flow?.stage === 'review' ? flow.booking : null;
+  const booking = flow?.booking ?? null;
   const selectedVehicleId = booking?.vehicleId ?? routeVehicleId;
   const { vehicle, isLoading, error, reload } = useVehicle(selectedVehicleId);
   const [isTermsOpen, setIsTermsOpen] = useState(false);
@@ -74,10 +74,14 @@ function CheckoutScreen() {
 
       const currentFlow = getBookingFlow(flowId);
 
-      if (!currentFlow || currentFlow.stage !== 'review') {
+      if (!currentFlow) {
         const redirectTimer = setTimeout(restartBooking, 0);
 
         return () => clearTimeout(redirectTimer);
+      }
+
+      if (currentFlow.stage === 'payment') {
+        returnBookingFlowToReview(flowId);
       }
 
       return () => {
@@ -180,7 +184,7 @@ function CheckoutScreen() {
           <SummaryCard title="Rental Details">
             <DetailRow label="Rental date" value={formatBookingDate(booking.rentalDate)} />
             <DetailRow label="Return date" value={formatBookingDate(booking.returnDate)} />
-            <DetailRow label="Number of days" value={`${booking.numberOfDays}`} />
+            <DetailRow label="Number of day(s)" value={`${booking.numberOfDays}`} />
             <DetailRow
               label="Pickup option"
               value={booking.pickupOption === 'shop' ? 'Shop Pickup' : 'Delivery'}

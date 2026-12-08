@@ -75,7 +75,7 @@ const actionsByStatus = {
   Returned: [detailAction, balanceAction],
   Completed: [
     detailAction,
-    { key: 'feedback', label: 'Leave feedback', icon: Star, variant: 'soft' },
+    { key: 'feedback', label: 'Leave feedback', icon: Star, variant: 'warning' },
     {
       key: 'book_again',
       label: 'Book Again',

@@ -3,6 +3,7 @@
 use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\RentalType;
+use App\Http\Resources\CustomerReceiptResource;
 use App\Models\Booking;
 use App\Models\BookingPaymentDocument;
 use App\Models\Payment;
@@ -164,4 +165,17 @@ it('does not mix a receipt with a payment from a different booking', function ()
     $payment->update(['booking_id' => $other->id]);
     Sanctum::actingAs($booking->user);
     $this->getJson("/api/mobile/receipts/{$receipt->id}")->assertNotFound();
+});
+
+it('shows PayPal as the method for retained demo receipts without rewriting their snapshots', function () {
+    $booking = receiptBooking();
+    $payment = receiptPayment($booking, ['is_demo' => true, 'provider_amount' => 10]);
+    $receipt = app(BookingPaymentDocumentService::class)->issue($payment);
+    $context = $receipt->context;
+    $context['receipt']['method'] = 'PayPal (demo settlement)';
+    // Project a historical snapshot without modifying the issued document.
+    $receipt->context = $context;
+    $data = (new CustomerReceiptResource($receipt))->resolve(request());
+    expect($data['method'])->toBe('PayPal')
+        ->and($receipt->context['receipt']['method'])->toBe('PayPal (demo settlement)');
 });

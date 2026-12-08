@@ -210,6 +210,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/reports/excel', [ReportController::class, 'excel'])->middleware('permission:view financial reports')->name('reports.excel');
         });
 
+        Route::get('/fleet-tracker/{booking}/location-address', [FleetTrackerController::class, 'address'])
+            ->middleware(['permission:view fleet tracker', 'throttle:60,1'])->name('fleet-tracker.address');
+
         Route::get('/fleet-tracker/{booking}/motion-monitoring', [FleetTrackerController::class, 'motion'])
             ->middleware('permission:view fleet tracker')->name('fleet-tracker.motion');
 

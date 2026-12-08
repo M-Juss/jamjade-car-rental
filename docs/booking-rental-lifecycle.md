@@ -717,3 +717,11 @@ missing-inspection evidence and load failure were checked. Phone content did
 not overflow horizontally outside the timeline. Hosted record mutations,
 payment receipt, setup/calibration collection and finalized inspection-image
 rendering were not exercised by this presentation change.
+
+### Mobile Details back-navigation draft — 2026-12-08
+
+Leaving the booking Details form for the vehicle page retains one in-memory draft keyed by Customer, vehicle and optional unpaid-booking revision. Reopening Details restores form entries, garage/delivery choice and a still-ready delivery quote. Current eligibility is reapplied and existing quote, date, availability and submit validation still runs. Quote matching and expiry continue to gate checkout. Drafts are cleared on Customer reset/sign-out and successful PayPal capture or cash booking submission. They are session-only and are lost when the app process ends.
+
+Implementation: `mobile-frontend/lib/browse/booking-details-draft.ts`, `forms/booking/BookingForm.tsx`, `lib/customer/customer-store.ts` and `app/browse/payment.tsx`. Three focused regression checks pass for restoring/copying fields and quote, account/vehicle/revision isolation, and clearing. Mobile lint and TypeScript passed, and the Release app installed and launched on the connected iPhone. Manual Details → vehicle page → Details acceptance remains to be checked on the phone.
+
+Mobile Payment Back — 2026-12-08: the Payment header pops to Review. Checkout accepts the existing flow on refocus and `returnBookingFlowToReview` restores its review stage while clearing the earlier signature, retaining booking values and optional revision reference. This also handles normal native back navigation into Review. A new terms acceptance is required before returning to Payment. Invalid/cleared flows retain their existing restart behavior. Five flow/draft regression checks, lint and TypeScript passed. The corrected standalone iPhone Release build installed and launched; physical Payment → Back → Review remains a manual acceptance check. Sources: `mobile-frontend/app/browse/payment.tsx`, `app/browse/checkout.tsx`, `lib/browse/booking-flow.ts`.

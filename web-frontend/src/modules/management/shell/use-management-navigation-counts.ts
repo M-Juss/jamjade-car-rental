@@ -10,7 +10,8 @@ export function useManagementNavigationCounts() {
   const pathname = usePathname();
   const canManageBookings = user?.permissions?.includes("manage bookings") === true;
   const canReviewDocuments = user?.permissions?.includes("review documents") === true;
-  const enabled = status === "ready" && (canManageBookings || canReviewDocuments);
+  const canViewFleet = user?.permissions?.includes("view fleet tracker") === true;
+  const enabled = status === "ready" && (canManageBookings || canReviewDocuments || canViewFleet);
   const [result, setResult] = useState<{ userId: number; counts: ManagementNavigationCounts; error: boolean } | null>(null);
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export function useManagementNavigationCounts() {
         const counts = await getManagementNavigationCounts();
         if (active) setResult({ userId: user.id, counts, error: false });
       } catch {
-        if (active) setResult({ userId: user.id, counts: { bookings: null, verification: null }, error: true });
+        if (active) setResult({ userId: user.id, counts: { bookings: null, verification: null, fleet: null }, error: true });
       } finally {
         inFlight = false;
         if (active && reload) { reload = false; void load(); }
@@ -51,6 +52,7 @@ export function useManagementNavigationCounts() {
     counts: {
       bookings: canManageBookings ? current?.counts.bookings ?? null : null,
       verification: canReviewDocuments ? current?.counts.verification ?? null : null,
+      fleet: canViewFleet ? current?.counts.fleet ?? null : null,
     },
     error: current?.error ?? false,
   };
