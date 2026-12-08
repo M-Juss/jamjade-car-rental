@@ -9,7 +9,7 @@ import { InputWithLabel } from "@/components/common/forms/InputWithLabel";
 import { SelectWithLabel } from "@/components/common/forms/SelectWithLabel";
 import { TextAreaWithLabel } from "@/components/common/forms/TextAreaWithLabel";
 import { Button } from "@/components/ui/button";
-import { MaintenanceScheduleDateField } from "./MaintenanceScheduleDateField";
+import { DatePickerWithLabel } from "@/components/common/forms/DatePicker";
 import { Dialog } from "@/components/ui/dialog";
 import { appToast } from "@/lib/toast";
 import { scheduleMaintenance, type MaintenancePlan } from "@/services/maintenance";
@@ -177,8 +177,12 @@ export function ScheduleMaintenanceDialog({
                   control={form.control}
                   name="scheduledStart"
                   render={({ field, fieldState }) => (
-                    <MaintenanceScheduleDateField
-                      {...field}
+                    <DatePickerWithLabel
+                      ref={field.ref}
+                      name={field.name}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
                       id="maintenance-schedule-start"
                       label="Start Date"
                       required
@@ -191,8 +195,12 @@ export function ScheduleMaintenanceDialog({
                   control={form.control}
                   name="scheduledEnd"
                   render={({ field, fieldState }) => (
-                    <MaintenanceScheduleDateField
-                      {...field}
+                    <DatePickerWithLabel
+                      ref={field.ref}
+                      name={field.name}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
                       id="maintenance-schedule-end"
                       label="Expected End Date"
                       required

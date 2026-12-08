@@ -140,3 +140,15 @@ Verification record — 2026-10-15: `composer test` passed 355 tests; repository
 ## Owner verification
 
 A late return amount matching the accepted policy estimate follows the ordinary review. A waiver, adjustment, or legacy manual amount requires owner verification. Editing or deleting an existing ordinary charge also requires verification; adding a charge remains unchanged. See [roles and access](user-roles-and-access.md#owner-verification) for the code flow.
+
+
+## Shared return date/time controls — 2026-12-07
+
+`ReceiveVehicleForm.tsx` and `ReturnFollowUpForm.tsx` now use the shared
+`DatePickerWithLabel` with seconds, through React Hook Form Controllers.
+The vehicle-received default, optional blank expected-return value, existing
+future/past Zod checks, field-level server errors and `return-time.ts` conversion
+remain unchanged. Time edits use Apply; closing the popup retains the previous
+committed value. No return, charge or completion rule changed.
+See [shared control ownership and verification](web-ui-refinement.md#shared-date-pickers--2026-12-07)
+for automated and local browser checks and the remaining hosted acceptance boundary.

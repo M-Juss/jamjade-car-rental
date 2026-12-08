@@ -1,16 +1,16 @@
-import { floatingTabBarContentPadding } from '@/constants/layout';
-import { themeColors } from '@/constants/theme';
-import { useRouter, type Href } from 'expo-router';
-import { ArrowLeft, LogIn } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { floatingTabBarContentPadding, tabHeaderTopSpacing } from "@/constants/layout";
+import { themeColors } from "@/constants/theme";
+import { useRouter, type Href } from "expo-router";
+import { ArrowLeft, LogIn } from "lucide-react-native";
+import { useMemo, useState } from "react";
 import {
   Pressable,
   RefreshControl,
   ScrollView,
   Text,
   View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   EmptyState,
@@ -21,13 +21,16 @@ import {
   VehicleCard,
   type BrowseFilters,
   type SortOption,
-} from '@/components/browse';
-import { CustomerTabHeader } from '@/components/customer/CustomerTabHeader';
-import { useBrowseVehicles } from '@/hooks/use-vehicles';
-import { toggleBookmarkedVehicle, useBookmarkedVehicleIds } from '@/lib/browse/bookmarks';
-import type { Vehicle } from '@/types/browse';
+} from "@/components/browse";
+import { CustomerTabHeader } from "@/components/customer/CustomerTabHeader";
+import { useBrowseVehicles } from "@/hooks/use-vehicles";
+import {
+  toggleBookmarkedVehicle,
+  useBookmarkedVehicleIds,
+} from "@/lib/browse/bookmarks";
+import type { Vehicle } from "@/types/browse";
 
-type CatalogMode = 'customer' | 'guest';
+type CatalogMode = "customer" | "guest";
 
 type VehicleCatalogScreenProps = {
   mode: CatalogMode;
@@ -42,22 +45,37 @@ function matchesSearch(vehicle: Vehicle, searchTerm: string) {
     return true;
   }
 
-  return [vehicle.name, vehicle.brand, vehicle.model, vehicle.color, vehicle.transmission, vehicle.fuelType]
-    .join(' ')
+  return [
+    vehicle.name,
+    vehicle.brand,
+    vehicle.model,
+    vehicle.color,
+    vehicle.transmission,
+    vehicle.fuelType,
+  ]
+    .join(" ")
     .toLowerCase()
     .includes(normalized);
 }
 
-function matchesFilters(vehicle: Vehicle, filters: BrowseFilters, bookmarkedVehicleIds: string[]) {
+function matchesFilters(
+  vehicle: Vehicle,
+  filters: BrowseFilters,
+  bookmarkedVehicleIds: string[],
+) {
   const matchesPrice =
-    (filters.minPrice === undefined || vehicle.pricePerDay >= filters.minPrice) &&
+    (filters.minPrice === undefined ||
+      vehicle.pricePerDay >= filters.minPrice) &&
     (filters.maxPrice === undefined || vehicle.pricePerDay <= filters.maxPrice);
   const matchesBrand = !filters.brand || vehicle.brand === filters.brand;
   const matchesColor = !filters.color || vehicle.color === filters.color;
-  const matchesTransmission = !filters.transmission || vehicle.transmission === filters.transmission;
-  const matchesFuelType = !filters.fuelType || vehicle.fuelType === filters.fuelType;
+  const matchesTransmission =
+    !filters.transmission || vehicle.transmission === filters.transmission;
+  const matchesFuelType =
+    !filters.fuelType || vehicle.fuelType === filters.fuelType;
   const matchesSeats = !filters.seats || vehicle.seats === filters.seats;
-  const matchesBookmarked = filters.sort !== 'saved' || bookmarkedVehicleIds.includes(vehicle.id);
+  const matchesBookmarked =
+    filters.sort !== "saved" || bookmarkedVehicleIds.includes(vehicle.id);
 
   return (
     matchesPrice &&
@@ -72,11 +90,11 @@ function matchesFilters(vehicle: Vehicle, filters: BrowseFilters, bookmarkedVehi
 
 function sortVehicles(vehicles: Vehicle[], sort?: SortOption) {
   return [...vehicles].sort((first, second) => {
-    if (sort === 'lowest_price') {
+    if (sort === "lowest_price") {
       return first.pricePerDay - second.pricePerDay;
     }
 
-    if (sort === 'highest_price') {
+    if (sort === "highest_price") {
       return second.pricePerDay - first.pricePerDay;
     }
 
@@ -94,27 +112,28 @@ function GuestCatalogHeader() {
           accessibilityLabel="Back to landing page"
           accessibilityRole="button"
           hitSlop={8}
-          onPress={() => router.replace('/' as Href)}
-          className="h-12 w-12 items-center justify-center rounded-field border border-border bg-surface">
+          onPress={() => router.replace("/" as Href)}
+          className="h-12 w-12 items-center justify-center rounded-field border border-border bg-surface"
+        >
           <ArrowLeft size={21} color={themeColors.foreground} strokeWidth={2} />
         </Pressable>
 
         <View className="min-w-0 flex-1">
-          <Text className="font-sans text-[11px] font-semibold text-primary">Guest browsing</Text>
-          <Text
-            className="font-sans mt-0.5 text-[12px] font-normal text-secondary-foreground"
-            numberOfLines={1}>
-            Explore before creating an account
+          <Text className="font-sans text-[18px] font-semibold leading-[22px] text-primary">
+            Guest browsing
           </Text>
         </View>
 
         <Pressable
           accessibilityLabel="Sign in to JamJade"
           accessibilityRole="button"
-          onPress={() => router.push('/login' as Href)}
-          className="min-h-12 flex-row items-center gap-2 rounded-field bg-primary px-4">
+          onPress={() => router.push("/login" as Href)}
+          className="min-h-12 flex-row items-center gap-2 rounded-field bg-primary px-4"
+        >
           <LogIn size={17} color={themeColors.surface} strokeWidth={2.6} />
-          <Text className="font-sans text-[13px] font-semibold text-surface">Sign In</Text>
+          <Text className="font-sans text-[13px] font-semibold text-surface">
+            Sign In
+          </Text>
         </Pressable>
       </View>
     </>
@@ -124,16 +143,22 @@ function GuestCatalogHeader() {
 export function VehicleCatalogScreen({ mode }: VehicleCatalogScreenProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState("");
   const [filters, setFilters] = useState<BrowseFilters>(defaultFilters);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const bookmarkedVehicleIds = useBookmarkedVehicleIds();
-  const { vehicles: catalogVehicles, isLoading, error, refresh } = useBrowseVehicles(mode === 'customer');
+  const {
+    vehicles: catalogVehicles,
+    isLoading,
+    error,
+    refresh,
+  } = useBrowseVehicles(mode === "customer");
 
   const vehicles = useMemo(() => {
     const filteredVehicles = catalogVehicles.filter(
       (vehicle) =>
-        matchesSearch(vehicle, searchTerm) && matchesFilters(vehicle, filters, bookmarkedVehicleIds),
+        matchesSearch(vehicle, searchTerm) &&
+        matchesFilters(vehicle, filters, bookmarkedVehicleIds),
     );
 
     return sortVehicles(filteredVehicles, filters.sort);
@@ -147,7 +172,10 @@ export function VehicleCatalogScreen({ mode }: VehicleCatalogScreenProps) {
     Number(Boolean(filters.fuelType)) +
     Number(Boolean(filters.seats)) +
     Number(Boolean(filters.sort));
-  const bottomPadding = mode === 'customer' ? floatingTabBarContentPadding + insets.bottom : 32 + insets.bottom;
+  const bottomPadding =
+    mode === "customer"
+      ? floatingTabBarContentPadding + insets.bottom
+      : 32 + insets.bottom;
 
   return (
     <View className="flex-1 bg-background">
@@ -162,9 +190,17 @@ export function VehicleCatalogScreen({ mode }: VehicleCatalogScreenProps) {
             onRefresh={() => void refresh()}
           />
         }
-        showsVerticalScrollIndicator={false}>
-        <View className="w-full max-w-[560px] self-center px-screen" style={{ paddingBottom: bottomPadding, paddingTop: insets.top + 10 }}>
-          {mode === 'guest' ? <GuestCatalogHeader /> : <CustomerTabHeader title="Browse Cars" showLogout />}
+        showsVerticalScrollIndicator={false}
+      >
+        <View
+          className="w-full max-w-[560px] self-center px-screen"
+          style={{ paddingBottom: bottomPadding, paddingTop: insets.top + (mode === "customer" ? tabHeaderTopSpacing : 10) }}
+        >
+          {mode === "guest" ? (
+            <GuestCatalogHeader />
+          ) : (
+            <CustomerTabHeader title="Browse Cars" showLogout />
+          )}
 
           <View className="mt-2">
             <SearchInput
@@ -177,7 +213,7 @@ export function VehicleCatalogScreen({ mode }: VehicleCatalogScreenProps) {
 
           <View className="mt-section">
             <Text className="font-sans text-[13px] font-semibold text-foreground">
-              {vehicles.length} {vehicles.length === 1 ? 'vehicle' : 'vehicles'}
+              {vehicles.length} {vehicles.length === 1 ? "vehicle" : "vehicles"}
             </Text>
           </View>
 

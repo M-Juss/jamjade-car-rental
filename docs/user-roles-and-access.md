@@ -1412,3 +1412,34 @@ CSS/Poppins and synthetic records. Desktop/768px showed three columns; 390px
 and 320px stacked without overflow, including long values and missing facts.
 The missing-document state stayed readable. Image previews were omitted in this
 fixture; no live document or approval/rejection action was exercised.
+
+## Self-drive rejected review filter — 2026-12-07
+
+Self-Drive Verification now displays **Rejected** wherever the shared customer
+review badge previously displayed Needs correction. The existing document status
+`rejected` is reused; no persisted status, migration, eligibility rule or
+approval/rejection workflow is added. The existing response summary key
+`needs_correction` remains unchanged for current consumers.
+
+The status dropdown adds Rejected, mapped by the existing verification service
+to `eligibility=rejected`. `ListSelfDriveCustomersRequest` accepts that filter;
+`SelfDriveVerificationService::filterCustomers` selects customers with a rejected
+required Driver's License or Proof of Address. Historical passports and deleted
+documents do not match. A customer appears only once even when both required
+documents are rejected. Existing Pending filtering still excludes customers with
+a rejected required document, matching the badge precedence. Resubmission removes
+the customer from Rejected once no required document remains rejected.
+
+Sources: `backend/app/Http/Requests/Admin/Document/ListSelfDriveCustomersRequest.php`,
+`backend/app/Services/SelfDriveVerificationService.php`, and the web
+`VerificationModule.tsx`, verification service filter types and mapping.
+
+Verification: 19 focused backend document/queue tests (185 assertions) and both
+web verification service tests passed. The complete backend suite passed 1,755
+tests (13,299 assertions). Web lint, TypeScript and production build passed;
+changed PHP files passed Pint. The actual React module with synthetic
+services was checked in desktop and 390 px layouts for the Rejected badge,
+dropdown selection, filtered rows, combined search, empty results and absence of
+the old visible label or horizontal overflow. No live documents were reviewed
+or changed. Backend and web deployment are required together; no mobile build
+or database migration is needed.

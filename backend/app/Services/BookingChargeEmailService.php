@@ -52,6 +52,8 @@ class BookingChargeEmailService
         }
         $this->record($payment->booking, $payment->user_id, 'driver_payment', 'driver-payment:'.$payment->id, [
             'responsibility' => 'driver', 'paid_cents' => $this->cents($payment->amount),
+            'is_demo' => (bool) $payment->is_demo,
+            'provider_amount' => (float) ($payment->provider_amount ?? $payment->amount),
             'reference' => $payment->provider_transaction_id,
             'paid_at' => $payment->completed_at?->toISOString(),
             'charges' => $charges->map(fn ($charge) => [...$this->charge($charge), 'paid_cents' => $this->cents($charge->pivot->amount)])->all(),

@@ -233,7 +233,6 @@ export default function EditVehicleForm({ vehicleId }: EditVehicleFormProps) {
                   inputFormat="vehicleText"
                   error={errors.name?.message}
                   {...register("name")}
-                  wrapperClassName="sm:col-span-2"
                   labelClassName="text-xs font-semibold tracking-normal normal-case text-muted-foreground"
                 />
 
@@ -274,6 +273,20 @@ export default function EditVehicleForm({ vehicleId }: EditVehicleFormProps) {
                   {...register("plate_number")}
                   labelClassName="text-xs font-semibold tracking-normal normal-case text-muted-foreground"
                 />
+
+                <div>
+                  <SelectWithLabel
+                    id="edit-vehicle-type"
+                    label="Vehicle type"
+                    required
+                    value={form.vehicle_type ?? ""}
+                    options={vehicleSelectOptions([...(configuration?.options.vehicle_type ?? []), savedOptions.vehicle_type], form.vehicle_type)}
+                    error={errors.vehicle_type?.message}
+                    onValueChange={value => setValue("vehicle_type", value, { shouldDirty: true, shouldValidate: true })}
+                    labelClassName="text-xs font-semibold tracking-normal normal-case text-muted-foreground"
+                    triggerClassName="text-base sm:text-sm rounded-xl border-border bg-background"
+                  />
+                </div>
 
                 <InputWithLabel
                   id="edit-vehicle-price"
@@ -327,16 +340,6 @@ export default function EditVehicleForm({ vehicleId }: EditVehicleFormProps) {
                   {...register("color")}
                   labelClassName="text-xs font-semibold tracking-normal normal-case text-muted-foreground"
                 />
-
-                <div>
-                    <SelectWithLabel id="edit-vehicle-type" label="Vehicle type" required
-                    value={form.vehicle_type ?? ""}
-                    options={vehicleSelectOptions([...(configuration?.options.vehicle_type ?? []), savedOptions.vehicle_type], form.vehicle_type)}
-                    error={errors.vehicle_type?.message}
-                    onValueChange={value => setValue("vehicle_type", value, { shouldDirty: true, shouldValidate: true })}
-                    labelClassName="text-xs font-semibold tracking-normal normal-case text-muted-foreground"
-                    triggerClassName="text-base sm:text-sm rounded-xl border-border bg-background" />
-                </div>
 
                 <div>
                   <SelectWithLabel

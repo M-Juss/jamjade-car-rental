@@ -3,7 +3,7 @@
 import { ReceiveCashPaymentDialog } from "./ReceiveCashPaymentDialog";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Car, CheckCircle2, Circle, ClipboardCheck, Radio, ReceiptText } from "lucide-react";
+import { Car, ClipboardCheck, Radio, ReceiptText } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { BookingDialogFooter } from "@/modules/management/bookings/components/BookingDialogFooter";
@@ -15,15 +15,15 @@ import { CancellationRefundForm, RecordCancellationRefundForm } from "./Cancella
 import { ResolveMissedStartForm } from "./ResolveMissedStartForm";
 import { ReturnFollowUpForm } from "./ReturnFollowUpForm";
 import { LateReturnSummary } from "@/modules/management/bookings/components/LateReturnSummary";
-import { BookingMonitoringZones } from "@/modules/management/bookings/components/BookingMonitoringZones";
 import { BookingPaymentBreakdown } from "@/modules/management/bookings/components/BookingPaymentBreakdown";
 import { useManagementSession } from "@/modules/management/shell/context/ManagementSessionProvider";
 import { ReturnChargeCards, type ReturnChargeActions } from "@/modules/management/bookings/components/ReturnChargeCards";
 import { formatPhilippinePeso } from "@/lib/formatters/currency";
-import { bookingActionLabels, bookingCalibrationProgress, nextBookingAction, setupStepsPassed, TELEMATICS_DEVICE_STEPS } from "@/modules/management/bookings/booking-next-action";
+import { bookingCalibrationProgress, nextBookingAction, TELEMATICS_DEVICE_STEPS } from "@/modules/management/bookings/booking-next-action";
 import { bookingWorkflowPhase, bookingWorkflowTitles } from "@/modules/management/bookings/booking-workflow";
 
-type Stage = "outgoing" | "handover" | "device-setup" | "calibration" | "incoming" | "charges";
+import { BookingRentalProgress } from "@/modules/management/bookings/components/BookingRentalProgress";
+import type { BookingRentalStage as Stage } from "@/modules/management/bookings/booking-rental-progress";
 
 function formatDate(value?: string | null, includeTime = true) {
   if (!value || Number.isNaN(new Date(value).getTime())) return "Not recorded";
@@ -47,6 +47,32 @@ export function BookingStageContent({ stage, booking, chargeActions }: { stage: 
 
   return <div className="space-y-3">
       {inspection ? <VehicleConditionSnapshot inspection={inspection} /> : null}
+      {(stage === "outgoing" || stage === "incoming") && !inspection ? <p className="text-sm text-muted-foreground">No finalized {stage} inspection.</p> : null}
+      {stage === "confirmed" ? <div className="grid gap-3 sm:grid-cols-2">
+        <Detail label="Booking" value={booking.bookingCode} />
+        <Detail label="Status" value={booking.adminStatus} />
+        <Detail label="Created" value={formatDate(booking.createdAt)} />
+        <Detail label="Payment" value={booking.paymentStatus} />
+      </div> : null}
+      {stage === "active-rental" ? <div className="grid gap-3 sm:grid-cols-2">
+        <Detail label="Rental status" value={booking.adminStatus} />
+        <Detail label="Released" value={formatDate(handover?.setup?.releasedAt)} />
+        <Detail label="Scheduled start" value={formatDate(booking.rentalStartAt)} />
+        <Detail label="Scheduled return" value={formatDate(booking.rentalEndAt)} />
+      </div> : null}
+      {stage === "vehicle-received" ? <div className="grid gap-3 sm:grid-cols-2">
+        <Detail label="Scheduled return" value={formatDate(booking.rentalEndAt)} />
+        <Detail label="Vehicle received" value={formatDate(booking.lateReturn?.vehicleReceivedAt)} />
+        {booking.lateReturn?.expectedReturnAt ? <Detail label="Expected return" value={formatDate(booking.lateReturn.expectedReturnAt)} /> : null}
+      </div> : null}
+      {stage === "returned" ? <div className="grid gap-3 sm:grid-cols-2">
+        <Detail label="Returned" value={formatDate(booking.returnedAt)} />
+        <Detail label="Return charges finalized" value={formatDate(booking.returnChargesFinalizedAt)} />
+      </div> : null}
+      {stage === "completed" ? <div className="grid gap-3 sm:grid-cols-2">
+        <Detail label="Completed" value={formatDate(booking.completedAt)} />
+        <Detail label="Payment" value={booking.paymentStatus} />
+      </div> : null}
       {stage === "handover" ? <>
         <Section title="Handover"><div className="grid gap-2 sm:grid-cols-2">
           <Detail label="Status" value={booking.telematicsHandover?.setup?.status?.replaceAll("_", " ") ?? "Waiting for outgoing inspection"} />
@@ -76,7 +102,7 @@ export function BookingStageContent({ stage, booking, chargeActions }: { stage: 
 }
 
 export function BookingStageDialog({ stage, booking, onClose }: { stage: Stage; booking: BookingRecord; onClose: () => void }) {
-  const titles: Record<Stage, string> = { outgoing: "Outgoing Inspection", handover: "Telematics Handover", "device-setup": "Device Setup", calibration: "Calibration", incoming: "Incoming Inspection", charges: "Return Charges" };
+  const titles: Record<Stage, string> = { confirmed: "Booking Confirmation", "active-rental": "Active Rental", "vehicle-received": "Vehicle Received", returned: "Returned", completed: "Completed", outgoing: "Outgoing Inspection", handover: "Telematics Handover", "device-setup": "Device Setup", calibration: "Calibration", incoming: "Incoming Inspection", charges: "Return Charges" };
   const icon = ["handover", "device-setup", "calibration"].includes(stage) ? Radio : stage === "charges" ? ReceiptText : ClipboardCheck;
   return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}><FormDialogContent width={stage === "outgoing" || stage === "incoming" ? "wide" : "default"}>
     <FormDialogHeader title={titles[stage]} icon={icon} onClose={onClose} closeLabel={"Close " + titles[stage]} />
@@ -85,9 +111,9 @@ export function BookingStageDialog({ stage, booking, onClose }: { stage: Stage; 
   </FormDialogContent></Dialog>;
 }
 
-export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, showDocuments, isContinuing = false, initialTab = "overview", onPaymentReceived }: {
+export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, isContinuing = false, initialTab = "overview", onPaymentReceived }: {
   initialTab?: "overview" | "payment"; onPaymentReceived?: () => void;
-  open: boolean; onOpenChange: (open: boolean) => void; booking: BookingRecord; onContinue: (booking: BookingRecord) => void; showDocuments: boolean; isContinuing?: boolean;
+  open: boolean; onOpenChange: (open: boolean) => void; booking: BookingRecord; onContinue: (booking: BookingRecord) => void; isContinuing?: boolean;
 }) {
   const { user } = useManagementSession();
   const [details, setDetails] = useState<BookingRecord | null>(null);
@@ -121,26 +147,7 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
 
   const close = () => { setCashPayment(null); setRefundAction(null); setResolveOpen(false); setFollowUpOpen(false); setStage(null); setDetails(null); setError(false); onOpenChange(false); };
   const currentDetails = details?.backendId === bookingId ? details : null;
-  const hasDocumentsTab = showDocuments && currentDetails?.driverOption === "self_drive";
-  const showRentalMonitoring = !showDocuments && currentDetails?.driverOption === "self_drive" &&
-    (Boolean(currentDetails.monitoringZones?.length) || Boolean(currentDetails.geofenceActivity?.length));
   const nextAction = currentDetails ? nextBookingAction(currentDetails) : null;
-  const calibration = currentDetails?.telematicsHandover ? bookingCalibrationProgress(currentDetails) : null;
-  const steps = currentDetails ? [
-    { label: "Confirmed", done: ["confirmed", "ongoing", "returned", "completed"].includes(currentDetails.statusKey) },
-    { label: "Outgoing Inspection", done: Boolean(currentDetails.readiness?.outgoingFinalized), stage: "outgoing" as Stage },
-    ...(calibration ? [
-      { label: "Telematics Handover", done: ["in_progress", "ready_for_release", "released"].includes(currentDetails.telematicsSetupStatus ?? ""), stage: "handover" as Stage },
-      { label: "Device Setup", done: setupStepsPassed(currentDetails, TELEMATICS_DEVICE_STEPS), stage: "device-setup" as Stage },
-      { label: "Calibration", done: calibration.passed === calibration.total, stage: "calibration" as Stage },
-    ] : []),
-    { label: "Active Rental", done: ["ongoing", "returned", "completed"].includes(currentDetails.statusKey) },
-    { label: "Vehicle Received", done: Boolean(currentDetails.lateReturn?.vehicleReceivedAt) },
-    { label: "Incoming Inspection", done: Boolean(currentDetails.readiness?.incomingFinalized), stage: "incoming" as Stage },
-    { label: "Return Charge Review", done: Boolean(currentDetails.readiness?.returnChargesFinalized), stage: "charges" as Stage },
-    { label: "Returned", done: ["returned", "completed"].includes(currentDetails.statusKey) },
-    { label: "Completed", done: currentDetails.statusKey === "completed" },
-  ] : [];
 
   if (cashPayment && currentDetails) {
     return <ReceiveCashPaymentDialog payment={cashPayment} onClose={() => setCashPayment(null)} onSaved={() => { setCashPayment(null); setReload(value => value + 1); onPaymentReceived?.(); }} />;
@@ -164,7 +171,7 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
     <ReturnFollowUpForm booking={currentDetails} onCancel={() => setFollowUpOpen(false)} onBusyChange={setFollowUpBusy} onSaved={(record) => { setDetails(record); setFollowUpOpen(false); }} />
   </FormDialogContent></Dialog>;
 
-  return <><Dialog open={open && stage === null} onOpenChange={(next) => { if (!next) close(); }}><FormDialogContent>
+  return <><Dialog open={open && stage === null} onOpenChange={(next) => { if (!next) close(); }}><FormDialogContent width="wide">
     <FormDialogHeader title="View Booking" icon={Car} onClose={close} closeLabel="Close booking details" />
       {!currentDetails && !error ? <p className="py-10 text-center text-sm text-muted-foreground">Loading booking details...</p> : null}
       {error ? <div className="space-y-3 p-6 text-center"><p role="alert" className="text-sm text-destructive">Booking details could not be loaded.</p><Button type="button" variant="outline" onClick={() => { setError(false); setReload((value) => value + 1); }}>Retry Loading</Button></div> : null}
@@ -173,25 +180,15 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><p className="font-semibold text-foreground">{currentDetails.bookingCode}</p><div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground"><span>Booking: <span className="font-medium text-foreground">{currentDetails.adminStatus}</span></span><span>Payment: <span className="font-medium text-foreground">{currentDetails.paymentStatus}</span></span></div></div>
           <TabsList aria-label="Booking details">
             <TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="rental">Rental</TabsTrigger><TabsTrigger value="payment">Payment</TabsTrigger>
-            {hasDocumentsTab ? <TabsTrigger value="documents" aria-label="Documents"><span className="sm:hidden">Docs</span><span className="hidden sm:inline">Documents</span></TabsTrigger> : null}
           </TabsList>
         </div>
         <TabsContent value="overview" className="min-h-0 flex-auto overflow-y-auto overscroll-contain"><div className="space-y-4 p-4 sm:p-6">
           <div className="grid gap-2 sm:grid-cols-2"><Detail label="Customer" value={currentDetails.customer?.name} /><Detail label="Vehicle" value={[currentDetails.brand, currentDetails.vehicleName, currentDetails.model].filter(Boolean).join(" ")} /></div>
-          <LateReturnSummary booking={currentDetails} />
+          {currentDetails.lateReturn ? <div className="border-t border-border pt-5"><LateReturnSummary booking={currentDetails} showAttention={currentDetails.attention?.key !== "awaiting_settlement"} /></div> : null}
           {currentDetails.statusKey === "ongoing" && !currentDetails.lateReturn?.vehicleReceivedAt ? <Button type="button" variant="outline" onClick={() => setFollowUpOpen(true)}>Record Return Follow-up</Button> : null}
           {currentDetails.attention?.key === "not_started" ? <p className="rounded-xl border border-warning-border bg-warning-surface p-3 text-xs">The scheduled period ended without release. Check the customer and release records, then resolve the booking with a reason. <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setResolveOpen(true)}>Resolve Missed Start</Button></p> : null}
-          {nextAction ? <p className="rounded-xl bg-muted p-3 text-xs text-foreground"><strong>Next step:</strong> {bookingActionLabels[nextAction]}</p> : null}
-        <Section title="Rental progress"><div className="grid gap-2">{steps.map((step) =>
-          <div key={step.label} className="flex flex-wrap items-center gap-3 border-b border-border py-3 last:border-b-0">
-            {step.done ? <CheckCircle2 size={17} className="shrink-0 text-success" /> : <Circle size={17} className="shrink-0 text-muted-foreground" />}
-            <span className="flex-1 text-xs font-semibold text-foreground">{step.label}{step.stage === "handover" && currentDetails.telematicsSetupStatus ? <span className="ml-2 font-normal text-muted-foreground">({currentDetails.telematicsSetupStatus.replaceAll("_", " ")})</span> : null}
-              {step.stage === "calibration" && calibration ? <span className="ml-2 font-normal text-muted-foreground">{calibration.passed} of {calibration.total} passed</span> : null}
-            </span>
-            {step.stage && (step.done || ["handover", "device-setup", "calibration"].includes(step.stage) && Boolean(currentDetails.telematicsHandover?.setup)) ?
-              <Button type="button" size="sm" variant="outline" onClick={() => setStage(step.stage)}>View</Button> : null}
-          </div>
-        )}</div>
+        <Section title="Rental progress">
+          <BookingRentalProgress booking={currentDetails} onView={setStage} />
         {["cancelled", "rejected", "no_show"].includes(currentDetails.statusKey) ? <p className="text-xs text-muted-foreground">Booking {currentDetails.adminStatus.toLowerCase()}.</p> : null}</Section>
         </div></TabsContent>
         <TabsContent value="rental" className="min-h-0 flex-auto overflow-y-auto overscroll-contain"><div className="space-y-4 p-4 sm:p-6">
@@ -214,7 +211,6 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
           {currentDetails.driverOption === "owners_driver" && currentDetails.assignedDriver ? <Detail label="Driver phone" value={currentDetails.assignedDriver.phoneNumber} /> : null}
         </div></Section>
         {currentDetails.adminNotes ? <Section title="Staff notes"><p className="whitespace-pre-wrap text-xs text-foreground">{currentDetails.adminNotes}</p></Section> : null}
-        {showRentalMonitoring ? <BookingMonitoringZones booking={currentDetails} onUpdated={setDetails} /> : null}
         </div></TabsContent>
         <TabsContent value="payment" className="min-h-0 flex-auto overflow-y-auto overscroll-contain"><div className="space-y-4 p-4 sm:p-6">
         <BookingPaymentBreakdown booking={currentDetails} />
@@ -245,13 +241,6 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
         {currentDetails.canReviewCancellationRefund && currentDetails.cancellation.refundStatus === "approved" ? <Button type="button" onClick={() => setRefundAction("record")}>Record Money Returned</Button> : null}
         </Section> : null}
         </div></TabsContent>
-        {hasDocumentsTab ? <TabsContent value="documents" className="min-h-0 flex-auto overflow-y-auto overscroll-contain"><div className="space-y-4 p-4 sm:p-6">
-          <Section title="Required documents"><div className="grid gap-2 sm:grid-cols-2">
-            {(currentDetails.documents ?? []).map((document) => <Detail key={document.name} label={document.name} value={document.status} />)}
-            {!currentDetails.documents?.length ? <p className="text-xs text-muted-foreground">No document status is available.</p> : null}
-          </div></Section>
-          <BookingMonitoringZones booking={currentDetails} onUpdated={setDetails} />
-        </div></TabsContent> : null}
       </Tabs> : null}
     <BookingDialogFooter>
       <Button type="button" variant="outline" onClick={close}>Close</Button>

@@ -62,7 +62,15 @@ export function CancelMaintenanceDialog({
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel type="button" disabled={form.formState.isSubmitting}>Keep Schedule</AlertDialogCancel>
-            <AlertDialogAction type="submit" variant="destructive" disabled={form.formState.isSubmitting}>
+            <AlertDialogAction
+              type="button"
+              variant="destructive"
+              disabled={form.formState.isSubmitting}
+              onClick={(event) => {
+                event.preventDefault();
+                void form.handleSubmit(save, () => appToast.error("Check the cancellation reason."))();
+              }}
+            >
               {form.formState.isSubmitting ? "Cancelling..." : "Cancel Maintenance"}
             </AlertDialogAction>
           </AlertDialogFooter>

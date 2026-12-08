@@ -6,7 +6,7 @@ import { AppState, Pressable, RefreshControl, ScrollView, Text, TextInput, View 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionButton, BookingCard, BookingLoadingState, type BookingAction } from '@/components/bookings';
 import { CustomerTabHeader } from '@/components/customer/CustomerTabHeader';
-import { floatingTabBarContentPadding } from '@/constants/layout';
+import { floatingTabBarContentPadding, tabHeaderTopSpacing } from '@/constants/layout';
 import { themeColors } from '@/constants/theme';
 import { matchesBookingSearch } from '@/lib/bookings/helpers';
 import { driverServiceTab, type DriverServiceTab } from '@/lib/bookings/driver-service-tabs';
@@ -68,7 +68,7 @@ export function DriverServicesScreen() {
   return <View className="flex-1 bg-background">
     <ScrollView contentInsetAdjustmentBehavior="never" showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[themeColors.primary]} />}>
-      <View className="w-full max-w-[560px] self-center px-screen" style={{ paddingTop: insets.top + 10, paddingBottom: insets.bottom + floatingTabBarContentPadding }}>
+      <View className="w-full max-w-[560px] self-center px-screen" style={{ paddingTop: insets.top + tabHeaderTopSpacing, paddingBottom: insets.bottom + floatingTabBarContentPadding }}>
         <View className="flex-row items-center gap-3">
           <CustomerTabHeader title="Services" className="flex-1" />
           <Pressable accessibilityRole="button" accessibilityLabel="Refresh services" disabled={refreshing || loading} onPress={() => void refresh()} className="h-11 w-11 items-center justify-center disabled:opacity-50"><RefreshCcw size={20} color={themeColors.primary} strokeWidth={2} /></Pressable>

@@ -275,7 +275,7 @@ it('lists every customer and separates pending review from self-drive eligibilit
 it('filters the customer queue by its document review badges', function () {
     $noDocuments = documentCustomerUser();
     $noDocuments->documents()->create(['document_type' => CustomerDocument::PASSPORT, 'status' => DocumentStatus::Pending]);
-    $noDocuments->documents()->create(['document_type' => CustomerDocument::DRIVERS_LICENSE, 'status' => DocumentStatus::Approved])->delete();
+    $noDocuments->documents()->create(['document_type' => CustomerDocument::DRIVERS_LICENSE, 'status' => DocumentStatus::Rejected])->delete();
 
     $incomplete = documentCustomerUser();
     $incomplete->documents()->create(['document_type' => CustomerDocument::DRIVERS_LICENSE, 'status' => DocumentStatus::Approved]);
@@ -294,6 +294,7 @@ it('filters the customer queue by its document review badges', function () {
         'no_documents' => [$noDocuments, 'documents_required', 2],
         'incomplete' => [$incomplete, 'documents_required', 1],
         'pending_review' => [$pending, 'pending_review', 1],
+        'rejected' => [$needsCorrection, 'needs_correction', 0],
     ] as $filter => [$customer, $reviewStatus, $missing]) {
         $this->getJson('/admin/self-drive-verification/customers?eligibility='.$filter)
             ->assertOk()
@@ -307,6 +308,27 @@ it('filters the customer queue by its document review badges', function () {
     $this->getJson('/admin/self-drive-verification/customers?eligibility=pending_review&search='.$needsCorrection->email)
         ->assertOk()
         ->assertJsonPath('meta.total', 0);
+
+    $this->getJson('/admin/self-drive-verification/customers?eligibility=rejected&search='.$pending->email)
+        ->assertOk()
+        ->assertJsonPath('meta.total', 0);
+});
+
+it('lists a rejected customer once and removes them from the filter after resubmission', function () {
+    $customer = documentCustomerUser();
+    foreach (CustomerDocument::REQUIRED_SELF_DRIVE_DOCUMENTS as $type) {
+        $customer->documents()->create(['document_type' => $type, 'status' => DocumentStatus::Rejected]);
+    }
+
+    $this->actingAs(documentReviewer())->getJson('/admin/self-drive-verification/customers?eligibility=rejected&per_page=1')
+        ->assertOk()->assertJsonPath('meta.total', 1)->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $customer->id)->assertJsonPath('data.0.documentCounts.rejected', 2);
+
+    $customer->documents()->update(['status' => DocumentStatus::Pending->value]);
+    $this->getJson('/admin/self-drive-verification/customers?eligibility=rejected')
+        ->assertOk()->assertJsonPath('meta.total', 0);
+    $this->getJson('/admin/self-drive-verification/customers?eligibility=pending_review')
+        ->assertOk()->assertJsonPath('data.0.id', $customer->id);
 });
 
 it('prioritizes pending review before pagination and preserves newest-first order within each group', function () {

@@ -290,7 +290,7 @@ export default function FleetTracker() {
                   </CardContent>
                 </Card>
                 <RentalDrivingEvents key={selected.bookingCode} bookingCode={selected.bookingCode} dataVersion={dataVersion} />
-                <FleetGeofenceLog activity={selected.geofenceActivity} tracking={selected.tracking} onRefresh={() => refresh(true)} />
+                <FleetGeofenceLog key={selected.bookingCode} activity={selected.geofenceActivity} tracking={selected.tracking} onRefresh={() => refresh(true)} />
               </div>
             </>
           ) : null}

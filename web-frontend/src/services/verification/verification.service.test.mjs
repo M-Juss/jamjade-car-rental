@@ -36,3 +36,27 @@ test('Staff review keeps submitted license identity separate from customer profi
   assert.equal(document.age, 26);
   assert.equal(document.dateOfBirth, 'Jun 15, 2000');
 });
+
+test('sends the Rejected filter with search and pagination to the customer queue', async () => {
+  const exports = {};
+  const compiled = ts.transpileModule(readFileSync(new URL('./verification.service.ts', import.meta.url), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  let requested;
+  const imports = {
+    '@/services/management/navigation.service': {}, '@/lib/table-pagination': { TABLE_PAGE_SIZE: 10 },
+    '@/services/http': { apiGet: async (url) => {
+      requested = new URL(url, 'https://example.test');
+      return { data: [], meta: { current_page: 2, last_page: 3, total: 23 } };
+    } },
+  };
+  vm.runInNewContext(compiled, { exports, URLSearchParams, require: name => imports[name] });
+  const result = await exports.getSelfDriveCustomers({ status: 'rejected', search: 'Sample customer', page: 2 });
+  assert.equal(requested.pathname, '/admin/self-drive-verification/customers');
+  assert.equal(requested.searchParams.get('eligibility'), 'rejected');
+  assert.equal(requested.searchParams.get('search'), 'Sample customer');
+  assert.equal(requested.searchParams.get('page'), '2');
+  assert.equal(requested.searchParams.get('per_page'), '10');
+  assert.equal(result.currentPage, 2);
+  assert.equal(result.total, 23);
+});

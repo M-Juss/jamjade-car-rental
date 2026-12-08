@@ -5,7 +5,7 @@ import { CalendarRange } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { FormDialogContent, FormDialogFooter, FormDialogHeader } from "@/components/common/forms/FormDialogLayout";
-import { MaintenanceScheduleDateField } from "./MaintenanceScheduleDateField";
+import { DatePickerWithLabel } from "@/components/common/forms/DatePicker";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { appToast } from "@/lib/toast";
@@ -86,14 +86,14 @@ export function RescheduleMaintenanceDialog({
               control={form.control}
               name="scheduledStart"
               render={({ field, fieldState }) => (
-                <MaintenanceScheduleDateField {...field} id="maintenance-reschedule-start" label="Start Date" required min={dateLimits.start} error={fieldState.error?.message} />
+                <DatePickerWithLabel ref={field.ref} name={field.name} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} id="maintenance-reschedule-start" label="Start Date" required min={dateLimits.start} error={fieldState.error?.message} />
               )}
             />
             <Controller
               control={form.control}
               name="scheduledEnd"
               render={({ field, fieldState }) => (
-                <MaintenanceScheduleDateField {...field} id="maintenance-reschedule-end" label="Expected End Date" required min={dateLimits.end} error={fieldState.error?.message} />
+                <DatePickerWithLabel ref={field.ref} name={field.name} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} id="maintenance-reschedule-end" label="Expected End Date" required min={dateLimits.end} error={fieldState.error?.message} />
               )}
             />
             {form.formState.errors.root?.message ? <p className="text-xs font-medium text-destructive sm:col-span-2">{form.formState.errors.root.message}</p> : null}

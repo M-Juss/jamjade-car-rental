@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { SummaryList } from "@/components/common/data-display/SummaryList";
+import { MetadataList } from "@/components/common/data-display/MetadataList";
 import { TablePagination } from "@/components/common/tables/TablePagination";
 import { formatReturnDateTime } from "@/services/booking/return-time";
 import type { FleetRental } from "@/services/fleet/types";
 import { FleetActivityCard } from "./FleetActivityCard";
+import { useFleetLocationAddress } from "../useFleetLocationAddress";
 
 const PAGE_SIZE = 10;
 
@@ -16,11 +17,13 @@ export function FleetGeofenceLog({ activity, tracking, onRefresh }: {
   onRefresh: () => void;
 }) {
   const [page, setPage] = useState(1);
+  const [addressRevision, setAddressRevision] = useState(0);
+  const address = useFleetLocationAddress(tracking.location, addressRevision);
   const lastPage = Math.max(1, Math.ceil(activity.length / PAGE_SIZE));
   const currentPage = Math.min(page, lastPage);
   const events = activity.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const trackingDetails = [
-    { label: "Last location", value: tracking.location ? `${tracking.location.latitude.toFixed(6)}, ${tracking.location.longitude.toFixed(6)}` : "Unavailable" },
+    { label: "Last location", value: address },
     { label: "Accuracy", value: tracking.location ? `±${Math.round(tracking.location.accuracy)} m` : "Unavailable" },
   ];
 
@@ -28,9 +31,9 @@ export function FleetGeofenceLog({ activity, tracking, onRefresh }: {
     <FleetActivityCard
       title="Geofencing Log"
       description={tracking.lastLocationAt ? `Last location update ${formatReturnDateTime(tracking.lastLocationAt)}` : "No location received"}
-      onRefresh={onRefresh}
+      onRefresh={() => { setAddressRevision(value => value + 1); onRefresh(); }}
     >
-      <SummaryList items={trackingDetails} label="Location details" labelFirst className="flex-nowrap items-start gap-x-2.5 [&>div]:min-w-0 [&>div]:flex-wrap [&>div:last-child]:shrink-0 [&_dd]:min-w-0" />
+      <div aria-live="polite"><MetadataList items={trackingDetails} className="grid-cols-1 gap-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto] [&_dt]:text-xs" /></div>
       {events.length ? <div className="divide-y divide-border">
         {events.map((event) => <div key={event.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
           <div className="min-w-0 break-words">

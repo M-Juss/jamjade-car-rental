@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
-import { InputWithLabel } from "@/components/common/forms/InputWithLabel";
+import { DatePickerWithLabel } from "@/components/common/forms/DatePicker";
 import { TextAreaWithLabel } from "@/components/common/forms/TextAreaWithLabel";
 import { BookingDialogFooter } from "@/modules/management/bookings/components/BookingDialogFooter";
 import { ApiError } from "@/services/http";
@@ -28,7 +28,9 @@ export function ReturnFollowUpForm({ booking, onCancel, onSaved, onBusyChange }:
     <div data-workflow-body className="min-h-0 flex-auto overflow-y-auto overscroll-contain"><div className="space-y-4 p-4 sm:p-6">
       <p className="text-xs leading-5 text-muted-foreground">Record the contact outcome. An expected return time does not extend the booking or change its late-charge deadline.</p>
       <TextAreaWithLabel id="return-contact-note" label="Contact outcome" required rows={4} maxLength={1000} disabled={busy} error={form.formState.errors.note?.message} {...form.register("note")} />
-      <InputWithLabel id="expected-return-at" label="Expected return (optional)" type="datetime-local" step="1" disabled={busy} error={form.formState.errors.expected_return_at?.message} {...form.register("expected_return_at")} />
+      <Controller control={form.control} name="expected_return_at" render={({ field, fieldState }) => (
+        <DatePickerWithLabel ref={field.ref} name={field.name} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} id="expected-return-at" label="Expected return (optional)" includeTime showSeconds disabled={busy} error={fieldState.error?.message} />
+      )} />
       {form.formState.errors.root?.message ? <p role="alert" className="text-xs text-destructive">{form.formState.errors.root.message}</p> : null}
     </div></div>
     <BookingDialogFooter><Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Back to Booking</Button><Button type="submit" disabled={busy}>{busy ? "Saving..." : "Save Follow-up"}</Button></BookingDialogFooter>

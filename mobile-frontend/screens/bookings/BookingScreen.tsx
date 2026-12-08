@@ -1,4 +1,4 @@
-import { floatingTabBarContentPadding } from '@/constants/layout';
+import { floatingTabBarContentPadding, tabHeaderTopSpacing } from '@/constants/layout';
 import { themeColors } from '@/constants/theme';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter, type Href } from 'expo-router';
@@ -217,7 +217,7 @@ export function BookingScreen() {
         showsVerticalScrollIndicator={false}>
         <View
           className="w-full max-w-[560px] self-center px-screen"
-          style={{ paddingBottom: floatingTabBarContentPadding + insets.bottom, paddingTop: insets.top + 10 }}>
+          style={{ paddingBottom: floatingTabBarContentPadding + insets.bottom, paddingTop: insets.top + tabHeaderTopSpacing }}>
           <CustomerTabHeader title="Bookings" showLogout />
 
           <View className="mt-2 min-h-control flex-row items-center rounded-field border border-border bg-surface px-4">

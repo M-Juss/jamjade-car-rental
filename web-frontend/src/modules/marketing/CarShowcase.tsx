@@ -4,7 +4,6 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Cog, Fuel, Armchair, Palette } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import {
   Carousel,
   CarouselContent,
@@ -130,7 +129,7 @@ export default function CarShowcase() {
                     className="basis-[86%] sm:basis-[64%] lg:basis-[54%] xl:basis-[44%]"
                   >
                     <Card
-                      className={`my-3 h-[440px] gap-0 rounded-3xl border-0 py-0 shadow-xl ring-0 transition-[transform,opacity] duration-500 ease-out motion-reduce:transition-none sm:h-[500px] lg:h-[560px] ${
+                      className={`my-3 h-[440px] gap-0 overflow-hidden rounded-3xl border-0 py-0 shadow-xl ring-0 transition-[transform,opacity] duration-500 ease-out motion-reduce:transition-none sm:h-[500px] lg:h-[560px] ${
                         isSelected ? "scale-100 opacity-100" : "scale-[0.78] opacity-55"
                       }`}
                     >
@@ -148,35 +147,32 @@ export default function CarShowcase() {
                             No vehicle image
                           </div>
                         )}
-                        <div className="absolute inset-x-0 bottom-0 bg-foreground/85 px-6 py-5 sm:px-8">
-                          <div className="flex items-end justify-between gap-3">
+                      </div>
+                      <div className="shrink-0 bg-foreground/85 px-4 py-3 sm:px-6">
+                          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                             <div className="min-w-0">
-                              <h3 className="text-2xl font-semibold text-white sm:text-4xl">{vehicle.name}</h3>
+                              <h3 className="break-words text-xl font-semibold leading-tight text-white sm:text-2xl">{vehicle.name}</h3>
                               <p className="mt-0.5 text-sm text-white/85">
                                 {vehicle.brand}{vehicle.model ? ` ${vehicle.model}` : ""}
                               </p>
                             </div>
-                            <p className="shrink-0 text-right text-xl font-bold text-white sm:text-2xl">
+                            <p className="shrink-0 text-right text-lg font-bold leading-tight text-white sm:text-xl">
                               ₱{Number(vehicle.pricePerDay).toLocaleString()}
                               <span className="block text-xs font-normal text-white/85">/ day</span>
                             </p>
                           </div>
-                        </div>
                       </div>
-                      <CardContent className="px-4 py-5 sm:px-6 sm:py-6">
+                      <CardContent className="shrink-0 px-4 py-3 sm:px-6 sm:py-4">
                         <div
                           data-vehicle-specs
                           role="region"
                           aria-label={`${vehicle.name} specifications`}
                           tabIndex={0}
-                          className="flex items-center justify-between gap-0.5 overflow-x-auto rounded-sm text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-3 sm:text-sm">
-                          <p className="flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-1.5"><Palette className="size-3.5 shrink-0 text-primary sm:size-4" aria-hidden="true" /><span className="font-semibold text-foreground">{vehicle.color || "Not specified"}</span></p>
-                          <Separator orientation="vertical" className="h-4 data-vertical:self-center" />
-                          <p className="flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-1.5"><Armchair className="size-3.5 shrink-0 text-primary sm:size-4" aria-hidden="true" /><span className="font-semibold text-foreground">{vehicle.seats} seater</span></p>
-                          <Separator orientation="vertical" className="h-4 data-vertical:self-center" />
-                          <p className="flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-1.5"><Cog className="size-3.5 shrink-0 text-primary sm:size-4" aria-hidden="true" /><span className="font-semibold text-foreground">{vehicle.transmission}</span></p>
-                          <Separator orientation="vertical" className="h-4 data-vertical:self-center" />
-                          <p className="flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-1.5"><Fuel className="size-3.5 shrink-0 text-primary sm:size-4" aria-hidden="true" /><span className="font-semibold text-foreground">{vehicle.fuelType}</span></p>
+                          className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-sm text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm">
+                          <p className="flex min-w-0 items-start gap-1.5"><Palette className="size-3.5 shrink-0 text-primary sm:size-4" aria-hidden="true" /><span className="font-semibold text-foreground">{vehicle.color || "Not specified"}</span></p>
+                          <p className="flex min-w-0 items-start gap-1.5"><Armchair className="size-3.5 shrink-0 text-primary sm:size-4" aria-hidden="true" /><span className="font-semibold text-foreground">{vehicle.seats} seater</span></p>
+                          <p className="flex min-w-0 items-start gap-1.5"><Cog className="size-3.5 shrink-0 text-primary sm:size-4" aria-hidden="true" /><span className="font-semibold text-foreground">{vehicle.transmission}</span></p>
+                          <p className="flex min-w-0 items-start gap-1.5"><Fuel className="size-3.5 shrink-0 text-primary sm:size-4" aria-hidden="true" /><span className="font-semibold text-foreground">{vehicle.fuelType}</span></p>
                         </div>
                       </CardContent>
                     </Card>

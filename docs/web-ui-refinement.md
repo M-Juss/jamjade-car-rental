@@ -17,7 +17,8 @@ The approved Personnel preview establishes the direction for this refinement.
   symbols rather than colored decorative tiles.
 - Keep search and filters with their records where they share one surface.
   Tables wrap variable content, retain pagination and become stacked records on
-  phones. Personnel groups name/ID and email/phone within each record.
+  phones. Personnel keeps email and contact number in separate desktop columns
+  and separate stacked fields on phones.
 - Use dividers and spacing for related detail fields instead of nested cards for
   every value. Preserve boundaries for distinct tasks, documents, maps and forms.
 - Separate metadata with aligned fields or main/supporting text, rather than
@@ -712,3 +713,73 @@ Management and Model Development start closed in the shared sidebar navigation.
 Their existing expand/collapse controls, active-route highlighting, permissions,
 and compact-sidebar expansion behavior remain. Web lint, TypeScript, production
 build and `git diff --check` passed; authenticated browser testing remains pending.
+
+
+## Shared date pickers — 2026-12-07
+
+All website date inputs now use `DatePicker` / `DatePickerWithLabel` in
+`web-frontend/src/components/common/forms/DatePicker.tsx`, composed from the
+existing Button, Popover, Label and Select controls. The reusable calendar lives
+in `src/components/ui/calendar.tsx` and uses pinned `react-day-picker` 9.14.0 for
+keyboard date navigation and date selection. It uses the existing Poppins font,
+solid primary selection, muted unavailable dates, soft border and dialog shadow;
+no native date popup or separate picker theme remains.
+
+Maintenance scheduling/rescheduling, the Reports date filter, vehicle receipt
+and return follow-up share the control. Date-only fields commit on selection;
+date-time fields keep an uncommitted draft until Apply. Closing the popup
+without Apply discards that draft. Clear, Today, month/year selection, disabled
+fields and inline validation use the same controls and semantic tokens.
+Time controls have visible Hour/Minute/Second labels where seconds are required.
+The selected value and error are included in the trigger's accessible description.
+The popup is viewport-bounded and scrolls when vertical space is limited.
+
+`src/lib/date-picker.ts` owns strict calendar parsing, inclusive bounds and
+Manila-based formatting. Date-only values remain `YYYY-MM-DD`; return fields
+remain `YYYY-MM-DDTHH:mm:ss` before the existing service converts them to UTC.
+The calendar uses an explicit Manila timezone rather than the browser's local
+zone. Existing Zod, backend validation, service requests and authorization are
+unchanged. The dashboard's rental schedule calendar is a separate existing
+component and keeps its established styling.
+
+Verification: four focused date-helper tests and two report-service tests passed;
+web TypeScript and the production build passed. Web lint completed with one
+existing unused `FileCheck` import warning in `VerificationModule.tsx` and no
+errors. Browser checks used actual components with synthetic data at 1280px and
+320px: keyboard selection/focus return, date bounds, seconds-preserving Apply,
+field error/disabled states and popup scrolling were checked. A maintenance
+schedule submitted a same-day range through its real form into a local mock
+service. Hosted backend acceptance and authenticated return/report submissions
+were not exercised by this presentation change. Install the updated web lockfile
+and rebuild the website when deploying.
+
+
+## Booking detail timeline — 2026-12-07
+
+View Booking retains the existing FormDialog, Tabs, Button and semantic tokens.
+Its overview uses aligned return/late-charge metadata and a connected blue
+circle timeline, replacing the vertical progress list and separate View buttons.
+The current stage is marked with an outer ring; completed circles use the
+primary Button variant and checks, while pending circles retain their numbers.
+The timeline fits the wide dialog on desktop and scrolls locally on phones.
+All circles open stage information without executing workflow actions.
+Documents, the Next step banner and the Rental monitoring-zone section are
+removed from View Booking. See the [owning lifecycle section](booking-rental-lifecycle.md#booking-detail-overview-and-stage-views--2026-12-07)
+for sources, preserved workflow boundaries, checks and remaining limitations.
+
+
+## Personnel contact columns — 2026-12-07
+
+`PersonnelModule.tsx` separates Email and Contact number into individual table
+headers and cells, retaining existing values, unavailable-number text, row
+actions, filters and pagination. Its CSS module assigns separate full-width
+email/phone rows on small screens, then places Last login after both fields.
+Only presentation changed; account, role, authorization and API contracts remain
+unchanged. Verified in the authenticated localhost table: seven aligned desktop
+columns, separate email/contact cells, and separate rows at 390px with Last login
+after both and no horizontal overflow. Web lint completed with the existing
+unused FileCheck warning; TypeScript, production build and diff checks passed.
+
+The landing page phone in `web-frontend/src/modules/marketing/DrivingInsights.tsx` pairs driving events, journey context and consent with short examples inside a slimmer frame. The illustration was checked on the local landing page.
+
+Public vehicle showcase cards place the compact name/price band below the image in normal flow. A two-column specifications grid keeps all four values visible. Source: `web-frontend/src/modules/marketing/CarShowcase.tsx`.

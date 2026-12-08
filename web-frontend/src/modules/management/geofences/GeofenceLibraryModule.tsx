@@ -26,17 +26,21 @@ import { GeofenceDetailsDialog } from "./components/GeofenceDetailsDialog";
 type Filter = "all" | "active" | "inactive";
 
 function GeofenceShape({ record }: { record: GeofenceRecord }) {
-  return record.geometryType === "circle"
-    ? <span className="inline-flex max-w-full items-start gap-1.5"><Circle className="mt-0.5 size-3.5 shrink-0" /><span>Circle<span className="mt-0.5 block text-xs text-muted-foreground">Radius {record.radiusMeters?.toLocaleString()} m</span></span></span>
-    : <span className="inline-flex max-w-full items-start gap-1.5"><Fence className="mt-0.5 size-3.5 shrink-0" /><span>Polygon<span className="mt-0.5 block text-xs text-muted-foreground">{record.polygonCoordinates?.length ?? 0} points</span></span></span>;
+  const circle = record.geometryType === "circle";
+  const Icon = circle ? Circle : Fence;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+      {circle ? "Circle" : "Polygon"}
+    </span>
+  );
 }
 
-function primaryCoordinates(record: GeofenceRecord) {
+function boundaryDetails(record: GeofenceRecord) {
   if (record.geometryType === "circle") {
-    return { latitude: record.centerLatitude, longitude: record.centerLongitude };
+    return record.radiusMeters == null ? "—" : `Radius ${record.radiusMeters.toLocaleString()} m`;
   }
-
-  return record.polygonCoordinates?.[0] ?? null;
+  return `${record.polygonCoordinates?.length ?? 0} points`;
 }
 
 export function GeofenceLibraryModule() {
@@ -158,18 +162,16 @@ export function GeofenceLibraryModule() {
               <colgroup>
                 <col style={{ width: "22%" }} />
                 <col style={{ width: "18%" }} />
-                <col style={{ width: "13%" }} />
-                <col style={{ width: "13%" }} />
+                <col style={{ width: "20%" }} />
                 <col />
                 <col style={{ width: "12%" }} />
                 <col style={{ width: "3rem" }} />
               </colgroup>
               <TableHeader><TableRow className="border-b border-border bg-background hover:bg-background">
-                {["Name", "Shape", "Latitude", "Longitude", "Created By", "Status", "Action"].map((label) => <TableHead key={label} className="whitespace-normal px-4 py-3 text-xs font-semibold normal-case tracking-normal text-subtle-foreground">{label === "Action" || label === "Actions" ? <span className="sr-only">Actions</span> : label}</TableHead>)}
+                {["Name", "Shape", "Boundary details", "Created By", "Status", "Action"].map((label) => <TableHead key={label} className="whitespace-normal px-4 py-3 text-xs font-semibold normal-case tracking-normal text-subtle-foreground">{label === "Action" || label === "Actions" ? <span className="sr-only">Actions</span> : label}</TableHead>)}
               </TableRow></TableHeader>
               <TableBody>
-                {filtered.length === 0 ? <TableRow><TableCell colSpan={7} className="py-12 text-center text-sm text-muted-foreground">{records.length ? "No monitoring zones match this view." : "No default zones configured. Rentals can proceed without geofence alerts."}</TableCell></TableRow> : pagination.rows.map((record) => {
-                  const coordinates = primaryCoordinates(record);
+                {filtered.length === 0 ? <TableRow><TableCell colSpan={6} className="py-12 text-center text-sm text-muted-foreground">{records.length ? "No monitoring zones match this view." : "No default zones configured. Rentals can proceed without geofence alerts."}</TableCell></TableRow> : pagination.rows.map((record) => {
                   const actions: TableActionMenuItem[] = !canManage ? [
                     { label: "View Geofence", icon: <Eye size={13} className="mr-2" />, onClick: () => setViewing(record) },
                   ] : [
@@ -181,13 +183,8 @@ export function GeofenceLibraryModule() {
                   return <TableRow key={record.id} className="border-b border-background hover:bg-background">
                     <TableCell data-label="Name" className="px-4 py-3"><p className="text-sm font-semibold text-foreground">{record.name}</p></TableCell>
                     <TableCell data-label="Shape" className="whitespace-normal px-4 py-3 text-sm text-muted-foreground"><GeofenceShape record={record} /></TableCell>
-                    <TableCell data-label="Latitude" className="whitespace-normal px-4 py-3 text-sm text-muted-foreground">
-                      {coordinates?.latitude?.toFixed(5) ?? "—"}
-                      {record.geometryType === "polygon" && coordinates ? <p className="mt-0.5 text-xs text-muted-foreground">First point</p> : null}
-                    </TableCell>
-                    <TableCell data-label="Longitude" className="whitespace-normal px-4 py-3 text-sm text-muted-foreground">
-                      {coordinates?.longitude?.toFixed(5) ?? "—"}
-                      {record.geometryType === "polygon" && coordinates ? <p className="mt-0.5 text-xs text-muted-foreground">First point</p> : null}
+                    <TableCell data-label="Boundary details" className="whitespace-normal px-4 py-3 text-sm text-muted-foreground">
+                      {boundaryDetails(record)}
                     </TableCell>
                     <TableCell data-label="Created By" className="whitespace-normal px-4 py-3 text-sm text-muted-foreground">{record.createdBy?.name ?? "—"}</TableCell>
                     <TableCell data-label="Status" className="px-4 py-3"><Badge variant={record.isActive ? "default" : "secondary"}>{record.isActive ? "Active" : "Inactive"}</Badge></TableCell>

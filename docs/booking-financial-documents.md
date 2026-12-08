@@ -302,3 +302,17 @@ documents and uses `BookingChargeEmailService::recordDriverPayment` instead.
 See [cash lifecycle and verification](booking-rental-lifecycle.md#cash-down-payments-and-settlement--2026-12-04)
 for authorization, pending/received boundaries and rollout requirements. No PDF
 template or archived document bytes changed.
+
+## Mock-defense PayPal settlement — 2026-12-08
+
+`PAYPAL_DEMO_SETTLEMENT=true` makes each newly created PayPal checkout charge PHP 10. Full payment, 50% down payment, remaining Customer balance (including additional charges), and Driver outstanding charges use the shared `PayPalCheckoutService::createCheckout` boundary. Original booking and payment amounts and charge allocations remain the settlement basis for balances, workflow success and analytics. Cash uses its existing amounts.
+
+The payments migration adds nullable `provider_amount`, nullable `provider_environment` and `is_demo` (default false). New orders snapshot these fields before contacting PayPal. Capture verifies the snapshotted provider amount and PHP currency, then completes the original payable through existing locked, idempotent success paths. Legacy orders use their original amount and sandbox environment. Uncompleted orders from another environment are rejected before contacting the provider. Changing the demo switch affects new checkouts only.
+
+PayPal order descriptions identify mock-defense settlement. Customer receipt snapshots preserve the demo marker and actual collection, PDF receipts show a demo-settlement notice, and Driver email snapshots retain actual provider amount alongside original charge allocations. Existing response shapes retain original amounts. These are demo settlement totals, not actual cash collections.
+
+Live host selection defaults from `PAYPAL_MODE=live`; an explicit `PAYPAL_BASE_URL` must match the environment. Credentials belong only in the ignored backend environment, never mobile/public variables. The local backend is configured for live mode and the PHP 10 switch. Hosted deployment requires the same private settings, the new migration, and configuration cache clearing. Disabling the switch restores original amounts for new checkouts.
+
+Focused fake-provider checks cover original full/down/balance settlement, Customer/Driver charge allocation, retry idempotency, wrong-amount rejection, sandbox-to-live order isolation and PHP 10 order creation. Physical Android/iOS approval and real live capture remain acceptance checks.
+
+Verification: all 1,763 backend tests passed (13,345 assertions). Changed PHP files passed Pint and diff checks passed. Repository-wide Pint still reports the pre-existing formatting issue in `database/migrations/2026_11_11_210000_add_owner_and_admin_invitations.php`. Live OAuth authentication succeeded without creating or capturing a payment. The new migration was applied to the local backend only. Hosted rollout and physical phone live checkout remain pending.

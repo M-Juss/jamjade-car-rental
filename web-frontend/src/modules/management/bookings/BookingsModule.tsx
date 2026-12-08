@@ -481,7 +481,6 @@ function BookingsContent({ group = "booking" }: { group?: BookingGroup }) {
           onPaymentReceived={() => setReloadKey(value => value + 1)}
           onOpenChange={setDetailsOpen}
           booking={selectedBooking}
-          showDocuments={group !== "history"}
           onContinue={(record) => { void openNext(record); }}
           isContinuing={loadingActionId === selectedBooking.backendId}
         />

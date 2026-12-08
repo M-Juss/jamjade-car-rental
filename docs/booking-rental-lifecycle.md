@@ -366,7 +366,7 @@ Setup, release readiness and returned-booking settlement refresh automatically w
 
 Management-only inspection details, readiness internals, admin notes, customer documents, and signature storage paths are not exposed through customer/Driver resources. All lifecycle mutations are enforced and authorized on Laravel; frontend visibility is only a user-experience aid.
 
-The website workflow uses content-sized dialogs with a fixed header/footer and a scrolling body. Inspections provide section shortcuts; charge entry opens directly on its fields and returns to review after saving. Release, the combined charge-finalization/return action, and completion open a separate confirmation dialog above the unchanged workflow, with Back to Review and an action-specific final button. Opening or cancelling a confirmation preserves the main dialog's dimensions, content and scroll position. Inspection finalization remains a direct signed submission. Read-only booking details separate Overview, Rental, Payment, Self Drive Documents, and supported-rental monitoring zones into tabs; saved stage views return to the booking overview.
+The website workflow uses content-sized dialogs with a fixed header/footer and a scrolling body. Inspections provide section shortcuts; charge entry opens directly on its fields and returns to review after saving. Release, the combined charge-finalization/return action, and completion open a separate confirmation dialog above the unchanged workflow, with Back to Review and an action-specific final button. Opening or cancelling a confirmation preserves the main dialog's dimensions, content and scroll position. Inspection finalization remains a direct signed submission. Read-only booking details separate Overview, Rental and Payment into tabs; document status and monitoring zones are not shown in this dialog. Saved stage views return to the booking overview.
 
 Workflow navigation — 2026-10-17: Previous opens the preceding saved step within Prepare Rental or the return/completion flow; it is disabled at the first step. The header close action remains available. Reviewing saved steps preserves the active form's unsaved input and returns with Back to the active step without repeating a mutation. Driver assignment remains editable only before finalized Outgoing Inspection, and ordinary charges retain their existing open-review/payment locks. Editable saved forms show Save & Continue only after changes; an unchanged driver assignment or charge entry returns without a request. Finalized inspections, received time, late-charge review, finalized charges, release, return and completion remain saved records rather than editable lifecycle transitions. Late-charge review appears as its own progress step when applicable, and Finish Booking retains the earlier return steps for review.
 
@@ -669,3 +669,51 @@ Follow-up queue:
 - [x] Operator confirms the affected unfinished booking's View Details stays open.
 - [ ] Deploy backend changes and physically verify PayPal back/cancel, successful
   approval and settlement; Android physical acceptance remains pending.
+
+
+## Booking detail overview and stage views — 2026-12-07
+
+The web `BookingDetailsDialog` now has Overview, Rental and Payment tabs.
+The document-status tab and redundant Next step banner were removed.
+Monitoring-zone controls/activity were removed from the Rental tab at the
+user’s request. This removal was verified in the authenticated localhost
+booking view; web lint, TypeScript, production build and diff checks passed. Zone configuration, stored records, permissions and monitoring
+behavior are unchanged. Required document review remains in Self-Drive Verification.
+
+Overview groups customer/vehicle details, return timing and late charges with
+shared dividers and responsive columns. It omits the Awaiting Settlement
+attention badge while preserving the booking/payment statuses and relevant
+operational warnings. `LateReturnSummary` keeps its existing attention display
+by default in return workflows; only this overview suppresses that redundant
+badge. `LateChargeSummary` and return timing both use three equal desktop columns,
+even when only two return dates are present; phones retain stacked fields. The three equal tracks were
+verified in the authenticated localhost booking view after this follow-up;
+web lint (same existing warning), TypeScript, build and diff checks passed.
+
+`modules/management/bookings/booking-rental-progress.ts` derives the same
+completion flags from the existing booking read model. Its optional handover,
+device and calibration stages still depend on available handover data. The
+new `components/BookingRentalProgress.tsx` presents connected circles in one
+horizontal row, with checks for completed stages and a ring/accessible current
+step. It fits the wide desktop dialog and scrolls within its own track on
+narrow screens. Opening the timeline centers the saved current milestone using
+horizontal scrolling only; it does not move the overview vertically.
+
+Every circle opens a read-only `BookingStageDialog`. Existing inspection,
+handover, device, calibration and charge renderers are reused; confirmation,
+release, receipt, return and completion views show only existing booking fields.
+Unfinished/missing inspection evidence has an explicit empty state. Clicking a
+circle never advances a stage or sends a booking mutation. The existing
+Prepare Rental, Process Return and Finish Booking footer actions, settlement
+blockers and backend authorization remain unchanged.
+
+Verification: five new progress/state/click regressions and two existing
+next-action/calibration tests passed. Web TypeScript and production build passed;
+lint completed with the existing unused `FileCheck` import warning and no errors.
+Browser checks used the actual dialog and synthetic read responses at desktop
+1280px and phone 390px: returned/pending records, all three remaining tabs,
+read-only charge/receipt/unfinished milestone navigation, keyboard activation,
+missing-inspection evidence and load failure were checked. Phone content did
+not overflow horizontally outside the timeline. Hosted record mutations,
+payment receipt, setup/calibration collection and finalized inspection-image
+rendering were not exercised by this presentation change.

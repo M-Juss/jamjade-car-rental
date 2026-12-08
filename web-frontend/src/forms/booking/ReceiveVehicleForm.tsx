@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
-import { InputWithLabel } from "@/components/common/forms/InputWithLabel";
+import { DatePickerWithLabel } from "@/components/common/forms/DatePicker";
 import { BookingDialogFooter } from "@/modules/management/bookings/components/BookingDialogFooter";
 import { LateChargeSummary } from "@/modules/management/bookings/components/LateReturnSummary";
 import { ApiError } from "@/services/http";
@@ -15,7 +15,6 @@ import { appToast } from "@/lib/toast";
 
 export function ReceiveVehicleForm({ booking, onCancel, onSaved, onBusyChange, previousDisabled = false }: { booking: BookingRecord; onCancel: () => void; onSaved: () => Promise<void>; onBusyChange: (busy: boolean) => void; previousDisabled?: boolean }) {
   const form = useForm<ReceiveVehicleValues>({ resolver: zodResolver(receiveVehicleSchema), defaultValues: { vehicle_received_at: manilaTimeInput() } });
-  const [editingReceivedTime, setEditingReceivedTime] = useState(false);
   const busy = form.formState.isSubmitting;
   useEffect(() => { onBusyChange(busy); return () => onBusyChange(false); }, [busy, onBusyChange]);
   const submit = async (values: ReceiveVehicleValues) => {
@@ -34,19 +33,19 @@ export function ReceiveVehicleForm({ booking, onCancel, onSaved, onBusyChange, p
         <dd className="mt-1 font-semibold text-foreground">{formatReturnDateTime(booking.rentalEndAt)}</dd>
       </dl>
       <Controller control={form.control} name="vehicle_received_at" render={({ field, fieldState }) => (
-        <InputWithLabel
-          {...field}
+        <DatePickerWithLabel
+          ref={field.ref}
+          name={field.name}
+          value={field.value}
+          onValueChange={field.onChange}
+          onBlur={field.onBlur}
           id="vehicle-received-at"
           label="Date and time received"
-          type={editingReceivedTime ? "datetime-local" : "text"}
-          step="1"
+          includeTime
+          showSeconds
           required
           disabled={busy}
           error={fieldState.error?.message}
-          value={editingReceivedTime || !field.value ? field.value : formatReturnDateTime(`${field.value}+08:00`, true)}
-          onInput={(event) => { if (editingReceivedTime) field.onChange(event.currentTarget.value); }}
-          onFocus={() => setEditingReceivedTime(true)}
-          onBlur={() => { field.onBlur(); setEditingReceivedTime(false); }}
         />
       )} />
       {form.formState.errors.root?.message ? <p role="alert" className="text-xs text-destructive">{form.formState.errors.root.message}</p> : null}

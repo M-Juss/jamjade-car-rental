@@ -113,10 +113,12 @@ class BookingConfirmationViewData
                 'paidAt' => $latestPayment?->paid_at?->toISOString(),
             ],
             'receipt' => $latestPayment ? [
+                'isDemo' => (bool) $latestPayment->is_demo,
+                'providerAmount' => (float) ($latestPayment->provider_amount ?? $latestPayment->amount),
                 'reference' => 'RCP-'.str_pad((string) $latestPayment->id, 5, '0', STR_PAD_LEFT),
                 'amount' => (float) $latestPayment->amount,
                 'paidAt' => $latestPayment->paid_at?->toISOString(),
-                'method' => $latestPayment->payment_method,
+                'method' => $latestPayment->is_demo ? 'PayPal (demo settlement)' : $latestPayment->payment_method,
                 'transactionId' => $latestPayment->transaction_id,
                 'purpose' => match ($latestPayment->purpose) {
                     'down_payment' => 'Down Payment',

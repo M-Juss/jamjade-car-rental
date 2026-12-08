@@ -1,5 +1,6 @@
 {
   "screenPadding": 16,
+  "tabHeaderTopSpacing": { "ios": 0, "android": 10 },
   "cardPadding": 14,
   "sectionGap": 16,
   "controlHeight": 48,

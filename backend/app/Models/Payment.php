@@ -22,6 +22,9 @@ class Payment extends Model
         'purpose',
         'status',
         'currency',
+        'provider_amount',
+        'provider_environment',
+        'is_demo',
         'provider_order_id',
         'provider_transaction_id',
         'approval_url',
@@ -42,6 +45,8 @@ class Payment extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'provider_amount' => 'decimal:2',
+            'is_demo' => 'boolean',
             'provider_response' => 'array',
             'completed_at' => 'datetime',
             'failed_at' => 'datetime',

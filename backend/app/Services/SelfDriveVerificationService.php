@@ -31,6 +31,8 @@ class SelfDriveVerificationService
             'not_eligible' => $query->whereNotIn('users.id', $this->eligibleCustomers(User::role('customer')->select('users.id'))),
             'no_documents' => $query->whereDoesntHave('documents', $this->requiredDocuments(...)),
             'pending_review' => $query->whereExists($this->pendingReviewDocuments()),
+            'rejected' => $query->whereHas('documents', fn (Builder $documents) => $this->requiredDocuments($documents)
+                ->where('status', DocumentStatus::Rejected->value)),
             'incomplete' => $query
                 ->whereHas('documents', $this->requiredDocuments(...), '<', count(CustomerDocument::REQUIRED_SELF_DRIVE_DOCUMENTS))
                 ->whereHas('documents', fn (Builder $documents) => $this->requiredDocuments($documents)

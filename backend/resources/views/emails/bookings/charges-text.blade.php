@@ -31,3 +31,7 @@ Open JamJade, go to {{ $notice['responsibility'] === 'driver' ? 'Services' : 'Re
 @else
 No payment is due for these charges. Open this booking in JamJade to review the details.
 @endif
+
+@if ($notice['is_demo'] ?? false)
+Mock defense settlement. PayPal collected PHP {{ number_format($notice['provider_amount'], 2) }}.
+@endif

@@ -6613,6 +6613,48 @@ The 40 Fleet tests (284 assertions), scoped Pint, web lint and TypeScript passed
 browser verification confirmed email placement and no card overflow.
 
 
+### Fleet readable latest address — 2026-12-07
+
+Fleet Monitoring's selected-rental Geofencing Log now shows a readable address
+instead of numeric latitude/longitude. `FleetGeofenceLog.tsx` keeps the existing
+last-fix timestamp, GPS accuracy, events and pagination, and uses the shared
+`MetadataList` so long addresses wrap beside accuracy and stack on phones.
+The map still uses the original authorized coordinates; geofence containment,
+notifications, GPS sampling/upload, consent, release gates and latest-point
+retention are unchanged. No address is written to Laravel, logs or browser storage.
+
+`services/fleet/location-address.ts` reuses `lib/google-maps.ts` and the existing
+`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, loads Google's `geocoding` library and requests
+the selected point's formatted address. It rejects invalid/expired points,
+excludes plus-code-only results, supports cancellation and an eight-second
+lookup limit, and returns a safe unavailable result on missing configuration,
+provider denial, no results or network failure. An already-issued Google
+request cannot be withdrawn, but its result is ignored after cancellation.
+Google's Geocoding API must be enabled in the same project as the Maps key,
+with compatible API restrictions and billing. Existing key/referrer restrictions
+must remain; this change does not enable APIs or alter Google Cloud settings.
+
+`useFleetLocationAddress.ts` limits starts to once per 15 seconds while the
+selected panel is open and reuses a result for identical coordinates. It reads
+the newest point when a queued lookup starts, aborts/ignores stale responses,
+hides an old address immediately when coordinates change or disappear, and
+hides expired locations. The existing card refresh can retry a failed lookup,
+subject to the same limit. Changing rentals remounts the panel. Loading and
+unavailable text replace numeric coordinates; there is no coordinate fallback.
+
+Verification: six mocked service/hook regressions passed, covering provider
+success/denial/empty results, invalid/missing/expired points, timeout/cancellation,
+request limiting, stale-response exclusion, unchanged-point reuse and refresh.
+Web lint completed with the existing unused FileCheck warning; TypeScript and
+production build passed. The authenticated localhost Fleet page had no ongoing
+rentals. A real Google lookup using the app's public default map center returned
+“Geocoding API is not activated”; the safe address-unavailable state and missing
+location state were verified. Google Cloud activation and an actual selected
+rental address lookup remain required before claiming live provider acceptance.
+No customer GPS point was used for the provider configuration check.
+The actual address card was also checked with clearly marked sample address
+text at desktop and 390px widths; the address wrapped without page overflow.
+
 ### Fleet detail sheet cards — 2026-11-11
 
 The Fleet detail sheet uses the established Card/CardContent surfaces in a

@@ -17,7 +17,7 @@ export function LateChargeSummary({ booking }: { booking: BookingRecord }) {
   ];
   return <section className="min-w-0 space-y-2">
     <h2 className="text-sm font-semibold text-foreground">Late charge</h2>
-    <dl className="grid gap-x-4 gap-y-3 text-xs sm:grid-cols-2">
+    <dl className="grid gap-x-4 gap-y-3 text-xs sm:grid-cols-3">
       {items.map(([label, value]) => <div key={label}>
         <dt className="text-muted-foreground">{label}</dt>
         <dd className="mt-1 break-words font-semibold text-foreground">{value}</dd>
@@ -26,7 +26,7 @@ export function LateChargeSummary({ booking }: { booking: BookingRecord }) {
   </section>;
 }
 
-export function LateReturnSummary({ booking }: { booking: BookingRecord }) {
+export function LateReturnSummary({ booking, showAttention = true }: { booking: BookingRecord; showAttention?: boolean }) {
   const late = booking.lateReturn;
   if (!late) return null;
   const timing = [
@@ -35,10 +35,10 @@ export function LateReturnSummary({ booking }: { booking: BookingRecord }) {
     ...(late.expectedReturnAt ? [["Expected return", formatReturnDateTime(late.expectedReturnAt)]] : []),
   ];
   return <section className="space-y-3">
-    {booking.attention && booking.attention.key !== "return_processing" ? <BookingAttentionBadge attention={booking.attention} elapsedMinutes={late.elapsedMinutes} /> : null}
+    {showAttention && booking.attention && booking.attention.key !== "return_processing" ? <BookingAttentionBadge attention={booking.attention} elapsedMinutes={late.elapsedMinutes} /> : null}
     <section className="space-y-2">
       <h2 className="text-sm font-semibold text-foreground">Return timing</h2>
-      <dl className="grid gap-x-4 gap-y-3 text-xs sm:grid-cols-2">
+      <dl className="grid gap-x-4 gap-y-3 text-xs sm:grid-cols-3">
         {timing.map(([label, value]) => <div key={label}>
           <dt className="text-muted-foreground">{label}</dt>
           <dd className="mt-1 break-words font-semibold text-foreground">{value}</dd>

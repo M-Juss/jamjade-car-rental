@@ -30,6 +30,29 @@ Telematics and RC pipeline decisions are maintained only in the
 [central implementation guide](telematics-master-plan.md). This document records
 platform configuration and dated build verification, not an alternate AI roadmap.
 
+## Tab header spacing — 2026-12-07
+
+Customer Browse, Bookings, Telematics, Notifications and Profile now share
+`tabHeaderTopSpacing` from `mobile-frontend/constants/layout.ts`, backed by
+`constants/layout.json`. iOS removes the extra 10-point screen gap and retains
+the header's 4-point internal gap after the actual top safe-area inset.
+Android retains its existing 10 + 4-point spacing. Browse's guest header is
+unchanged. The shared Driver notifications/services surfaces use the same tab
+header spacing so their header and adjacent refresh actions stay aligned.
+
+Every affected scroll view/list still disables automatic content-inset
+adjustment and applies the reported top inset once. No negative offset, fixed
+status-bar substitute, reduced touch target, navigation change or telemetry
+behavior was introduced. Sources are `VehicleCatalogScreen`, `BookingScreen`,
+`TelematicsRentalsScreen`, `app/(tabs)/profile.tsx`, `NotificationFeed` and
+`DriverServicesScreen`.
+
+Mobile lint, TypeScript and iOS/Android JavaScript exports passed.
+`git diff --check` passed. Native visual acceptance remains pending: Xcode/simctl is not
+available in the current environment, and this source change has not been
+installed on a physical phone. An installed standalone app needs a rebuilt
+mobile bundle to display the new spacing.
+
 ## Shared Admin research implementation — 2026-12-05
 
 The operator explicitly expanded parity to include Admin research. The iPhone

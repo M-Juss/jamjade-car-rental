@@ -7,18 +7,21 @@ const insightFeatures = [
     description: "AI classification helps make sense of vehicle movement.",
     icon: Activity,
     phoneLabel: "Driving events",
+    phoneDetail: "Acceleration, braking, and turns",
   },
   {
     title: "Journey context",
     description: "Understand significant events alongside the rental journey.",
     icon: Route,
     phoneLabel: "Journey context",
+    phoneDetail: "Location and geofence updates",
   },
   {
     title: "Clear consent",
     description: "Understand what is collected before monitoring begins.",
     icon: ShieldCheck,
     phoneLabel: "Consent & setup",
+    phoneDetail: "Permissions and phone calibration",
   },
 ];
 
@@ -67,24 +70,31 @@ export default function DrivingInsights() {
           aria-label="JamJade phone illustration connecting vehicle movement with driving events, journey context, and consent"
           className="flex min-w-0 items-center justify-center md:justify-end"
         >
-          <div className="w-full max-w-64 rounded-3xl border-[6px] border-foreground bg-surface px-5 pb-8 pt-5 shadow-sm">
-            <div className="mx-auto mb-7 h-1 w-12 rounded-full bg-foreground" />
-            <p className="text-sm font-semibold leading-6 text-foreground">
-              JamJade Driving Insights
+          <div className="w-full max-w-72 rounded-[2rem] border-4 border-foreground bg-surface px-5 pb-3 pt-3 shadow-sm">
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-foreground" />
+            <p className="text-xs font-semibold text-primary">JamJade</p>
+            <p className="mt-1 text-xl font-semibold leading-tight text-foreground">
+              Driving insights
             </p>
-            <div className="flex items-center justify-center gap-3 py-9 text-primary" aria-hidden="true">
-              <Car className="size-6 shrink-0" />
+            <div className="my-4 flex items-center gap-3 rounded-xl bg-muted px-4 py-3 text-primary" aria-hidden="true">
+              <Car className="size-5 shrink-0" />
               <span className="h-px flex-1 bg-border" />
-              <Smartphone className="size-6 shrink-0" />
+              <Smartphone className="size-5 shrink-0" />
               <span className="h-px flex-1 bg-border" />
-              <Activity className="size-6 shrink-0" />
+              <Activity className="size-5 shrink-0" />
             </div>
-            {insightFeatures.map(({ phoneLabel, icon: Icon }) => (
-              <div key={phoneLabel} className="flex items-center gap-3 border-t border-border py-5 text-xs text-foreground">
-                <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span>{phoneLabel}</span>
-              </div>
-            ))}
+            <div className="divide-y divide-border">
+              {insightFeatures.map(({ phoneLabel, phoneDetail, icon: Icon }) => (
+                <div key={phoneLabel} className="flex items-center gap-3 py-3">
+                  <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">{phoneLabel}</p>
+                    <p className="text-xs leading-5 text-muted-foreground">{phoneDetail}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mx-auto mt-2 h-1 w-14 rounded-full bg-border" />
           </div>
         </div>
       </div>

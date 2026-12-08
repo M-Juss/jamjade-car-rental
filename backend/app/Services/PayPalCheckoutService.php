@@ -204,6 +204,9 @@ class PayPalCheckoutService
             $checkout = PayPalCheckout::create([
                 'booking_id' => $booking->id, 'user_id' => $user->id, 'payment_option' => $paymentOption,
                 'amount' => $amount, 'currency' => $currency, 'status' => 'creating',
+                'provider_amount' => config('services.paypal.demo_settlement') ? 10 : $amount,
+                'is_demo' => (bool) config('services.paypal.demo_settlement'),
+                'provider_environment' => config('services.paypal.mode'),
             ]);
             if ($additionalChargeIds !== []) {
                 $allocations = BookingAdditionalCharge::query()->whereIn('id', $additionalChargeIds)->with('payments')->get()
@@ -221,10 +224,12 @@ class PayPalCheckoutService
                 'purchase_units' => [[
                     'reference_id' => $booking->booking_code,
                     'custom_id' => (string) $checkout->id,
-                    'description' => "JamJade booking {$booking->booking_code}",
+                    'description' => $checkout->is_demo
+                        ? "JamJade mock defense {$booking->booking_code}: PHP 10 demo settlement"
+                        : "JamJade booking {$booking->booking_code}",
                     'amount' => [
                         'currency_code' => $currency,
-                        'value' => $this->formatAmount($amount),
+                        'value' => $this->formatAmount((float) $checkout->provider_amount),
                     ],
                 ]],
                 'payment_source' => [
@@ -284,6 +289,10 @@ class PayPalCheckoutService
 
         if ($checkout->status === 'completed') {
             return $this->loadBooking($checkout->booking_id);
+        }
+
+        if (($checkout->provider_environment ?? 'sandbox') !== config('services.paypal.mode', 'sandbox')) {
+            throw ValidationException::withMessages(['paypal' => ['This checkout belongs to a different PayPal environment. Start a new payment.']]);
         }
 
         if ($checkout->booking->status === BookingStatus::Pending &&
@@ -385,7 +394,7 @@ class PayPalCheckoutService
             $captureStatus !== 'COMPLETED' ||
             ! is_string($captureId) ||
             $capturedCurrency !== 'PHP' ||
-            $this->formatAmount((float) $capturedAmount) !== $this->formatAmount((float) $checkout->amount)
+            $this->formatAmount((float) $capturedAmount) !== $this->formatAmount((float) ($checkout->provider_amount ?? $checkout->amount))
         ) {
             if ($this->updateCaptureAttempt($checkout->id, $captureToken, [
                 'status' => 'approved', 'provider_response' => json_encode($captureResponse),
@@ -485,6 +494,8 @@ class PayPalCheckoutService
                     'paypal_order_id' => $lockedCheckout->paypal_order_id,
                     'paypal_capture_id' => $captureId,
                     'amount' => $amount,
+                    'provider_amount' => (float) ($lockedCheckout->provider_amount ?? $amount),
+                    'is_demo' => (bool) $lockedCheckout->is_demo,
                     'currency' => 'PHP',
                 ])
                 ->log('PayPal payment captured for booking.');

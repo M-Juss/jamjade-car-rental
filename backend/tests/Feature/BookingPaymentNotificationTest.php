@@ -4,6 +4,7 @@ use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\RentalType;
 use App\Models\Booking;
+use App\Models\BookingAdditionalCharge;
 use App\Models\BookingPaymentDocument;
 use App\Models\Notification;
 use App\Models\Payment;
@@ -325,3 +326,90 @@ it('records an uncertain payment confirmation without storing provider details',
         ->toThrow(RuntimeException::class);
     $this->assertDatabaseHas('operational_errors', ['category' => 'payment', 'booking_id' => $checkout->booking_id]);
 });
+
+it('settles original payables after a ten peso demo capture and keeps retries idempotent', function (float $amount, string $purpose) {
+    $checkout = notificationCheckout($amount, $purpose === 'remaining_balance' ? BookingStatus::Confirmed : BookingStatus::Pending);
+    $checkout->update(['purpose' => $purpose, 'is_demo' => true, 'provider_amount' => 10, 'provider_environment' => 'sandbox']);
+    // Switching off demo mode must not change an already-created order.
+    config(['services.paypal.demo_settlement' => false]);
+    fakeNotificationCapture(10);
+    Sanctum::actingAs($checkout->booking->user);
+    $this->postJson('/api/mobile/paypal/orders/SUMMARY-ORDER-1/capture')->assertOk();
+    expect((float) $checkout->booking->fresh()->remaining_balance)->toBe(3500 - $amount)
+        ->and((float) $checkout->fresh()->amount)->toBe($amount)
+        ->and((float) $checkout->fresh()->provider_amount)->toBe(10.0)
+        ->and($checkout->fresh()->status)->toBe('completed');
+    $this->postJson('/api/mobile/paypal/orders/SUMMARY-ORDER-1/capture')->assertOk();
+    expect($checkout->booking->successfulPayments()->count())->toBe(1);
+    $receipt = BookingPaymentDocument::sole()->context['receipt'];
+    expect($receipt['isDemo'])->toBeTrue()->and($receipt['providerAmount'])->toEqual(10);
+})->with([[3500.0, 'full_payment'], [1750.0, 'down_payment'], [3500.0, 'remaining_balance']]);
+
+it('rejects an incorrect demo capture without settling the payable', function () {
+    $checkout = notificationCheckout();
+    $checkout->update(['is_demo' => true, 'provider_amount' => 10]);
+    fakeNotificationCapture(3500);
+    Sanctum::actingAs($checkout->booking->user);
+    $this->postJson('/api/mobile/paypal/orders/SUMMARY-ORDER-1/capture')->assertUnprocessable();
+    expect($checkout->fresh()->status)->not->toBe('completed')
+        ->and((float) $checkout->booking->fresh()->remaining_balance)->toBe(3500.0);
+});
+
+it('blocks old sandbox orders when switched to live before contacting PayPal', function () {
+    $checkout = notificationCheckout();
+    config(['services.paypal.mode' => 'live']);
+    Http::fake();
+    Sanctum::actingAs($checkout->booking->user);
+    $this->postJson('/api/mobile/paypal/orders/SUMMARY-ORDER-1/capture')->assertUnprocessable();
+    Http::assertNothingSent();
+});
+
+it('creates a fixed ten peso provider order with the original settlement amount', function () {
+    $checkout = notificationCheckout(status: BookingStatus::Confirmed);
+    $checkout->delete();
+    config(['services.paypal.demo_settlement' => true]);
+    Http::fake([
+        '*/v1/oauth2/token' => Http::response(['access_token' => 'fake']),
+        '*/v2/checkout/orders' => Http::response(['id' => 'DEMO-ORDER', 'links' => [['rel' => 'approve', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=DEMO-ORDER']]]),
+    ]);
+    $method = new ReflectionMethod(PayPalCheckoutService::class, 'createCheckout');
+    $result = $method->invoke(app(PayPalCheckoutService::class), $checkout->booking->user, $checkout->booking, 'remaining_balance', 3500, 'mobilefrontend://paypal/return', 'mobilefrontend://paypal/cancel');
+    expect($result['amount'])->toEqual(3500);
+    $saved = PayPalCheckout::sole();
+    expect((float) $saved->provider_amount)->toBe(10.0)->and($saved->is_demo)->toBeTrue();
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/v2/checkout/orders') && $request['purchase_units'][0]['amount']['value'] === '10.00');
+});
+
+it('settles the original additional charges after ten pesos for customer and driver flows', function (bool $driver) {
+    $old = notificationCheckout(status: BookingStatus::Confirmed);
+    $booking = $old->booking;
+    $old->delete();
+    $payer = $driver ? createDriverUser() : $booking->user;
+    if (! $driver) {
+        $booking->update(['total_amount' => 4000, 'remaining_balance' => 500, 'payment_status' => PaymentStatus::Partial]);
+        Payment::create(['booking_id' => $booking->id, 'user_id' => $payer->id, 'provider' => 'cash',
+            'purpose' => 'full_payment', 'amount' => 3500, 'currency' => 'PHP', 'status' => 'completed', 'completed_at' => now()]);
+    }
+    $charge = BookingAdditionalCharge::create(['booking_id' => $booking->id,
+        'type' => 'fuel', 'description' => 'Demo fuel charge', 'amount' => 500, 'responsibility' => $driver ? 'driver' : 'customer',
+        'responsible_user_id' => $payer->id, 'created_by' => $booking->user_id]);
+    config(['services.paypal.demo_settlement' => true]);
+    Http::fake([
+        '*/v1/oauth2/token' => Http::response(['access_token' => 'fake']),
+        '*/v2/checkout/orders' => Http::response(['id' => 'SUMMARY-ORDER-1', 'links' => [['rel' => 'approve', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=SUMMARY-ORDER-1']]]),
+        '*/capture' => Http::response(['status' => 'COMPLETED', 'purchase_units' => [['payments' => ['captures' => [[
+            'id' => 'CHARGE-CAPTURE', 'status' => 'COMPLETED', 'amount' => ['currency_code' => 'PHP', 'value' => '10.00'],
+        ]]]]]]),
+    ]);
+    $callbacks = ['app_return_url' => 'mobilefrontend://paypal/return', 'app_cancel_url' => 'mobilefrontend://paypal/cancel'];
+    $service = app(PayPalCheckoutService::class);
+    $order = $driver ? $service->createDriverOutstandingOrder($payer, $booking->booking_code, $callbacks)
+        : $service->createBalanceOrder($payer, $booking->booking_code, $callbacks);
+    expect($order['amount'])->toEqual(500);
+    $service->captureOrder($payer, $order['orderId']);
+    expect($charge->fresh()->payment_status)->toBe(PaymentStatus::Paid)
+        ->and((float) PayPalCheckout::sole()->amount)->toBe(500.0)
+        ->and((float) PayPalCheckout::sole()->provider_amount)->toBe(10.0);
+    $service->captureOrder($payer, $order['orderId']);
+    expect(PayPalCheckout::count())->toBe(1);
+})->with([false, true]);

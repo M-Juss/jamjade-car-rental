@@ -27,4 +27,8 @@
     @else
         <p>No payment is due for these charges. Open this booking in JamJade to review the details.</p>
     @endif
-</td></tr></table></body></html>
+</td></tr></table>
+@if ($notice['is_demo'] ?? false)
+<p>Mock defense settlement. PayPal collected PHP {{ number_format($notice['provider_amount'], 2) }}.</p>
+@endif
+</body></html>

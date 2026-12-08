@@ -23,6 +23,9 @@ class PayPalCheckout extends Payment
         'payment_option',
         'amount',
         'currency',
+        'provider_amount',
+        'provider_environment',
+        'is_demo',
         'status',
         'approval_url',
         'paypal_response',
@@ -37,6 +40,8 @@ class PayPalCheckout extends Payment
     {
         return [
             'amount' => 'decimal:2',
+            'provider_amount' => 'decimal:2',
+            'is_demo' => 'boolean',
             'provider_response' => 'array',
             'completed_at' => 'datetime',
             'failed_at' => 'datetime',

@@ -12,7 +12,7 @@ import { TablePagination } from "@/components/common/tables/TablePagination";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/common/forms/DatePicker";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatPhilippinePeso } from "@/lib/formatters/currency";
@@ -319,12 +319,10 @@ export function ReportsAnalytics() {
             >
               <ChevronLeft className="size-4" />
             </Button>
-            <Input
-              type="date" aria-label="Report date" className="min-w-0 flex-1 bg-surface"
-              value={selection.date} min={earliestDate} max={today}
-              onChange={(event) => {
-                if (event.target.value && event.target.validity.valid) update({ date: event.target.value });
-              }}
+            <DatePicker
+              aria-label="Report date" className="min-w-0 flex-1 bg-surface"
+              value={selection.date} min={earliestDate} max={today} clearable={false}
+              onValueChange={(date) => { if (date) update({ date }); }}
             />
             <Button
               type="button" variant="outline" size="icon" aria-label="Next period"

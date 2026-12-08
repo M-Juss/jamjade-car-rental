@@ -762,7 +762,26 @@ export function VehicleFormDialog({
                     />
                     <FormFieldError message={errors.plate_number?.message} />
                   </div>
-                  <div className="relative pb-5 md:col-span-2">
+                  <div className="relative pb-5">
+                    <SelectWithLabel
+                      id="vehicle-type" label="Vehicle type" required
+                      value={selectedVehicleType} options={vehicleSelectOptions(configuration?.options.vehicle_type ?? [])}
+                      onValueChange={(value) => {
+                        if (bodyDiagramForVehicleType(value, selectedSeats) !== bodyDiagramForVehicleType(selectedVehicleType, selectedSeats)
+                          && (initialCondition.markers.length > 0 || initialCondition.signature_data)) {
+                          setPendingBodyChange({ field: "vehicle_type", value });
+                          return;
+                        }
+                        setValue("vehicle_type", value, { shouldValidate: true, shouldDirty: true });
+                      }}
+                      disabled={isSubmitting}
+                      labelClassName="text-xs font-semibold tracking-normal normal-case text-muted-foreground"
+                      triggerClassName="text-base sm:text-sm rounded-xl border-border bg-background"
+                    />
+                    <FormFieldError message={errors.vehicle_type?.message} />
+                  </div>
+
+                  <div className="relative pb-5">
                     <InputWithLabel
                       id="vehicle-price"
                       label="Price / Day (PHP)"
@@ -846,25 +865,6 @@ export function VehicleFormDialog({
                       {...register("color")}
                     />
                     <FormFieldError message={errors.color?.message} />
-                  </div>
-
-                  <div className="relative pb-5">
-                    <SelectWithLabel
-                      id="vehicle-type" label="Vehicle type" required
-                      value={selectedVehicleType} options={vehicleSelectOptions(configuration?.options.vehicle_type ?? [])}
-                      onValueChange={(value) => {
-                        if (bodyDiagramForVehicleType(value, selectedSeats) !== bodyDiagramForVehicleType(selectedVehicleType, selectedSeats)
-                          && (initialCondition.markers.length > 0 || initialCondition.signature_data)) {
-                          setPendingBodyChange({ field: "vehicle_type", value });
-                          return;
-                        }
-                        setValue("vehicle_type", value, { shouldValidate: true, shouldDirty: true });
-                      }}
-                      disabled={isSubmitting}
-                      labelClassName="text-xs font-semibold tracking-normal normal-case text-muted-foreground"
-                      triggerClassName="text-base sm:text-sm rounded-xl border-border bg-background"
-                    />
-                    <FormFieldError message={errors.vehicle_type?.message} />
                   </div>
 
                   <div className="relative pb-5">

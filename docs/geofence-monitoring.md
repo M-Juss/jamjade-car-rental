@@ -26,6 +26,12 @@ The defaults in `backend/config/telematics.php` require accuracy no worse than 5
 
 ## Website information and current limits
 
+The Fleet Monitoring detail sheet displays a reverse-geocoded address in place
+of the latest numeric coordinates, preserving its fix time and accuracy.
+This is presentation only: the original point still drives the map and zone
+checks. Provider activation, bounded lookup behavior and verification are owned
+by the [central fleet address section](telematics-master-plan.md#fleet-readable-latest-address--2026-12-07).
+
 Polygon point-count update — 2026-10-17: library and custom booking polygons require at least three boundary points and have no application-level maximum. Coordinate ranges, adjacent-point uniqueness, non-crossing edges, and nonzero area remain validated on the website and Laravel. All supplied points are preserved; there is no automatic simplification. Validation compares pairs of edges (quadratic work), while membership/boundary evaluation scans the edges (linear work per zone and location). Large polygons increase map-marker rendering, request sizes, storage, release snapshots, and processing time; server request-size, execution-time, and browser-memory limits still apply.
 
 Booking details and Fleet Monitoring show the latest 30 initial inside observations and confirmed crossings alongside the saved zone details. Enabled entry/exit directions create an in-app notification per confirmed crossing for the Customer and, on With Assigned Driver rentals, the current assigned Driver; disabled directions remain website activity only. Notifications use “Zone entered” or “Zone exited” with “Entered [saved zone name].” or “Exited [saved zone name].” and open that rental’s Activity tab. Overlapping zones generate independent records. Open ongoing booking details refresh periodically. Reports show persisted booking zones; defaults are saved at release. Zone/activity details are omitted from booking lists to keep that path lightweight. Notifications appear in each recipient's booking-filtered mobile Activity feed. Activity checks for new records every 15 seconds while focused; this is polling, with no email, phone push, or global staff notification bell.
@@ -69,3 +75,5 @@ Scoped PHP formatting passed. Physical timing on the Redmi remains unverified.
 Laravel records each reliable inside baseline as a distinct server-owned activity, including on a fresh sharing resume, and exposes it through booking and fleet resources. The existing website activity rows display “Inside” with the saved zone name and observation time. This is an observation, not an inferred entry; the saved alert flag controls participant notifications independently. Existing initial notifications are not backfilled into historical logs. The implementation is in `GeofenceMonitoringService`, `BookingResource`, `FleetRentalResource`, and the booking and fleet activity components. Physical GPS verification remains pending.
 
 Verification: the full backend suite passed 1,326 tests (8,548 assertions); the focused telematics, geofence, mobile location and fleet suites passed 101 tests (829 assertions), and the updated mobile location suite passed 35 tests (412 assertions). Web lint, TypeScript and production build passed. Formatting passed for the changed PHP files; repository-wide Pint reports an unrelated existing migration formatting issue. Browser layout and physical GPS checks were not performed.
+
+The website library table shows shape and boundary details in separate columns: circle radius in metres or polygon point count. Coordinates are available in the geofence details view.

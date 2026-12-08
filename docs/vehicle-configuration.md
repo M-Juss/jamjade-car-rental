@@ -60,3 +60,26 @@ Focused vehicle/configuration checks passed, including all eight sections,
 required new-vehicle types, legacy null values and retired-type preservation.
 Web/mobile lint and TypeScript and the Next.js production build passed in this
 increment. Hosted migration and physical mobile acceptance remain separate.
+
+## Vehicle management layout — 2026-12-06
+
+Configure Vehicles uses the same card treatment for all eight sections: two equal
+columns from the existing desktop/tablet breakpoint, including Equipment / Tools,
+and one column on phones. Add and Edit Vehicle place Vehicle type under Basic
+Information beside Price / Day; the six short basic fields occupy two desktop
+columns while Description spans the row. Phone fields stack in one column.
+Vehicle type remains available in Configure and Add/Edit forms, but is omitted
+from the read-only vehicle details view. Its stored value still selects the
+inspection SVG; hiding the field does not change that behavior.
+
+Sources: `VehicleConfigurationDialog.tsx`, `CreateVehicleDialog.tsx` and
+`EditVehicleForm.tsx` in the web vehicle feature/forms. Only layout/field placement
+changed; option loading, retained values, validation, services, permissions and
+the existing diagram-change confirmation remain unchanged.
+
+Verification: web lint, TypeScript and production build passed. The actual React
+components were checked with synthetic services at 1440 px and 390 px: equal
+configuration card widths, Equipment / Tools navigation, Basic Information field
+placement, stacked phone layouts without horizontal overflow, and required-field
+validation. Configuration loading, error and zero-option states were also checked.
+No hosted records were edited; authenticated production acceptance remains separate.

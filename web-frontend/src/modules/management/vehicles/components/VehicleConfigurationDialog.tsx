@@ -117,7 +117,7 @@ export function VehicleConfigurationDialog({ open, onOpenChange }: { open: boole
             {loading ? <p role="status" className="text-sm text-muted-foreground">Loading configuration...</p> : error ? <div role="alert" className="grid gap-3 text-sm text-destructive">{error}<Button variant="outline" onClick={() => { setLoading(true); void load().catch(() => setError("Unable to load configuration.")).finally(() => setLoading(false)); }}>Retry</Button></div> : !selected ? (
               <div className="grid gap-3 sm:grid-cols-2">{cards.map(({ key, title, icon: Icon }) => {
                 const count = options.filter((option) => option.section === key).length;
-                return <Card key={key} className={"gap-0 overflow-hidden py-0" + (key === "equipment" ? " md:col-span-2" : "")}>
+                return <Card key={key} className="gap-0 overflow-hidden py-0">
                   <CardContent className="p-0"><button type="button" onClick={() => setSelected(key)} className="flex min-h-24 w-full items-center gap-3 p-4 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                     <span className="flex shrink-0 items-center justify-center text-primary"><Icon size={18} /></span>
                     <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-foreground">{title}</span><span className="text-xs text-muted-foreground">{count} options</span></span>

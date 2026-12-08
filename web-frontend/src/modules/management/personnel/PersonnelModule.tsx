@@ -172,16 +172,17 @@ export function PersonnelPage() {
           <>
             <Table className={styles.table}>
               <colgroup>
-                <col style={{ width: "25%" }} />
+                <col style={{ width: "22%" }} />
                 <col style={{ width: "10%" }} />
                 <col />
-                <col style={{ width: "14%" }} />
                 <col style={{ width: "16%" }} />
+                <col style={{ width: "13%" }} />
+                <col style={{ width: "14%" }} />
                 <col style={{ width: "3rem" }} />
               </colgroup>
               <TableHeader>
                 <TableRow className="border-b border-border bg-background hover:bg-background">
-                  {["Personnel", "Role", "Contact", "Status", "Last login", "Actions"].map((heading) => (
+                  {["Personnel", "Role", "Email", "Contact number", "Status", "Last login", "Actions"].map((heading) => (
                     <TableHead key={heading}>{heading === "Actions" ? <span className="sr-only">Actions</span> : heading}</TableHead>
                   ))}
                 </TableRow>
@@ -193,9 +194,11 @@ export function PersonnelPage() {
                       <p className="font-semibold text-foreground">{personnel.name}</p>
                     </TableCell>
                     <TableCell data-label="Role" className={styles.roleCell}>{personnel.role.label}</TableCell>
-                    <TableCell data-label="Contact" className={styles.contactCell}>
-                      <p><span className="sr-only">Email: </span>{personnel.email}</p>
-                      <p className="mt-1 text-xs text-muted-foreground"><span className="sr-only">Contact number: </span>{personnel.phoneNumber || "No contact number"}</p>
+                    <TableCell data-label="Email" className={styles.emailCell}>
+                      <span className="sr-only">Email: </span>{personnel.email}
+                    </TableCell>
+                    <TableCell data-label="Contact number" className={styles.contactCell}>
+                      <span className="sr-only">Contact number: </span>{personnel.phoneNumber || "No contact number"}
                     </TableCell>
                     <TableCell data-label="Status" className={styles.statusCell}>
                       <Badge variant="outline" className={personnel.isActive && (isOwner || personnel.availableNow) ? "border-success-border bg-success-surface text-success" : "border-border bg-background text-muted-foreground"}>

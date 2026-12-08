@@ -52,6 +52,16 @@ the selected end date in `Asia/Manila`, then submits UTC ISO timestamps. A job m
 on the same date; past start dates and end times not after the start remain
 invalid. Availability and conflict checks still apply to the whole selected days.
 
+As of 2026-12-07, Schedule and Reschedule use the website's shared
+`DatePickerWithLabel` calendar instead of `MaintenanceScheduleDateField` and
+native browser popups. Existing `getMaintenanceScheduleDateLimits`, RHF/Zod
+range/conflict validation and date-to-UTC service mappings remain unchanged.
+The shared picker disables dates below the supplied minimum, including end
+dates before the selected start. A local browser check submitted a same-day
+range through the actual scheduling form to a mock service; see the
+[shared picker checks and deployment boundary](web-ui-refinement.md#shared-date-pickers--2026-12-07).
+
+
 The maintenance calendar consumes an internal vehicle-availability response that distinguishes booking and maintenance blocks and includes the authoritative Current Condition odometer. A whole calendar date is unavailable when any blocking booking or active maintenance occupies that date. A selected maintenance range cannot cross an unavailable date.
 
 The backend repeats the conflict check using the same rules:
@@ -103,3 +113,43 @@ The new snapshot must be the vehicle's current finalized condition, have an appr
 All maintenance routes require the existing Spatie `manage maintenance` permission. The maintenance-specific condition-verification endpoints use that same permission while reusing the existing condition request rules and inspection service.
 
 Activity events cover plan creation/update/delete/deactivation, scheduling, rescheduling, cancellation, start, completion-details pending verification, resulting-condition linking, and completion. Activity properties contain operational identifiers and timestamps, not cancellation text, internal notes, signatures, or other sensitive content.
+
+## Maintenance tab and plan actions — 2026-12-07
+
+The Scheduled & Active tab reuses the sidebar `PendingCountBadge` as an
+absolute upper-right corner badge. The main module uses the existing server
+summary total (`scheduled + inProgress`), independent of table search, status
+filters and pagination. The existing optional vehicle-scoped module uses its
+vehicle records. Zero hides the badge; failed refreshes show its unavailable
+state. The badge does not occupy space in the tab label.
+
+Successful plan/custom scheduling selects Scheduled & Active, resets the status
+filter and clears search before refreshing data. Validation failures and cancelled
+scheduling do not switch tabs. Maintenance Plans retains its separate column,
+now named Status. Plans with an associated Scheduled/In Progress record
+remain visible, but have no three-dot menu or empty mobile Actions field. Work
+actions remain in Scheduled & Active; ordinary plan actions return when the
+server no longer reports an active record. Owner/Staff plan permissions and the
+recurring plan lifecycle remain unchanged.
+
+During this check, the cancellation confirmation was found to close before its
+form submitted. `CancelMaintenanceDialog` now prevents Radix's immediate close
+and runs the existing React Hook Form validation/submission explicitly. It closes
+only after a successful request or an explicit Keep Schedule; failures retain
+the dialog for correction/retry. Server cancellation rules and API payloads are
+unchanged.
+
+Sources: `web-frontend/src/modules/management/maintenance/MaintenanceModule.tsx`,
+`components/MaintenanceTables.tsx`, shared `PendingCountBadge.tsx`, and
+`web-frontend/src/forms/maintenance/records/CancelMaintenanceDialog.tsx`.
+
+Verification: the actual React module/forms were exercised with synthetic
+services in desktop and 390 px layouts. Checks covered the absolute badge and
+search-independent total, renamed column, scheduled/in-progress plan menu
+hiding, successful scheduling navigation/filter reset/count refresh, successful
+cancellation/count decrease/restored plan menu, retained dialog after a simulated
+cancellation failure, Staff scheduling-only actions, zero count, load failure,
+and mobile stacking without horizontal overflow. Web lint, TypeScript,
+production build and `git diff --check` passed. No live maintenance was
+created/cancelled. Backend rules and mobile code are unchanged; hosted acceptance
+remains separate.

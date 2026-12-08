@@ -1,4 +1,4 @@
-/* Personnel groups identity and contact details within the shared table system. */
+/* Personnel keeps separate email/contact columns and stacks them on phones. */
 .table[data-slot="table"] td {
   padding: 1.125rem 0.75rem;
   vertical-align: top;
@@ -66,9 +66,14 @@
     color: var(--muted-foreground);
   }
 
-  .contactCell {
+  .emailCell {
     grid-column: 1 / -1;
     grid-row: 3;
+  }
+
+  .contactCell {
+    grid-column: 1 / -1;
+    grid-row: 4;
   }
 
   .statusCell {
@@ -79,7 +84,7 @@
 
   .table[data-slot="table"] .loginCell {
     grid-column: 1 / -1;
-    grid-row: 4;
+    grid-row: 5;
     padding-top: 0.25rem;
     font-size: 0.75rem;
   }

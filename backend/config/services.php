@@ -39,7 +39,9 @@ return [
         'mode' => env('PAYPAL_MODE', 'sandbox'),
         'client_id' => env('PAYPAL_CLIENT_ID'),
         'client_secret' => env('PAYPAL_CLIENT_SECRET'),
-        'base_url' => env('PAYPAL_BASE_URL', 'https://api-m.sandbox.paypal.com'),
+        'base_url' => env('PAYPAL_BASE_URL') ?: (env('PAYPAL_MODE', 'sandbox') === 'live'
+            ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com'),
+        'demo_settlement' => (bool) env('PAYPAL_DEMO_SETTLEMENT', false),
         'currency' => 'PHP',
         'return_url' => env('PAYPAL_RETURN_URL'),
         'cancel_url' => env('PAYPAL_CANCEL_URL'),

@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Modal, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { floatingTabBarContentPadding } from '@/constants/layout';
+import { floatingTabBarContentPadding, tabHeaderTopSpacing } from '@/constants/layout';
 import { themeColors } from '@/constants/theme';
 import type { MobileNotificationRecord } from '@/services/api';
 import { DrivingReportMessage } from './DrivingReportMessage';
@@ -324,7 +324,7 @@ export function NotificationFeed({
         contentInsetAdjustmentBehavior="never"
         showsVerticalScrollIndicator={false}
         contentContainerClassName="w-full max-w-[560px] self-center px-screen"
-        contentContainerStyle={{ paddingBottom: floatingTabBarContentPadding + insets.bottom, paddingTop: insets.top + 10 }}
+        contentContainerStyle={{ paddingBottom: floatingTabBarContentPadding + insets.bottom, paddingTop: insets.top + tabHeaderTopSpacing }}
         data={isLoading ? [] : notifications}
         keyExtractor={(notification) => notification.id}
         initialNumToRender={10}
