@@ -41,7 +41,7 @@ export function FilterSelect<T extends string>({
       height={height}
       prefix={
         prefixLabel ? (
-          <span className="mr-1 shrink-0 font-semibold text-muted-foreground">{prefixLabel}</span>
+          <span data-slot="filter-prefix" className="mr-1 shrink-0 font-semibold text-muted-foreground">{prefixLabel}</span>
         ) : undefined
       }
       triggerClassName={cn(

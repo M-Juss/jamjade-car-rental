@@ -1,6 +1,9 @@
 "use client";
 
+import { TableToolbar } from "@/components/common/tables/TableToolbar";
+
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
+import { ManagementPageActions } from "@/modules/management/shell/components/ManagementPageActions";
 
 import { ManagementTable as Table, ManagementTableCell as TableCell, TableCard } from "@/components/common/tables/ManagementTable";
 import { TablePagination } from "@/components/common/tables/TablePagination";
@@ -13,6 +16,7 @@ import { FilterSelect } from "@/components/common/forms/FilterSelect";
 import { SearchInput } from "@/components/common/forms/SearchInput";
 import { TableActionMenu } from "@/components/common/tables/TableActionMenu";
 import { KpiCard } from "@/components/common/data-display/KpiCard";
+import { KpiGrid } from "@/components/common/data-display/KpiGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
@@ -106,32 +110,39 @@ export function PersonnelPage() {
 
   return (
     <div className="min-h-screen space-y-5 bg-background p-4 md:p-6 lg:p-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <ManagementPageHeading title={isOwner ? "Personnel" : "Drivers"} description={isOwner ? "Manage personnel accounts and access." : "View Driver contacts and current service availability."} />
-        {isOwner && <Button onClick={() => setAccountDialog({ mode: "add" })} disabled={isLoading || Boolean(error) || !data}>
-          <Plus size={15} className="mr-2" />Add {categoryLabel}
-        </Button>}
-      </div>
+      <ManagementPageHeading
+        title={isOwner ? "Personnel" : "Drivers"}
+        description={isOwner ? "Manage personnel accounts and access." : "View Driver contacts and current service availability."}
+        actions={
+          isOwner && <ManagementPageActions label="Personnel actions" actions={[{
+            label: `Add ${categoryLabel}`, icon: <Plus size={15} className="mr-2" />,
+            onClick: () => setAccountDialog({ mode: "add" }), disabled: isLoading || Boolean(error) || !data,
+          }]} />
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <KpiGrid>
         {[
           { label: "Personnel", value: error ? "—" : summary?.total ?? "—", icon: Users },
           { label: "Active", value: error ? "—" : summary?.active ?? "—", icon: UserCheck },
           { label: "Staff", value: error ? "—" : summary?.staff ?? "—", icon: BriefcaseBusiness },
           { label: "Drivers", value: error ? "—" : summary?.drivers ?? "—", icon: Car },
         ].map((item) => <KpiCard key={item.label} {...item} />)}
-      </div>
+      </KpiGrid>
 
       <TableCard className="gap-0 rounded-2xl border border-border py-0 shadow-none ring-0" aria-label="Personnel accounts">
         <CardContent className="border-b border-border p-4">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <SearchInput
-              value={searchInput}
-              onValueChange={setSearchInput}
-              placeholder={`Search ${categoryLabel.toLowerCase()} accounts...`}
-              wrapperClassName="min-w-0 basis-full sm:basis-auto sm:flex-1"
-              className="h-11 rounded-lg bg-surface pl-9 text-base placeholder:text-muted-foreground sm:text-sm"
-            />
+          <TableToolbar
+            search={
+              <SearchInput
+                value={searchInput}
+                onValueChange={setSearchInput}
+                placeholder={`Search ${categoryLabel.toLowerCase()} accounts...`}
+                wrapperClassName="min-w-0 basis-full sm:basis-auto sm:flex-1"
+                className="h-11 rounded-lg bg-surface pl-9 text-base placeholder:text-muted-foreground sm:text-sm"
+              />
+            }
+          >
             <FilterSelect
               value={category}
               onValueChange={(value) => { setIsLoading(true); setError(null); setCategory(value); setPage(1); }}
@@ -151,7 +162,7 @@ export function PersonnelPage() {
               options={[{ value: "all", label: "All statuses" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]}
             />
             {hasFilters && <Button variant="ghost" onClick={clearFilters} className="h-11 text-sm text-muted-foreground"><X size={14} />Clear</Button>}
-          </div>
+          </TableToolbar>
         </CardContent>
 
         {isLoading ? (

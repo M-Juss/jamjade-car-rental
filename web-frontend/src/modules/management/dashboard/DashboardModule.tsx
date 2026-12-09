@@ -5,6 +5,7 @@ import { DashboardOperations } from "./DashboardOperations";
 import { DashboardSnapshot } from "./DashboardSnapshot";
 import { calendarDate, dashboardDateTime } from "./dashboard-format";
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
+import { ManagementPageActions } from "@/modules/management/shell/components/ManagementPageActions";
 
 import { usePathname } from "next/navigation";
 import { DashboardAttentionPanel } from "./DashboardAttentionPanel";
@@ -56,6 +57,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { KpiCard } from "@/components/common/data-display/KpiCard";
+import { KpiGrid } from "@/components/common/data-display/KpiGrid";
 import { formatPhilippinePeso } from "@/lib/formatters/currency";
 import { GENERIC_ERROR_MESSAGE } from "@/services/http";
 import {
@@ -272,15 +274,19 @@ export default function Dashboard() {
         } as CSSProperties
       }
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <ManagementPageHeading title="Dashboard" description="Manage rental schedules, daily operations, and outstanding actions." />
-        <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm" onClick={retry} disabled={isLoading}><RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} />Refresh</Button>
-        </div>
-      </div>
+      <ManagementPageHeading
+        title="Dashboard"
+        description="Manage rental schedules, daily operations, and outstanding actions."
+        actions={
+          <ManagementPageActions label="Dashboard actions" actions={[{
+            label: "Refresh", icon: <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} />,
+            onClick: retry, disabled: isLoading, variant: "outline", size: "sm",
+          }]} />
+        }
+      />
       {error && <div role="alert" className="flex items-center justify-between gap-4 rounded-xl border border-destructive-border bg-destructive-surface p-3 text-sm text-destructive"><span>Dashboard could not refresh. Displaying the last loaded information.</span><Button variant="outline" size="sm" onClick={retry}>Retry</Button></div>}
 
-      <div className="grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
+      <KpiGrid className="shrink-0">
         {kpis.map(({ label, value, icon }) => (
           <KpiCard
             key={label}
@@ -289,7 +295,7 @@ export default function Dashboard() {
             icon={icon}
           />
         ))}
-      </div>
+      </KpiGrid>
 
       <div className={`grid min-w-0 items-start gap-6 xl:items-stretch ${hasSnapshot ? "xl:grid-cols-[minmax(0,3fr)_minmax(240px,1fr)]" : ""}`}>
         <Card className="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface shadow-none">

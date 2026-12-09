@@ -44,7 +44,7 @@ export default function Home() {
                   errands, and weekend drives, with vehicles prepared for comfort,
                   safety, and easy booking.
                 </p>
-                <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <div className="mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
                   <RentNowButton />
                   <Button asChild variant="outline" className="min-h-12 min-w-32 px-6 text-sm font-semibold">
                     <a href="#showcase">View Fleet</a>

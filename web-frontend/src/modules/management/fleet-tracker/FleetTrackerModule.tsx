@@ -1,5 +1,7 @@
 "use client";
 
+import { TableToolbar } from "@/components/common/tables/TableToolbar";
+
 import { RentalDrivingEvents } from "./components/RentalDrivingEvents";
 
 import { useRef, useState } from "react";
@@ -18,6 +20,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
+import { ManagementPageActions } from "@/modules/management/shell/components/ManagementPageActions";
 import { formatReturnDateTime } from "@/services/booking/return-time";
 import type { FleetQuery } from "@/validations/fleet/schemas";
 import { FleetVehicleCard } from "./components/FleetVehicleCard";
@@ -51,21 +54,16 @@ export default function FleetTracker() {
 
   return (
     <div className="min-h-screen space-y-5 bg-background p-4 md:p-6 lg:p-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <ManagementPageHeading
-          title="Fleet Monitoring"
-          description="View ongoing rentals and their tracking status."
-        />
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => refresh()}
-          disabled={loading}
-        >
-          {loading ? <Loader2 className="animate-spin" /> : <RefreshCcw />}
-          Refresh
-        </Button>
-      </div>
+      <ManagementPageHeading
+        title="Fleet Monitoring"
+        description="View ongoing rentals and their tracking status."
+        actions={
+          <ManagementPageActions label="Fleet monitoring actions" actions={[{
+            label: "Refresh", icon: loading ? <Loader2 className="animate-spin" /> : <RefreshCcw />,
+            onClick: () => refresh(), disabled: loading, variant: "outline", size: "sm",
+          }]} />
+        }
+      />
 
       <section className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,1fr)]">
         <Card className="order-2 gap-0 rounded-2xl border border-border bg-surface py-0 shadow-none lg:sticky lg:top-4 lg:order-1">
@@ -108,13 +106,18 @@ export default function FleetTracker() {
                 {loading || error || !page ? "—" : page.totalOngoing} ongoing
               </Badge>
             </div>
-            <SearchInput
-              value={searchInput}
-              onValueChange={setSearchInput}
-              maxLength={160}
-              placeholder="Booking, customer, vehicle, plate"
-            />
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <TableToolbar
+              className="sm:flex-col sm:items-stretch"
+              filtersClassName="sm:grid sm:grid-cols-2"
+              search={
+                <SearchInput
+                  value={searchInput}
+                  onValueChange={setSearchInput}
+                  maxLength={160}
+                  placeholder="Booking, customer, vehicle, plate"
+                />
+              }
+            >
               <FilterSelect
                 prefixLabel="Tracking"
                 value={query.tracking_state ?? "all"}
@@ -153,7 +156,7 @@ export default function FleetTracker() {
                   })
                 }
               />
-            </div>
+            </TableToolbar>
             {hasFilters ? (
               <Button
                 variant="ghost"

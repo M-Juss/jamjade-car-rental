@@ -1,6 +1,9 @@
 "use client";
 
+import { TableToolbar } from "@/components/common/tables/TableToolbar";
+
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
+import { ManagementPageActions } from "@/modules/management/shell/components/ManagementPageActions";
 
 import { ManagementTable as Table, ManagementTableCell as TableCell, TableCard } from "@/components/common/tables/ManagementTable";
 import { TablePagination } from "@/components/common/tables/TablePagination";
@@ -14,7 +17,6 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -184,35 +186,37 @@ export default function Vehicle() {
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-5 bg-background min-h-screen">
       {/* ================= HEADER ================= */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <ManagementPageHeading title="Vehicles" description="Manage vehicle details, availability, and condition." />
-        <div className="flex w-full gap-2 sm:w-auto">
-        {canConfigure ? <Button type="button" variant="outline" className="h-10 flex-1 rounded-xl text-sm sm:flex-none" onClick={() => setConfigurationOpen(true)}><Settings2 size={15} />Configure</Button> : null}
-        {canCreate && <Button
-          onClick={() => setVehicleFormOpen(true)}
-          className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold h-10 px-4 shadow-none transition-all duration-200 flex-1 sm:flex-none"
-        >
-          <Plus size={15} className="mr-2" />
-          Add Vehicle
-        </Button>}
-        </div>
-      </div>
+      <ManagementPageHeading
+        title="Vehicles"
+        description="Manage vehicle details, availability, and condition."
+        actions={
+          canConfigure || canCreate ? <ManagementPageActions label="Vehicle actions" actions={[
+            ...(canConfigure ? [{ label: "Configure", icon: <Settings2 size={15} />, onClick: () => setConfigurationOpen(true), variant: "outline" as const }] : []),
+            ...(canCreate ? [{
+              label: "Add Vehicle", icon: <Plus size={15} />, onClick: () => setVehicleFormOpen(true),
+              className: "h-10 rounded-xl px-4 text-sm font-semibold text-primary-foreground shadow-none transition-all duration-200 hover:bg-primary-hover",
+            }] : []),
+          ]} /> : null
+        }
+      />
       {canConfigure ? <VehicleConfigurationDialog open={configurationOpen} onOpenChange={setConfigurationOpen} /> : null}
 
       {/* ================= TOOLBAR ================= */}
       <TableCard>
           <CardContent className="border-b border-border p-4">
-            <div className="flex flex-wrap gap-2.5 items-center">
-              <SearchInput
-                value={search}
-                onValueChange={(value) => {
-                  setSearch(value);
-                  setPage(1);
-                }}
-                placeholder="Search vehicles..."
-                wrapperClassName="min-w-[180px] flex-1"
-              />
-
+            <TableToolbar
+              search={
+                <SearchInput
+                  value={search}
+                  onValueChange={(value) => {
+                    setSearch(value);
+                    setPage(1);
+                  }}
+                  placeholder="Search vehicles..."
+                  wrapperClassName="min-w-[180px] flex-1"
+                />
+              }
+            >
               <FilterSelect
                 value={brandFilter}
                 placeholder="Brand"
@@ -224,7 +228,6 @@ export default function Vehicle() {
                   setPage(1);
                 }}
               />
-
               <FilterSelect
                 value={transmissionFilter}
                 placeholder="Transmission"
@@ -236,7 +239,6 @@ export default function Vehicle() {
                   setPage(1);
                 }}
               />
-
               <FilterSelect
                 value={statusFilter}
                 placeholder="Status"
@@ -248,7 +250,7 @@ export default function Vehicle() {
                   setPage(1);
                 }}
               />
-            </div>
+            </TableToolbar>
           </CardContent>
 
       {/* ================= VEHICLE TABLE ================= */}

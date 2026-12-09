@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Eye, Plus, ShieldOff } from "lucide-react";
 import { PersonnelAccountForm } from "@/forms/personnel/PersonnelAccountForm";
 import { SearchInput } from "@/components/common/forms/SearchInput";
+import { TableToolbar } from "@/components/common/tables/TableToolbar";
 import { TableActionMenu } from "@/components/common/tables/TableActionMenu";
 import { ManagementTable as Table, ManagementTableCell as TableCell, TableCard } from "@/components/common/tables/ManagementTable";
 import { TablePagination } from "@/components/common/tables/TablePagination";
@@ -54,7 +55,11 @@ export function AdminsPanel() {
   return <>
     <div className="flex justify-end"><Button onClick={() => setDialog({ mode: "add" })} disabled={!accounts || Boolean(error)}><Plus size={15} className="mr-2" />Add Admin</Button></div>
     <TableCard className="gap-0 rounded-2xl border border-border py-0 shadow-none ring-0" aria-label="Admin accounts">
-      <CardContent className="border-b border-border p-4"><SearchInput value={search} onValueChange={(value) => { setSearch(value); setPage(1); }} placeholder="Search admin accounts..." /></CardContent>
+      <CardContent className="border-b border-border p-4">
+        <TableToolbar search={
+          <SearchInput value={search} onValueChange={(value) => { setSearch(value); setPage(1); }} placeholder="Search admin accounts..." wrapperClassName="w-full" />
+        } />
+      </CardContent>
       {error ? <div role="alert" className="p-4 text-sm text-destructive"><p>{error}</p><Button variant="outline" onClick={() => setReload((value) => value + 1)}>Try Again</Button></div>
         : !accounts ? <p role="status" className="p-4">Loading admins</p>
         : !visible.length ? <p role="status" className="p-4">No admin accounts found.</p>

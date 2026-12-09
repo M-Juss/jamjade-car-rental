@@ -21,36 +21,49 @@ export function useRentalLocationMonitoring(bookingCode: string) {
   const [snapshot, setSnapshot] = useState<LocationMonitoringSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const request = useRef<AbortController | null>(null);
+  const request = useRef<{
+    bookingCode: string;
+    controller: AbortController;
+    result: Promise<LocationMonitoringSnapshot | null>;
+  } | null>(null);
   const focused = useRef(false);
-  const refresh = useCallback(async () => {
-    request.current?.abort();
+  const refresh = useCallback(() => {
+    // Handover refresh and the release Start check can run on the same mount.
+    // Share that read instead of aborting the check that owns the start request.
+    if (request.current?.bookingCode === bookingCode && !request.current.controller.signal.aborted) return request.current.result;
+    request.current?.controller.abort();
     const controller = new AbortController();
-    request.current = controller;
     const timeout = setTimeout(() => controller.abort(), 10_000);
     setLoading(true);
     setError(null);
-    try {
-      const current = await getLocationMonitoring(bookingCode, controller.signal);
-      if (request.current !== controller || !focused.current || controller.signal.aborted) return null;
-      setSnapshot(current);
-      if (current.canMonitor) locationMonitoring.connectionRestored(bookingCode);
-      return current;
-    } catch {
-      if (request.current === controller && focused.current) {
-        setSnapshot(null);
-        setError('Monitoring could not be checked. Check your connection and try again.');
+    const result = (async () => {
+      try {
+        const current = await getLocationMonitoring(bookingCode, controller.signal);
+        if (request.current?.controller !== controller || !focused.current || controller.signal.aborted) return null;
+        setSnapshot(current);
+        if (current.canMonitor) locationMonitoring.connectionRestored(bookingCode);
+        return current;
+      } catch {
+        if (request.current?.controller === controller && focused.current) {
+          setSnapshot(null);
+          setError('Monitoring could not be checked. Check your connection and try again.');
+        }
+        return null;
+      } finally {
+        clearTimeout(timeout);
+        if (request.current?.controller === controller) {
+          request.current = null;
+          if (focused.current) setLoading(false);
+        }
       }
-      return null;
-    } finally {
-      clearTimeout(timeout);
-      if (request.current === controller && focused.current) setLoading(false);
-    }
+    })();
+    request.current = { bookingCode, controller, result };
+    return result;
   }, [bookingCode]);
   useFocusEffect(useCallback(() => {
     focused.current = true;
     void refresh();
-    return () => { focused.current = false; request.current?.abort(); };
+    return () => { focused.current = false; request.current?.controller.abort(); };
   }, [refresh]));
 
   return { snapshot, loading, error, refresh, sharing: sharing.bookingCode === bookingCode ? sharing : null,

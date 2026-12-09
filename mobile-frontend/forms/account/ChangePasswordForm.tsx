@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { InputWithLabel } from '@/components/common/InputWithLabel';
 import { ProfileFormSheet } from '@/components/profile';
@@ -100,6 +100,9 @@ export function ChangePasswordForm({ visible, onClose }: { visible: boolean; onC
               />
             )}
           />
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: isSubmitting }} disabled={isSubmitting} onPress={() => { close(); router.push({ pathname: '/forgot-password', params: { from: 'profile' } }); }} className="min-h-11 items-end justify-center">
+            <Text className="font-sans text-[14px] font-semibold text-primary">Forgot password?</Text>
+          </Pressable>
           <Controller
             control={control}
             name="password"

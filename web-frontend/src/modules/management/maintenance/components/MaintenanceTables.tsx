@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import {
   ManagementTable as Table,
   ManagementTableCell as TableCell,
@@ -145,10 +147,12 @@ export function MaintenancePlansTable({
   onEdit,
   onDelete,
   paginationKey,
+  toolbar,
 }: {
   canManagePlans: boolean;
   plans: MaintenancePlan[];
   paginationKey: string;
+  toolbar?: ReactNode;
   onSchedule: (planId: string) => void;
   onEdit: (plan: MaintenancePlan) => void;
   onDelete: (plan: MaintenancePlan) => void;
@@ -157,6 +161,7 @@ export function MaintenancePlansTable({
   return (
     <>
       <TableCard>
+        {toolbar}
         <Table>
           <colgroup>
             <col style={{ width: "14%" }} />
@@ -307,9 +312,11 @@ export function ScheduledMaintenanceTable({
   onCancel,
   onCondition,
   paginationKey,
+  toolbar,
 }: {
   records: MaintenanceRecord[];
   paginationKey: string;
+  toolbar?: ReactNode;
   onView: (record: MaintenanceRecord) => void;
   onStart: (record: MaintenanceRecord) => void;
   onComplete: (record: MaintenanceRecord) => void;
@@ -321,6 +328,7 @@ export function ScheduledMaintenanceTable({
   return (
     <>
       <TableCard>
+        {toolbar}
         <Table>
           <colgroup>
             <col style={{ width: "18%" }} />
@@ -475,9 +483,11 @@ export function MaintenanceHistoryTable({
   onView,
   paginationKey,
   emptyMessage = "No completed or cancelled maintenance matches this view.",
+  toolbar,
 }: {
   records: MaintenanceRecord[];
   paginationKey: string;
+  toolbar?: ReactNode;
   onView: (record: MaintenanceRecord) => void;
   emptyMessage?: string;
 }) {
@@ -485,6 +495,7 @@ export function MaintenanceHistoryTable({
   return (
     <>
       <TableCard>
+        {toolbar}
         <Table>
           <colgroup>
             <col style={{ width: "18%" }} />

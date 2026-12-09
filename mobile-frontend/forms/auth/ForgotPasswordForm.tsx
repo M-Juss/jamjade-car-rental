@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, Text, TextInput, View } from 'react-native';
@@ -10,6 +10,7 @@ import { FormToast, useFormToast } from '@/forms/shared/FormToast';
 import { completePasswordReset, requestPasswordReset, verifyPasswordReset, type PasswordResetPending } from '@/services/api/auth.service';
 import { ApiError } from '@/services/http';
 import { passwordResetCodeSchema, passwordResetEmailSchema, passwordResetPasswordSchema } from '@/validation/auth/schemas';
+import { useAuth } from '@/providers/AuthProvider';
 import { useRetryCooldown } from '@/forms/shared/useRetryCooldown';
 
 type EmailValues = z.input<typeof passwordResetEmailSchema>;
@@ -18,6 +19,9 @@ type PasswordValues = z.input<typeof passwordResetPasswordSchema>;
 
 export function ForgotPasswordForm() {
   const router = useRouter();
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const fromProfile = from === 'profile';
+  const { signOut } = useAuth();
   const toast = useFormToast();
   const [stage, setStage] = useState<'email' | 'code' | 'password'>('email');
   const [pending, setPending] = useState<PasswordResetPending | null>(null);
@@ -33,7 +37,7 @@ export function ForgotPasswordForm() {
   const passwordForm = useForm<PasswordValues>({ resolver: zodResolver(passwordResetPasswordSchema), defaultValues: { password: '', confirmPassword: '' } });
 
   const back = () => {
-    if (stage === 'email') router.replace('/login');
+    if (stage === 'email') { if (fromProfile && router.canGoBack()) router.back(); else router.replace('/login'); }
     else { setStage('email'); setPending(null); setResetToken(''); codeForm.reset(); passwordForm.reset(); }
   };
   const showError = (error: unknown) => {
@@ -66,7 +70,7 @@ export function ForgotPasswordForm() {
     if (!pending || !resetToken || inFlight.current || completeCooldown.seconds > 0) return;
     inFlight.current = true;
     setBusy(true);
-    try { await completePasswordReset(pending.resetId, resetToken, values.password, values.confirmPassword); setResetToken(''); router.replace({ pathname: '/login', params: { passwordChanged: '1' } }); }
+    try { await completePasswordReset(pending.resetId, resetToken, values.password, values.confirmPassword); setResetToken(''); if (fromProfile) await signOut({ revokeRemoteToken: false }).catch(() => undefined); router.replace({ pathname: '/login', params: { passwordChanged: '1' } }); }
     catch (error) {
       completeCooldown.handleError(error);
       if (error instanceof ApiError && error.errors) {
@@ -81,7 +85,7 @@ export function ForgotPasswordForm() {
   const description = stage === 'email' ? 'Enter your email address to receive a verification code.' : stage === 'code' ? `If an eligible account exists, a code was sent to ${emailForm.getValues('email')}.` : 'Enter and confirm your new password.';
 
   return <>
-    <AuthScreenFrame mode="verification" title={title} description={description} onBack={back} backLabel="Back to sign in" disableBack={busy} hideFooter>
+    <AuthScreenFrame mode="verification" title={title} description={description} onBack={back} backLabel={fromProfile ? 'Back to profile' : 'Back to sign in'} disableBack={busy} hideFooter>
       <View className="gap-4">
         {stage === 'email' && <>
           <Controller control={emailForm.control} name="email" render={({field, fieldState}) => <InputWithLabel label="Email address" icon="mail-outline" autoCapitalize="none" autoComplete="email" autoCorrect={false} keyboardType="email-address" placeholder="you@example.com" required value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={fieldState.error?.message} disabled={busy} />} />

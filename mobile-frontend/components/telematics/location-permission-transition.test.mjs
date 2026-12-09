@@ -23,9 +23,14 @@ function harness(file, platform) {
         return [slots[index], next => { slots[index] = next; }];
       },
       useCallback: callback => callback,
+      useSyncExternalStore: (_subscribe, get) => get(),
       useEffect(callback) { if (!effectsMounted) cleanups.push(callback()); },
     },
-    '@react-navigation/native': { useFocusEffect(callback) { if (!effectsMounted) cleanups.push(callback()); } },
+    '@react-navigation/native': { useIsFocused: () => true, useFocusEffect(callback) { if (!effectsMounted) cleanups.push(callback()); } },
+    '@/lib/telematics/driver-release-start': {
+      subscribeDriverReleaseStart() {}, getDriverReleaseStart: () => null,
+      clearDriverReleaseStart() {}, takeDriverReleaseStart: () => false,
+    },
     'react-native': { AppState: app, Platform: { OS: platform }, View: 'View', Text: 'Text',
       Linking: { openSettings: async () => calls.push('settings') } },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 60, bottom: 34, left: 0, right: 0 }) },

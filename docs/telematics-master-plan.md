@@ -7363,6 +7363,40 @@ Sources: `mobile-frontend/lib/telematics/driver-release-start.ts`, `forms/bookin
 
 Verification: 25 focused module, workflow, controls and collector checks passed, including owner/booking isolation, expiry, one-time consumption, release/network gates, missing agreement, focus/eligibility/end guards, leaving during refresh, independent streams and preserving explicit Pause/Resume. Mobile lint and TypeScript passed. Android export passed and the signed iPhone Release build installed and launched on the connected iPhone. A new physical Driver release with actual GPS/motion delivery and Android device acceptance remain manual checks. No live booking was released or telemetry collection started by these development checks.
 
+#### Driver release refresh collision — 2026-12-09
+
+The automatic Start check in the child monitoring controls and the parent handover
+effect could request eligibility on the same mount. `useRentalLocationMonitoring`
+previously aborted every earlier read, so the parent cancelled the automatic
+check after its one-time release request had already been consumed. Telematics
+opened successfully but neither collector started.
+
+The hook now shares an in-flight read for the same booking. A later refresh after
+completion still makes a fresh request; a booking change or leaving the screen
+still aborts the old read. The existing release, eligibility, current consent,
+motion profile and native permission gates remain unchanged. No server or native
+contract changed.
+
+Sources: `mobile-frontend/hooks/telematics/useLocationMonitoring.ts` and its new
+`useLocationMonitoring.test.mjs`. The regression harness runs the actual hook and
+monitoring controls with child-before-parent mount effects. Before the fix it
+reproduced the cancelled release read (three requests instead of two); after the
+fix it starts once with GPS and supported motion requested. Additional checks
+cover concurrent reads, fresh later reads, retry after failure, changing bookings
+and leaving during startup. The existing permission-transition test harness now
+supplies the release-store/focus mocks needed by the current controls.
+
+Verification: all 30 release/store/form/controls/collector checks and all 16
+Android/iOS permission-transition checks passed. Mobile lint, TypeScript and
+Android production export passed. The full mobile run passed 594 of 596 checks;
+the two unchanged failures assert an old seven-image asset count (now 42) and
+four fixed research vehicle choices (now a configurable list with RC as the
+only built-in choice). The signed iPhone Release build also passed with the
+hosted API configuration. Installation is pending because the iPhone is
+disconnected. Physical Driver release with actual GPS and
+motion remains a manual acceptance check; development checks do not release a
+live booking or start actual collection.
+
 
 ### Fleet navigation count and address retries — 2026-12-08
 

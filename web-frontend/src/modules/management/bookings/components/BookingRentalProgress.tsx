@@ -31,8 +31,8 @@ export function BookingRentalProgress({ booking, onView }: {
         const previousDone = index > 0 && steps[index - 1].done && step.done;
         const nextDone = index < steps.length - 1 && step.done && steps[index + 1].done;
         return <li key={step.stage} className="relative flex min-w-0 flex-1 flex-col items-center gap-2 px-1 text-center">
-          {index > 0 ? <span aria-hidden="true" className={cn("absolute left-0 right-1/2 top-[22px] h-0.5", previousDone ? "bg-primary" : "bg-border")} /> : null}
-          {index < steps.length - 1 ? <span aria-hidden="true" className={cn("absolute left-1/2 right-0 top-[22px] h-0.5", nextDone ? "bg-primary" : "bg-border")} /> : null}
+          {index > 0 ? <span aria-hidden="true" className={cn("absolute left-0 right-[calc(50%_+_1.375rem)] top-[calc(1.375rem_-_1px)] h-0.5", previousDone ? "bg-primary" : "bg-border")} /> : null}
+          {index < steps.length - 1 ? <span aria-hidden="true" className={cn("absolute left-[calc(50%_+_1.375rem)] right-0 top-[calc(1.375rem_-_1px)] h-0.5", nextDone ? "bg-primary" : "bg-border")} /> : null}
           <Button
             ref={isCurrent ? currentButton : undefined}
             type="button" variant={step.done ? "default" : "outline"} size="icon"

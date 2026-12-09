@@ -9,6 +9,7 @@ import { getRentalDrivingEvents, type RentalDrivingEvents as DrivingEvents } fro
 import { getBookingDrivingAnalysis } from "@/services/booking";
 import { formatReturnDateTime } from "@/services/booking/return-time";
 import { KpiCard } from "@/components/common/data-display/KpiCard";
+import { KpiGrid } from "@/components/common/data-display/KpiGrid";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScoreCalculation } from "@/modules/management/driving-analysis/components/DrivingGradeDetails";
 import { DrivingRemarkBadge } from "@/modules/management/driving-analysis/components/DrivingRemarkBadge";
@@ -69,9 +70,9 @@ export function RentalDrivingEvents({ bookingCode, dataVersion, analysisBookingI
     ] as const;
     return <div className="space-y-5">
       {error ? <p role="alert" className="text-sm text-destructive">Driving analysis unavailable. <Button variant="link" onClick={() => setRefresh(value => value + 1)}>Retry</Button></p> : null}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <KpiGrid>
         {categories.map(category => <KpiCard key={category.key} label={category.label} icon={category.icon} value={data ? data.maneuvers[category.key] : "—"} />)}
-      </div>
+      </KpiGrid>
       <div className="grid min-w-0 gap-5 lg:grid-cols-2">
         <Card className="min-w-0"><CardContent className="flex flex-1 flex-col space-y-3">
           <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">Maneuver log{data && data.event_summary.detected + data.event_summary.needs_review > data.events.length ? <span className="ml-2 text-xs font-normal text-muted-foreground">Latest {data.events.length}</span> : null}</h2><Button variant="ghost" size="icon" className="size-8" aria-label="Refresh driving analysis" onClick={() => setRefresh(value => value + 1)}><RefreshCcw /></Button></div>

@@ -1,6 +1,9 @@
 "use client";
 
+import { TableToolbar } from "@/components/common/tables/TableToolbar";
+
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
+import { ManagementPageActions } from "@/modules/management/shell/components/ManagementPageActions";
 
 import { ManagementTable as Table, ManagementTableCell as TableCell, TableCard } from "@/components/common/tables/ManagementTable";
 import { TablePagination } from "@/components/common/tables/TablePagination";
@@ -11,6 +14,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Circle, Eye, Fence, Loader2, Map, Pencil, Plus, RotateCcw, SquareDashed, Trash2, XCircle } from "lucide-react";
 import { TableActionMenu, type TableActionMenuItem } from "@/components/common/tables/TableActionMenu";
 import { KpiCard } from "@/components/common/data-display/KpiCard";
+import { KpiGrid } from "@/components/common/data-display/KpiGrid";
 import { SearchInput } from "@/components/common/forms/SearchInput";
 import { FilterSelect } from "@/components/common/forms/FilterSelect";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -128,33 +132,39 @@ export function GeofenceLibraryModule() {
 
   return (
     <section className="min-h-screen space-y-5 bg-background p-4 md:p-6 lg:p-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <ManagementPageHeading
-          title="Geofence Library"
-          description="Manage default monitoring zones for self-drive rentals."
-        />
-        {canManage ? <Button type="button" onClick={openCreate}><Plus />Create Default Zone</Button> : null}
-      </div>
+      <ManagementPageHeading
+        title="Geofence Library"
+        description="Manage default monitoring zones for self-drive rentals."
+        actions={
+          canManage ? <ManagementPageActions label="Geofence actions" actions={[{
+            label: "Create Default Zone", icon: <Plus />, onClick: openCreate,
+          }]} /> : null
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+      <KpiGrid>
         {[
           { label: "Active zones", value: loading || error ? "—" : activeCount, icon: Map },
           { label: "Circle zones", value: loading || error ? "—" : circleCount, icon: Circle },
           { label: "Polygon zones", value: loading || error ? "—" : polygonCount, icon: SquareDashed },
         ].map((item) => <KpiCard key={item.label} {...item} />)}
-      </div>
+      </KpiGrid>
 
       {error ? <Card className="rounded-2xl border border-destructive-border bg-destructive-surface shadow-none"><CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-destructive">{error}</p><Button type="button" size="sm" variant="outline" onClick={() => void load()}>Try Again</Button></CardContent></Card> : null}
 
       <TableCard>
-        <CardContent className="border-b border-border p-4"><div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <SearchInput value={search} onValueChange={setSearch} placeholder="Search geofences..." wrapperClassName="min-w-[180px] flex-1" />
-          <FilterSelect value={filter} onValueChange={(value) => setFilter(value as Filter)} ariaLabel="Filter monitoring zones" className="sm:w-[180px]" options={[
-            { value: "all", label: "All Zones" },
-            { value: "active", label: "Active" },
-            { value: "inactive", label: "Inactive" },
-          ]} />
-        </div></CardContent>
+        <CardContent className="border-b border-border p-4">
+          <TableToolbar
+            search={
+              <SearchInput value={search} onValueChange={setSearch} placeholder="Search geofences..." wrapperClassName="min-w-[180px] flex-1" />
+            }
+          >
+            <FilterSelect value={filter} onValueChange={(value) => setFilter(value as Filter)} ariaLabel="Filter monitoring zones" className="sm:w-[180px]" options={[
+              { value: "all", label: "All Zones" },
+              { value: "active", label: "Active" },
+              { value: "inactive", label: "Inactive" },
+            ]} />
+          </TableToolbar></CardContent>
 
       {loading ? <div className="flex min-h-48 items-center justify-center text-sm text-muted-foreground"><Loader2 className="mr-2 size-4 animate-spin" />Loading geofences</div> : (
           <div className="min-w-0">

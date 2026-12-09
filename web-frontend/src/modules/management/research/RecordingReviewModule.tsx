@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Activity, ArrowLeft, Clock3, Database, Info, Radio, RotateCcw, ZoomIn } from "lucide-react";
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
 import { KpiCard } from "@/components/common/data-display/KpiCard";
+import { KpiGrid } from "@/components/common/data-display/KpiGrid";
 import { FilterSelect } from "@/components/common/forms/FilterSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -73,7 +74,7 @@ function RecordingWorkspace({ inspection }: { inspection: ResearchInspection }) 
       <div className="flex flex-wrap gap-2"><Badge variant="outline">Protocol v{inspection.protocol.version}</Badge>{trial.session.app_version === "synthetic-demo" && <Badge className="border-warning-border bg-warning-surface text-warning" variant="outline">Demo data</Badge>}</div>
     </header>
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><p className="font-semibold">{trial.session.name}</p><p className="text-xs text-muted-foreground">{formatReturnDateTime(trial.started_at)}</p></div>
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{metrics.map((metric) => <KpiCard key={metric.label} {...metric} />)}</div>
+    <KpiGrid>{metrics.map((metric) => <KpiCard key={metric.label} {...metric} />)}</KpiGrid>
     <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
       <Card className="min-w-0 rounded-2xl border border-border bg-surface shadow-none ring-0">
         <Tabs value={tab} onValueChange={setTab}>

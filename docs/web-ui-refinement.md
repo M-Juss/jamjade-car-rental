@@ -783,3 +783,196 @@ unused FileCheck warning; TypeScript, production build and diff checks passed.
 The landing page phone in `web-frontend/src/modules/marketing/DrivingInsights.tsx` pairs driving events, journey context and consent with short examples inside a slimmer frame. The illustration was checked on the local landing page.
 
 Public vehicle showcase cards place the compact name/price band below the image in normal flow. A two-column specifications grid keeps all four values visible. Source: `web-frontend/src/modules/marketing/CarShowcase.tsx`.
+
+## Driver's License submitted placement — 2026-12-09
+
+The verification detail card reuses its existing responsive definition-list grid.
+The second desktop row is now Address, DL Codes, Submitted, with one column per
+field. Submitted no longer occupies a separate row above the license fields;
+other document types and review metadata keep their existing presentation. Small
+screens retain one stacked column and long addresses wrap within their column.
+The change is display-only in
+`web-frontend/src/modules/management/verification/VerificationModule.tsx`; there
+are no form, validation, service or Laravel contract changes.
+
+Verification: lint completed with its existing unused `FileCheck` warning;
+TypeScript, production build and `git diff --check` passed. Browser checks of
+the exact rendered field grid with sample data confirmed aligned three-column
+rows at 1280 and 768 px, a single column at 390 px, and no horizontal overflow.
+The full authenticated page redirected to sign-in, so its complete dialog was
+not visually checked in this session. No customer data was used in the sample.
+
+## Drive Away heading — 2026-12-09
+
+At the user's request, the fifth public booking-guide card now supplies
+`["Drive Away"]` through its existing `titleLines` renderer in
+`web-frontend/src/lib/site-content.ts`, removing the explicit two-line split.
+The other card headings and descriptions are unchanged. Browser checks of the
+actual landing page confirmed one text line without heading overflow at 390 px
+and 1280 px. Web TypeScript and production build passed; lint completed with its
+existing unused `FileCheck` warning. No form or API contract changed.
+
+## Mobile hero action row — 2026-12-09
+
+The public landing hero's existing Rent Now and View Fleet controls now share
+one equal-width two-column row below `sm`, matching their existing side-by-side
+desktop treatment. `LandingPage.tsx` reuses the marketing section's grid pattern
+and the existing Button/RentNowButton styles, spacing, 48 px minimum height,
+focus states and actions. Browser checks of the actual page passed at 320,
+390 and 1280 px with both buttons on the same row and no horizontal overflow;
+Rent Now still opens its app-download dialog and View Fleet targets `#showcase`.
+Web TypeScript, production build and diff checks passed; lint completed with the
+existing unused `FileCheck` warning. No forms, schemas or API contracts changed.
+
+## Mobile menu collapse handle — 2026-12-09
+
+`SiteHeader.tsx` now places a centered 40 × 4 px solid handle below Login in the
+expanded mobile navigation, reusing the rounded line treatment in the marketing
+phone illustration and semantic colors. Its 44 px button target collapses the
+menu on tap or keyboard activation and returns focus to the menu toggle. The
+existing links and top close button remain available; no swipe gesture is claimed.
+Browser checks confirmed placement, no horizontal overflow and usable collapse
+at 320/390 px, keyboard focus restoration, and no handle on desktop. Web lint
+completed with the existing unused `FileCheck` warning; TypeScript, production
+build and diff checks passed. This is a navigation-only change with no forms or
+API contracts affected.
+
+## Management heading actions — 2026-12-09
+
+The shared `ManagementPageHeading` now owns a title/action row followed by a
+full-width justified description. Dashboard, Fleet Monitoring, Personnel,
+Geofence Library, Reports and Analytics, Vehicles and Maintenance pass their
+existing page actions through this slot, rather than placing buttons after a
+combined title/description block. Pages without header actions inherit only
+the description alignment. Embedded Vehicle Maintenance reuses the compact
+heading size. Data, loading/error content, authorization and callbacks remain
+with their existing modules; no Laravel, Zod, form or service contract changed.
+
+The current phone pattern puts every authorized header action in one compact
+three-dot menu through `ManagementPageActions`. Its visible 28 × 28 px outline
+trigger fits within the 32 px main title or 28 px compact title; an expanded
+44 px hit area preserves touch access without reserving extra layout space.
+The justified description retains its 4 px gap beneath the title. Existing
+labeled buttons remain visible from `sm` upward. The component reuses existing
+Button and Radix/shadcn dropdown primitives, including disabled menu items.
+
+Browser checks of the actual shared components in a temporary sample-only page
+confirmed no additional header height at 320/390 px, matching no-action baselines,
+and no horizontal overflow at 320, 390, 768 and 1280 px. Sample Refresh callbacks,
+pointer/keyboard dialog opening and disabled items were checked. Desktop exposes
+the original labeled actions. A source comparison verified all seven modules'
+callbacks and disabled conditions were preserved. The fixture was removed before
+production build. Authenticated module pages required sign-in, so full data-backed
+module flows remain a manual check; no real record was created or changed.
+
+Verification: web TypeScript, production build and `git diff --check` passed.
+Lint completed with the pre-existing unused `FileCheck` warning; the unused
+Vehicle Button import introduced by the header migration was removed.
+
+## Phone table search and filter rows — 2026-12-09
+
+`src/components/common/tables/TableToolbar.tsx` now provides the shared layout
+for table searches and filters. Below `sm`, search takes the complete first row;
+filter/status controls and optional Clear actions share one fitted row below it.
+The revised phone layout divides available width equally, removes horizontal
+scrolling and wraps complete selected labels; controls grow vertically as needed.
+Single filters fill their row. From `sm` upward, slot wrappers use `contents` to
+retain the existing inline/wrapping control widths. Fleet keeps its bounded
+search-plus-two-filter card arrangement; Reports fits date and period alongside
+each other, with previous/next controls beneath the date on phones.
+
+The shared source is used by Bookings/Booking History, Vehicles, Personnel,
+AdminsPanel, Self-Drive Verification, Maintenance's three tabs, Activity Log,
+Geofence Library, Driving Analysis, Research recordings, Fleet Monitoring and
+Reports. The existing search-only Admin table remains full-width. The web agent
+guide records the new shared toolbar pattern. SearchInput, FilterSelect, table
+records, authorization, paging, services and request validation are unchanged;
+this change does not introduce any Laravel/Zod or form contract differences.
+
+Verification: an AST comparison across the 12 affected modules confirmed all
+35 SearchInput/FilterSelect/DatePicker value, callback, options, disabled and
+other non-layout attributes are unchanged. Browser checks of actual shared
+components with sample data passed at 320, 390, 768 and 1280 px: full-width phone
+searches, filters below search on one row, readable default values, no page
+horizontal overflow, and retained desktop alignment. Filter selection, search,
+Clear and disabled controls worked, including keyboard activation of Clear.
+The fitted revision keeps all filters visible and its dropdowns within the viewport. A focused Reports check confirmed
+the phone date text fits. Temporary preview routes were removed before the final
+production build. Authenticated data-backed module pages still require manual
+review; no actual account, booking or research data was changed.
+
+Web TypeScript, production build and `git diff --check` passed. Lint completed
+with the existing unused `FileCheck` warning.
+
+## Balanced KPI rows — 2026-12-09
+
+All 12 modules rendering `KpiCard` now use the shared
+`src/components/common/data-display/KpiGrid.tsx`. The grid counts rendered cards,
+including conditional Dashboard revenue cards and data-driven Reports metrics.
+On phones, even totals use two columns, three cards occupy one three-column row,
+and five cards occupy a three-card first row plus two equal cards filling the
+second row. Below `xl`, the five-card arrangement uses six grid tracks with
+2-track/3-track spans, avoiding a lone final card. Larger standard groups use
+one row of 2/3/4/5 columns as applicable; Reports retains its existing wide-screen
+auto-fit layout. Existing labels, values, icons, order and permission rules are
+unchanged.
+
+The scan found Booking History's five-card 2+2+1 pattern; Verification and
+Geofence Library's three-card 2+1 pattern; the permission-dependent three-card
+Dashboard state; Technical Dashboard's single phone column; Research native
+recording review's single phone column; and Reports' count-independent layouts
+(including five-card Booking Activity and two/three-card Fleet metrics). Personnel,
+Maintenance, Driving Analysis, rental maneuver metrics and legacy recording
+review now share the same rule for their existing four-card groups. The web
+agent guide records KpiGrid as the canonical group renderer.
+
+Three-across groups below `sm` use the existing card surface, fonts and colors
+with 12 px content padding and the existing icon above the text. Even groups
+retain their existing content treatment. Grid rows use equal heights, and long
+values/labels wrap rather than being removed or truncated. No Laravel, service,
+validation, form, data aggregation or authorization contract changed.
+
+Verification: browser checks of the actual shared components with sample data
+at 320 and 390 px confirmed row counts of 2; 3; 2+2; 3+2; and 2+2+2 for totals
+2/3/4/5/6, with no clipped text or page overflow. The five-card second row fills
+the row with equal-width cards. Checks at 768 and 1280 px confirmed responsive
+spans, standard desktop icon placement and no page overflow. An AST comparison
+of all 12 card renderers confirmed their data props are unchanged. Temporary
+preview routes were removed before production build. Full authenticated module
+flows remain a manual check; no actual account or rental data was changed.
+
+Web TypeScript, production build and `git diff --check` passed. Lint completed
+with the existing unused `FileCheck` warning.
+
+
+## Fitted mobile filters without scrolling — 2026-12-09
+
+The operator requested that every table filter remain visible together. The
+shared TableToolbar now distributes phone filter controls equally across the
+available row, with no overflow scrolling or minimum intrinsic filter widths.
+Its scoped `TableToolbar.module.css` wraps complete labels, allows controls to
+grow vertically, uses the existing 14 px control text size and preserves a 44 px
+minimum height. Clear stays in the same row. Fleet's Tracking/Type prefixes are
+marked by FilterSelect and placed above their selected values within each fitted
+control. Larger-screen controls retain their existing appearance and layout.
+
+Reports fits its date and period controls side by side and places previous/next
+period buttons below the date on phones; its desktop arrangement is retained.
+Search remains full-width above the filter row. The shared source applies to
+all 12 migrated table modules, including Bookings and History. Form controls
+outside TableToolbar are unaffected by the fitted-label styling. The active web
+agent guide now requires fitted rows rather than horizontal scrolling.
+
+Verification: browser checks of actual shared controls with sample data at 320
+and 390 px confirmed all filters remain within their row, aligned horizontally,
+without internal or page horizontal overflow and without clipped selected text.
+Long selections, prefixed filters, Clear, disabled states and Reports controls
+were included. Dropdown selection and keyboard Clear worked, and the options
+popup remained within the viewport at a readable width. Checks at 768/1280 px
+confirmed no page overflow and standard larger-screen control styling. The 35
+search/filter/date control contracts remain unchanged in an AST comparison.
+The temporary preview was removed before production build; authenticated module
+flows remain a manual check. No real customer or rental data was changed.
+
+Web TypeScript, production build and `git diff --check` passed. Lint completed
+with the existing unused `FileCheck` warning.

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Menu, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const navLinks = [
   { href: "#home", label: "Home" },
@@ -15,6 +15,7 @@ const navLinks = [
 
 export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 bg-background">
@@ -55,6 +56,7 @@ export default function SiteHeader() {
         </nav>
 
         <button
+          ref={menuButton}
           type="button"
           aria-expanded={menuOpen}
           aria-controls="mobile-menu"
@@ -94,6 +96,19 @@ export default function SiteHeader() {
               </Link>
             </li>
           </ul>
+          <button
+            type="button"
+            aria-label="Collapse main menu"
+            aria-controls="mobile-menu"
+            aria-expanded={menuOpen}
+            onClick={() => {
+              setMenuOpen(false);
+              menuButton.current?.focus();
+            }}
+            className="mx-auto flex min-h-11 w-full items-center justify-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <span aria-hidden="true" className="h-1 w-10 rounded-full bg-muted-foreground/60" />
+          </button>
         </nav>
       )}
     </header>

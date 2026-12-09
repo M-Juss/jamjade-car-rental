@@ -1,5 +1,7 @@
 "use client";
 
+import { TableToolbar } from "@/components/common/tables/TableToolbar";
+
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
 
 import { ManagementTable as Table, ManagementTableCell as TableCell, TableCard } from "@/components/common/tables/ManagementTable";
@@ -32,6 +34,7 @@ import {
 import { TableActionMenu, type TableActionMenuItem } from "@/components/common/tables/TableActionMenu";
 import { TablePagination } from "@/components/common/tables/TablePagination";
 import { KpiCard } from "@/components/common/data-display/KpiCard";
+import { KpiGrid } from "@/components/common/data-display/KpiGrid";
 import { appToast } from "@/lib/toast";
 import { BookingDecisionDialog } from "@/forms/booking/BookingDecisionDialog";
 import { CancelBookingDialog } from "@/forms/booking/CancelBookingDialog";
@@ -270,19 +273,22 @@ function BookingsContent({ group = "booking" }: { group?: BookingGroup }) {
         </div>
       ) : null}
 
-      <div className={`grid grid-cols-2 gap-3 ${group === "history" ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
+      <KpiGrid>
         {summaryCards.map(({ label, value, icon }) => <KpiCard key={label} label={label} value={isLoading ? "—" : value} icon={icon} />)}
-      </div>
+      </KpiGrid>
 
       <TableCard>
           <CardContent className="border-b border-border p-4">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <SearchInput
-                value={searchInput}
-                onValueChange={setSearchInput}
-                placeholder={group === "history" ? "Search history..." : "Search bookings..."}
-                wrapperClassName="min-w-[180px] flex-1"
-              />
+            <TableToolbar
+              search={
+                <SearchInput
+                  value={searchInput}
+                  onValueChange={setSearchInput}
+                  placeholder={group === "history" ? "Search history..." : "Search bookings..."}
+                  wrapperClassName="min-w-[180px] flex-1"
+                />
+              }
+            >
               <FilterSelect
                 value={statusFilter}
                 onValueChange={(value) => { setIsLoading(true); setError(null); setPage(1); setStatusFilter(value); }}
@@ -325,7 +331,7 @@ function BookingsContent({ group = "booking" }: { group?: BookingGroup }) {
                   { value: "refunded", label: "Refunded" },
                 ]}
               />
-            </div>
+            </TableToolbar>
           </CardContent>
           {/* Card layout on small screens; the table takes over from md */}
           <div className="grid divide-y divide-border md:hidden">

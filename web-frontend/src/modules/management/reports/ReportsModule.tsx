@@ -1,10 +1,13 @@
 "use client";
 
+import { TableToolbar } from "@/components/common/tables/TableToolbar";
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BarChart3, ChevronLeft, ChevronRight, Clock3, Download, Loader2, PhilippinePeso } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { KpiCard } from "@/components/common/data-display/KpiCard";
+import { KpiGrid } from "@/components/common/data-display/KpiGrid";
 import { FilterSelect } from "@/components/common/forms/FilterSelect";
 import { SearchInput } from "@/components/common/forms/SearchInput";
 import { ManagementTable, ManagementTableCell, TableCard } from "@/components/common/tables/ManagementTable";
@@ -18,6 +21,7 @@ import { TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/tab
 import { formatPhilippinePeso } from "@/lib/formatters/currency";
 import { appToast } from "@/lib/toast";
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
+import { ManagementPageActions } from "@/modules/management/shell/components/ManagementPageActions";
 import { useManagementSession } from "@/modules/management/shell/context/ManagementSessionProvider";
 import { CustomerFeedbackDialog } from "./components/CustomerFeedbackDialog";
 import { OperatorsNeedingAttention } from "./components/OperatorsNeedingAttention";
@@ -294,25 +298,34 @@ export function ReportsAnalytics() {
 
   return (
     <div className="min-w-0 space-y-5 bg-background p-4 md:p-6 lg:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <ManagementPageHeading title="Reports and Analytics" description={calendarDate.formatRange(rangeStart, rangeEnd)} />
-        <Button type="button" variant="outline" onClick={exportCsv} disabled={!data || searchPending || exporting}>
-          {exporting ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-          {exporting ? "Downloading..." : "Download CSV"}
-        </Button>
-      </div>
+      <ManagementPageHeading
+        title="Reports and Analytics"
+        description={calendarDate.formatRange(rangeStart, rangeEnd)}
+        actions={
+          <ManagementPageActions label="Report actions" actions={[{
+            label: exporting ? "Downloading..." : "Download CSV",
+            icon: exporting ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />,
+            onClick: exportCsv, disabled: !data || searchPending || exporting, variant: "outline",
+          }]} />
+        }
+      />
 
-      <div className="grid items-center gap-2 lg:grid-cols-[minmax(0,3fr)_minmax(22rem,1fr)]">
-        <SearchInput
-          value={searchInput}
-          onValueChange={setSearchInput}
-          placeholder="Search reports..."
-          aria-label="Search reports by booking code, customer, or vehicle"
-          maxLength={160}
-          wrapperClassName="w-full"
-        />
-        <div className="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap">
-          <div className="flex min-w-0 flex-[1_1_14rem] items-center gap-1">
+      <TableToolbar
+        className="sm:grid sm:items-center sm:gap-2 lg:grid-cols-[minmax(0,3fr)_minmax(22rem,1fr)]"
+        filtersClassName="sm:block"
+        search={
+          <SearchInput
+            value={searchInput}
+            onValueChange={setSearchInput}
+            placeholder="Search reports..."
+            aria-label="Search reports by booking code, customer, or vehicle"
+            maxLength={160}
+            wrapperClassName="w-full"
+          />
+        }
+      >
+        <div className="grid min-w-0 grid-cols-1 items-start gap-2 sm:flex sm:items-center">
+          <div className="flex min-w-0 items-center gap-1 sm:min-w-56 sm:flex-[1_1_14rem]">
             <Button
               type="button" variant="outline" size="icon" aria-label="Previous period"
               disabled={previous < earliestDate} onClick={() => update({ date: previous })}
@@ -335,14 +348,17 @@ export function ReportsAnalytics() {
             value={selection.period}
             onValueChange={(period) => update({ period })}
             ariaLabel="Report period"
-            className="min-w-0 flex-[1_1_7rem]"
+            className="min-w-0 sm:min-w-28 sm:flex-[1_1_7rem]"
             options={periods}
           />
         </div>
-      </div>
+      </TableToolbar>
 
       <Tabs value={selection.section} onValueChange={(section) => update({ section: section as ReportSection })} className="gap-4">
-        <TabsList aria-label="Report sections">
+        <div className="sm:hidden">
+          <FilterSelect<ReportSection> value={selection.section} options={visibleSections} onValueChange={(section) => update({ section })} ariaLabel="Report section" prefixLabel="Report:" />
+        </div>
+        <TabsList aria-label="Report sections" className="hidden sm:flex">
           {visibleSections.map(({ value, label }) => <TabsTrigger key={value} value={value}>{label}</TabsTrigger>)}
         </TabsList>
         <TabsContent value={selection.section} className="space-y-4">
@@ -359,11 +375,11 @@ export function ReportsAnalytics() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-[repeat(auto-fit,minmax(160px,1fr))]">
+              <KpiGrid className="xl:grid-cols-[repeat(auto-fit,minmax(160px,1fr))]">
                 {data.metrics.map((metric) => (
                   <KpiCard key={metric.label} label={metric.label} value={formatValue(metric.value, metric.format)} icon={metricIcons[metric.format]} />
                 ))}
-              </div>
+              </KpiGrid>
               {charts.length > 0 && (
                 <div className={charts.length > 1 ? "grid gap-4 xl:grid-cols-2" : "grid gap-4"}>
                   {charts.map((chart) => <ReportChartCard key={chart.title} chart={chart} />)}

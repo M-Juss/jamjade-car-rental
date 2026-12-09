@@ -1,5 +1,7 @@
 "use client";
 
+import { TableToolbar } from "@/components/common/tables/TableToolbar";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -79,13 +81,16 @@ export function NativeRecordings({ revision }: { revision: number }) {
   return (
     <TableCard aria-label="Research recordings">
       <CardContent className="border-b border-border p-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <SearchInput
-            value={search}
-            onValueChange={value => { setSearch(value.slice(0, 100)); setPage(1); }}
-            placeholder="Search recording or surface..."
-            wrapperClassName="min-w-0 basis-full sm:flex-1 sm:basis-56"
-          />
+        <TableToolbar
+          search={
+            <SearchInput
+              value={search}
+              onValueChange={value => { setSearch(value.slice(0, 100)); setPage(1); }}
+              placeholder="Search recording or surface..."
+              wrapperClassName="min-w-0 basis-full sm:flex-1 sm:basis-56"
+            />
+          }
+        >
           <FilterSelect
             value={groupId}
             onValueChange={changeGroup}
@@ -106,7 +111,7 @@ export function NativeRecordings({ revision }: { revision: number }) {
             }))]}
           />
           {hasFilters && <Button type="button" variant="ghost" className="h-11 text-sm text-muted-foreground" onClick={clearFilters}>Clear</Button>}
-        </div>
+        </TableToolbar>
       </CardContent>
       {loading || error || !result?.recordings.length ? (
         <ResearchState className="rounded-none border-0" loading={loading} error={error} filtered={hasFilters} onRetry={() => setRetry(v => v + 1)} />

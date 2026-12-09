@@ -373,7 +373,7 @@ without recipient or code and do not disclose account existence to the client.
 These routes do not alter registration or web sign-in. Sources:
 `MobilePasswordResetService`, the Auth Form Requests and controller,
 `MobilePasswordResetMail`, and mobile `ForgotPasswordForm` and auth service.
-Real SMTP delivery and a full Android recovery flow still require device checks.
+The Customer profile Change password sheet also links to the same recovery screen; cancelling returns to the profile, and completing a reset clears the local session before sign-in. The existing Customer-only eligibility and recovery contracts remain unchanged. Sources include `forms/account/ChangePasswordForm.tsx` and `forms/auth/ForgotPasswordForm.tsx`. Real SMTP delivery and full Android recovery from both entry points still require device checks.
 
 New Customer registration requires a six-digit email code before creating an
 account. This prevents an unverified registration from obtaining a mobile token

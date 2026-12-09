@@ -1,6 +1,9 @@
 "use client";
 
+import { TableToolbar } from "@/components/common/tables/TableToolbar";
+
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
+import { ManagementPageActions } from "@/modules/management/shell/components/ManagementPageActions";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -28,6 +31,7 @@ import { FilterSelect } from "@/components/common/forms/FilterSelect";
 import { SearchInput } from "@/components/common/forms/SearchInput";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { KpiCard } from "@/components/common/data-display/KpiCard";
+import { KpiGrid } from "@/components/common/data-display/KpiGrid";
 import { PendingCountBadge } from "@/components/common/PendingCountBadge";
 import { CancelMaintenanceDialog } from "@/forms/maintenance/records/CancelMaintenanceDialog";
 import { MaintenanceLifecycleDialog } from "@/forms/maintenance/records/MaintenanceLifecycleDialog";
@@ -295,6 +299,29 @@ export function MaintenanceModule({
     );
   }
 
+  const tableToolbar = (
+    <CardContent className="border-b border-border p-4">
+      <TableToolbar
+        search={
+          <SearchInput
+            value={search}
+            onValueChange={setSearch}
+            placeholder="Search maintenance..."
+            wrapperClassName="min-w-[180px] flex-1"
+          />
+        }
+      >
+        <FilterSelect
+          value={statusFilter}
+          onValueChange={setStatusFilter}
+          ariaLabel="Filter maintenance records by status"
+          className="sm:w-[170px]"
+          options={statusOptions.map(([value, label]) => ({ value, label }))}
+        />
+      </TableToolbar>
+    </CardContent>
+  );
+
   return (
     <section
       className={
@@ -303,40 +330,20 @@ export function MaintenanceModule({
           : "min-h-screen space-y-5 bg-background p-4 md:p-6 lg:p-8"
       }
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {compact ? (
-          <div>
-            <h1 className="text-lg font-semibold text-foreground">
-              Vehicle Maintenance
-            </h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Manage maintenance plans, scheduled work, and service history.
-            </p>
-          </div>
-        ) : (
-          <ManagementPageHeading
-            title="Maintenance"
-            description="Manage maintenance plans, scheduled work, and service history."
-          />
-        )}
-        <div className="flex flex-col gap-2 sm:flex-row">
-          {canManagePlans && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setEditingPlan(undefined);
-                setPlanOpen(true);
-              }}
-            >
-              <Settings /> Add Plan
-            </Button>
-          )}
-          <Button type="button" onClick={() => openSchedule()}>
-            <Plus /> Custom Maintenance
-          </Button>
-        </div>
-      </div>
+      <ManagementPageHeading
+        title={compact ? "Vehicle Maintenance" : "Maintenance"}
+        size={compact ? "compact" : "default"}
+        description="Manage maintenance plans, scheduled work, and service history."
+        actions={
+          <ManagementPageActions label="Maintenance actions" actions={[
+            ...(canManagePlans ? [{
+              label: "Add Plan", icon: <Settings />, variant: "outline" as const,
+              onClick: () => { setEditingPlan(undefined); setPlanOpen(true); },
+            }] : []),
+            { label: "Custom Maintenance", icon: <Plus />, onClick: () => openSchedule() },
+          ]} />
+        }
+      />
 
       {error ? (
         <Card className="rounded-2xl border border-destructive-border bg-destructive-surface shadow-none">
@@ -357,7 +364,7 @@ export function MaintenanceModule({
         </Card>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <KpiGrid>
         {summaryItems.map(({ label, value }, index) => {
           const icons = [Clock3, AlertCircle, CalendarClock, Wrench] as const;
           return (
@@ -369,7 +376,7 @@ export function MaintenanceModule({
             />
           );
         })}
-      </div>
+      </KpiGrid>
 
       <Tabs
         value={tab}
@@ -387,29 +394,11 @@ export function MaintenanceModule({
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
 
-        <div className="py-3">
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <SearchInput
-              value={search}
-              onValueChange={setSearch}
-              placeholder="Search maintenance..."
-              wrapperClassName="min-w-[180px] flex-1"
-            />
-            <FilterSelect
-              value={statusFilter}
-              onValueChange={setStatusFilter}
-              ariaLabel="Filter maintenance records by status"
-              className="sm:w-[170px]"
-              options={statusOptions.map(([value, label]) => ({
-                value,
-                label,
-              }))}
-            />
-          </div>
-        </div>
+
 
         <TabsContent value="plans">
           <MaintenancePlansTable
+            toolbar={tableToolbar}
             canManagePlans={canManagePlans}
             paginationKey={`${search}|${statusFilter}`}
             plans={filteredPlans}
@@ -423,6 +412,7 @@ export function MaintenanceModule({
         </TabsContent>
         <TabsContent value="active">
           <ScheduledMaintenanceTable
+            toolbar={tableToolbar}
             paginationKey={`${search}|${statusFilter}`}
             records={filteredActive}
             onView={setDetailsRecord}
@@ -435,6 +425,7 @@ export function MaintenanceModule({
         </TabsContent>
         <TabsContent value="history">
           <MaintenanceHistoryTable
+            toolbar={tableToolbar}
             paginationKey={`${search}|${statusFilter}`}
             records={filteredHistory}
             onView={setDetailsRecord}

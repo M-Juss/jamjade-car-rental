@@ -1,5 +1,7 @@
 "use client";
 
+import { TableToolbar } from "@/components/common/tables/TableToolbar";
+
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
 import { useManagementSession } from "@/modules/management/shell/context/ManagementSessionProvider";
 
@@ -54,6 +56,7 @@ import { SearchInput } from "@/components/common/forms/SearchInput";
 import { TableActionMenu } from "@/components/common/tables/TableActionMenu";
 import { TablePagination } from "@/components/common/tables/TablePagination";
 import { KpiCard } from "@/components/common/data-display/KpiCard";
+import { KpiGrid } from "@/components/common/data-display/KpiGrid";
 import { appToast } from "@/lib/toast";
 import { RejectDocumentDialog } from "@/forms/verification/RejectDocumentDialog";
 import {
@@ -253,7 +256,7 @@ export default function SelfDriveVerificationModule() {
           description="Review customer documents for self-drive approval."
         />
 
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+        <KpiGrid>
           {[
             {
               label: "Customers",
@@ -273,45 +276,50 @@ export default function SelfDriveVerificationModule() {
           ].map((item) => (
             <KpiCard key={item.label} {...item} />
           ))}
-        </div>
+        </KpiGrid>
 
         <TableCard>
-          <CardContent className="flex flex-wrap items-center gap-2.5 border-b border-border p-4">
-            <SearchInput
-              value={searchInput}
-              onValueChange={setSearchInput}
-              placeholder="Search customer name, email, or phone number..."
-              wrapperClassName="min-w-[220px] flex-1"
-            />
-            <FilterSelect
-              value={statusFilter}
-              onValueChange={(value) => {
-                setIsLoading(true);
-                setLoadError(false);
-                setStatusFilter(value);
-                setPage(1);
-              }}
-              ariaLabel="Filter customers by review status"
-              className="sm:w-[210px]"
-              options={[
-                { value: "all", label: "All statuses" },
-                { value: "eligible", label: reviewStatus.eligible.label },
-                {
-                  value: "no_documents",
-                  label: reviewStatus.documents_required.label,
-                },
-                {
-                  value: "pending_review",
-                  label: reviewStatus.pending_review.label,
-                },
-                {
-                  value: "rejected",
-                  label: reviewStatus.needs_correction.label,
-                },
-                { value: "incomplete", label: incompleteStatus.label },
-              ]}
-            />
-          </CardContent>
+          <CardContent className="border-b border-border p-4">
+            <TableToolbar
+              search={
+                <SearchInput
+                  value={searchInput}
+                  onValueChange={setSearchInput}
+                  placeholder="Search customer name, email, or phone number..."
+                  wrapperClassName="min-w-[220px] flex-1"
+                />
+              }
+            >
+              <FilterSelect
+                value={statusFilter}
+                onValueChange={(value) => {
+                  setIsLoading(true);
+                  setLoadError(false);
+                  setStatusFilter(value);
+                  setPage(1);
+                }}
+                ariaLabel="Filter customers by review status"
+                className="sm:w-[210px]"
+                options={[
+                  { value: "all", label: "All statuses" },
+                  { value: "eligible", label: reviewStatus.eligible.label },
+                  {
+                    value: "no_documents",
+                    label: reviewStatus.documents_required.label,
+                  },
+                  {
+                    value: "pending_review",
+                    label: reviewStatus.pending_review.label,
+                  },
+                  {
+                    value: "rejected",
+                    label: reviewStatus.needs_correction.label,
+                  },
+                  { value: "incomplete", label: incompleteStatus.label },
+                ]}
+              />
+            </TableToolbar>
+</CardContent>
           <div className="grid divide-y divide-border md:hidden">
             {isLoading ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
@@ -636,16 +644,16 @@ export default function SelfDriveVerificationModule() {
                             <Badge variant="outline">Missing</Badge>
                           )}
                         </div>
-                        {document ? (
+                        {document ? (type !== "drivers_license" || document.reviewedBy || document.rejectionComment) && (
                           <dl className="grid grid-cols-1 gap-x-5 gap-y-2 text-xs sm:grid-cols-3">
-                            <div>
+                            {type !== "drivers_license" && <div>
                               <dt className="text-muted-foreground">
                                 Submitted
                               </dt>
                               <dd className="mt-1 text-foreground">
                                 {formatDate(document.submittedAt)}
                               </dd>
-                            </div>
+                            </div>}
                             {type !== "drivers_license" &&
                               document.documentNumber && (
                                 <div>
@@ -720,10 +728,11 @@ export default function SelfDriveVerificationModule() {
                                 ],
                                 ["Address", document.licenseAddress],
                                 ["DL Codes", document.dlCodes],
+                                ["Submitted", formatDate(document.submittedAt)],
                               ].map(([label, value]) => (
                                 <div
                                   key={label}
-                                  className={`min-w-0 ${label === "Address" ? "sm:col-span-2" : ""}`}
+                                  className="min-w-0"
                                 >
                                   <dt className="text-muted-foreground">
                                     {label}

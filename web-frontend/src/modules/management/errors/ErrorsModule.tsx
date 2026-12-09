@@ -1,5 +1,7 @@
 "use client";
 
+import { TableToolbar } from "@/components/common/tables/TableToolbar";
+
 import { useManagementSession } from "@/modules/management/shell/context/ManagementSessionProvider";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -61,12 +63,15 @@ export function ErrorsModule() {
       <ManagementPageHeading title="Activity Log" description={isTechnical ? "Review your research uploads and sign-in activity." : "Review business actions and their results."} />
       <TableCard className="gap-0 py-0 shadow-none" aria-label="Activity log">
         <CardContent className="border-b border-border p-4">
-          <div className="flex flex-wrap gap-2.5">
-            <SearchInput value={searchInput} onValueChange={setSearchInput} placeholder="Search person or action" wrapperClassName="min-w-0 basis-full lg:basis-auto lg:flex-1" />
+          <TableToolbar
+            search={
+              <SearchInput value={searchInput} onValueChange={setSearchInput} placeholder="Search person or action" wrapperClassName="min-w-0 basis-full lg:basis-auto lg:flex-1" />
+            }
+          >
             <FilterSelect value={filters.module} onValueChange={value => changeFilter("module", value)} ariaLabel="Filter by module" className="w-full sm:w-44" options={[{ value: "all", label: "All modules" }, ...modules.map(value => ({ value, label: label(value) }))]} />
             <FilterSelect value={filters.action} onValueChange={value => changeFilter("action", value)} ariaLabel="Filter by action" className="w-full sm:w-40" options={[{ value: "all", label: "All actions" }, ...actions.map(value => ({ value, label: label(value) }))]} />
             <FilterSelect value={filters.status} onValueChange={value => changeFilter("status", value)} ariaLabel="Filter by status" className="w-full sm:w-40" options={[{ value: "all", label: "All statuses" }, { value: "success", label: "Success" }, { value: "failed", label: "Failed" }]} />
-          </div>
+          </TableToolbar>
         </CardContent>
         {error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-destructive"><span>{error}</span><Button variant="outline" onClick={() => { setError(""); setLoading(true); refresh(); }}>Try again</Button></div>
           : loading ? <div role="status" className="flex min-h-48 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 size={16} className="animate-spin" />Loading activity log</div>

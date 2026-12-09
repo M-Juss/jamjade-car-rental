@@ -25,7 +25,7 @@ export const bookingSteps = [
   },
   {
     number: 5,
-    titleLines: ["Drive", "Away"],
+    titleLines: ["Drive Away"],
     description:
       "Pick up your confirmed vehicle and follow the agreed rental schedule.",
   },

@@ -1,10 +1,13 @@
 "use client";
 
+import { TableToolbar } from "@/components/common/tables/TableToolbar";
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ClipboardCheck, Users, Gauge, Activity, Eye, X } from "lucide-react";
 import { KpiCard } from "@/components/common/data-display/KpiCard";
+import { KpiGrid } from "@/components/common/data-display/KpiGrid";
 import { FilterSelect } from "@/components/common/forms/FilterSelect";
 import { SearchInput } from "@/components/common/forms/SearchInput";
 import { TablePagination } from "@/components/common/tables/TablePagination";
@@ -127,7 +130,7 @@ export function DrivingAnalysisOverview({ portal }: { portal: string }) {
   const total = view === "operators" ? operators.length : bookings.length;
 
   return <div className="space-y-5">
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{kpis.map(item => <KpiCard key={item.label} {...item} />)}</div>
+    <KpiGrid>{kpis.map(item => <KpiCard key={item.label} {...item} />)}</KpiGrid>
     <Tabs value={view} onValueChange={value => { reset(); router.replace(listUrl(value)); }}>
       <TabsList aria-label="Driving analysis views">
         <TabsTrigger value="rentals">Rentals</TabsTrigger>
@@ -136,12 +139,15 @@ export function DrivingAnalysisOverview({ portal }: { portal: string }) {
       <TabsContent value={view} className="mt-3">
         <TableCard>
           <CardContent className="space-y-3 border-b border-border p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <SearchInput value={search} maxLength={160} onValueChange={value => { setSearch(value); setPage(1); setLoading(true); }} placeholder={view === "operators" ? "Search operators" : "Search completed rentals"} wrapperClassName="min-w-0 w-full flex-1" />
+            <TableToolbar
+              search={
+                <SearchInput value={search} maxLength={160} onValueChange={value => { setSearch(value); setPage(1); setLoading(true); }} placeholder={view === "operators" ? "Search operators" : "Search completed rentals"} wrapperClassName="min-w-0 w-full flex-1" />
+              }
+            >
               {view === "rentals" ? <FilterSelect value={vehicleId ?? "all"} onValueChange={changeVehicle} options={[{ value: "all", label: "All vehicles" }, ...vehicleOptions]} ariaLabel="Filter driving analysis by vehicle" className="w-full sm:w-64 sm:shrink-0" /> : null}
               {view === "operators" ? <FilterSelect value={operatorType ?? "all"} onValueChange={changeOperatorType} options={[{ value: "all", label: "All operators" }, { value: "customer", label: "Customers" }, { value: "driver", label: "Drivers" }]} ariaLabel="Filter operators by type" className="w-full sm:w-64 sm:shrink-0" /> : null}
               <FilterSelect value={remarks ?? "all"} onValueChange={changeRemarks} options={[{ value: "all", label: "All remarks" }, ...drivingRemarkOptions]} ariaLabel="Filter driving analysis by remarks" className="w-full sm:w-44 sm:shrink-0" />
-            </div>
+            </TableToolbar>
             {view === "rentals" && operatorId ? <Button variant="outline" size="sm" aria-label="Clear operator filter" onClick={() => { reset(); router.replace(listUrl("rentals")); }}>{operatorFilter?.name ?? "Selected operator"}<X className="size-3.5" aria-hidden="true" /></Button> : null}
           </CardContent>
           <ManagementTable>

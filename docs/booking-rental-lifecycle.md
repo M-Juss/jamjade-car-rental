@@ -725,3 +725,18 @@ Leaving the booking Details form for the vehicle page retains one in-memory draf
 Implementation: `mobile-frontend/lib/browse/booking-details-draft.ts`, `forms/booking/BookingForm.tsx`, `lib/customer/customer-store.ts` and `app/browse/payment.tsx`. Three focused regression checks pass for restoring/copying fields and quote, account/vehicle/revision isolation, and clearing. Mobile lint and TypeScript passed, and the Release app installed and launched on the connected iPhone. Manual Details → vehicle page → Details acceptance remains to be checked on the phone.
 
 Mobile Payment Back — 2026-12-08: the Payment header pops to Review. Checkout accepts the existing flow on refocus and `returnBookingFlowToReview` restores its review stage while clearing the earlier signature, retaining booking values and optional revision reference. This also handles normal native back navigation into Review. A new terms acceptance is required before returning to Payment. Invalid/cleared flows retain their existing restart behavior. Five flow/draft regression checks, lint and TypeScript passed. The corrected standalone iPhone Release build installed and launched; physical Payment → Back → Review remains a manual acceptance check. Sources: `mobile-frontend/app/browse/payment.tsx`, `app/browse/checkout.tsx`, `lib/browse/booking-flow.ts`.
+
+
+Rental progress connector refinement — 2026-12-08: the two connector halves in
+`BookingRentalProgress.tsx` now stop at the 44px milestone circle's outer edge
+and align with its vertical center. They no longer run beneath pending, hovered
+or current circles. Completion colors, click targets, stage selection and local
+horizontal scrolling are unchanged.
+
+Connector verification: five existing progress/state/click tests passed. Web
+lint completed with the existing unrelated unused `FileCheck` warning; TypeScript,
+production build and diff checks passed. Browser checks of the actual component
+with sample data at 1280px and 320px measured 20 connector halves across 11
+circles: no circle overlap, correct vertical alignment, no page overflow and
+local horizontal scrolling on narrow screens. Pending/current/completed states
+and milestone clicks remained functional. No hosted deployment was performed.

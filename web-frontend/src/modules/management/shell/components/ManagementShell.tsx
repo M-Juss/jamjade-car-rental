@@ -13,7 +13,7 @@ export function ManagementShell({ portal, children }: { portal: ManagementPortal
 
   return (
     <div
-      className="flex min-h-screen overflow-x-hidden"
+      className="flex min-h-screen overflow-x-clip"
       style={{ "--management-sidebar-width": collapsed ? "72px" : "256px" } as CSSProperties}
     >
       <ManagementSidebar
