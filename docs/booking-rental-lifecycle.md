@@ -740,3 +740,10 @@ with sample data at 1280px and 320px measured 20 connector halves across 11
 circles: no circle overlap, correct vertical alignment, no page overflow and
 local horizontal scrolling on narrow screens. Pending/current/completed states
 and milestone clicks remained functional. No hosted deployment was performed.
+
+### Booking overview attention tag — 2026-12-09
+
+The booking details overview hides the standalone Ready to Complete tag above
+return timing, while retaining the booking progress and Finish Booking action.
+Other attention indicators and the booking workflow are unchanged. The display
+condition is in `web-frontend/src/forms/booking/BookingDetailsDialog.tsx`.

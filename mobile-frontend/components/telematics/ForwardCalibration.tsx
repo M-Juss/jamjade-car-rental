@@ -111,7 +111,7 @@ export function ForwardCalibration({ live, limits, mountLimits, movementLimits, 
       </View>
       <View accessibilityRole="progressbar" accessibilityLabel="Forward movement detection" accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }} />
       <View className="mt-2 gap-1">
-        <CalibrationSensorReading icon={Activity} label="Acceleration" value={reading?.forward?.acceleration} limit={limits.acceleration} unit="m/s²" minimum state={warning ? 'invalid' : captured || feedback.state === 'building' ? 'valid' : 'neutral'} caption={captured ? 'Movement captured' : undefined} />
+        <CalibrationSensorReading icon={Activity} label="Acceleration" value={reading?.forward?.acceleration ?? reading?.acceleration} limit={limits.acceleration} unit="m/s²" minimum state={warning ? 'invalid' : captured || feedback.state === 'building' ? 'valid' : 'neutral'} caption={captured ? 'Movement captured' : reading && !reading.forward ? 'Waiting reading' : undefined} />
         <CalibrationSensorReading icon={RotateCcw} label="Gyroscope" value={reading?.rotation} limit={mountLimits.rotationPeak} unit="°/s peak" />
       </View>
       {noiseBaseline ? <View className="mt-3"><MetadataList items={[

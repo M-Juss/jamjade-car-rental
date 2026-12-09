@@ -7565,3 +7565,10 @@ overlapping zones and separate rentals independent. Scoped PHP formatting passes
 for both checkouts; full formatting still flags the unchanged
 `2026_11_11_210000_add_owner_and_admin_invitations.php` migration. Diff checks
 passed. No physical GPS, hosted deployment or historical data cleanup was done.
+
+While forward calibration waits for readiness, its acceleration field now shows
+the available total linear acceleration as a waiting reading instead of a dash.
+During a captured movement it continues to show projected forward acceleration.
+This presentation change applies to both standard and RC screens and does not
+change capture thresholds. Mobile lint and TypeScript passed; physical display
+verification requires an updated app build.

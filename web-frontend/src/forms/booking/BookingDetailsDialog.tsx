@@ -184,7 +184,7 @@ export function BookingDetailsDialog({ open, onOpenChange, booking, onContinue, 
         </div>
         <TabsContent value="overview" className="min-h-0 flex-auto overflow-y-auto overscroll-contain"><div className="space-y-4 p-4 sm:p-6">
           <div className="grid gap-2 sm:grid-cols-2"><Detail label="Customer" value={currentDetails.customer?.name} /><Detail label="Vehicle" value={[currentDetails.brand, currentDetails.vehicleName, currentDetails.model].filter(Boolean).join(" ")} /></div>
-          {currentDetails.lateReturn ? <div className="border-t border-border pt-5"><LateReturnSummary booking={currentDetails} showAttention={currentDetails.attention?.key !== "awaiting_settlement"} /></div> : null}
+          {currentDetails.lateReturn ? <div className="border-t border-border pt-5"><LateReturnSummary booking={currentDetails} showAttention={!['awaiting_settlement', 'ready_to_complete'].includes(currentDetails.attention?.key ?? '')} /></div> : null}
           {currentDetails.statusKey === "ongoing" && !currentDetails.lateReturn?.vehicleReceivedAt ? <Button type="button" variant="outline" onClick={() => setFollowUpOpen(true)}>Record Return Follow-up</Button> : null}
           {currentDetails.attention?.key === "not_started" ? <p className="rounded-xl border border-warning-border bg-warning-surface p-3 text-xs">The scheduled period ended without release. Check the customer and release records, then resolve the booking with a reason. <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setResolveOpen(true)}>Resolve Missed Start</Button></p> : null}
         <Section title="Rental progress">

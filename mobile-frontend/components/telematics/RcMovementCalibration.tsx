@@ -98,8 +98,8 @@ export function RcMovementCalibration({ step, live, calibration, busy, failureRe
         <Text className="font-sans text-center text-caption leading-5 text-secondary-foreground">{hint}</Text>
       </View>
       <View className="mt-2 gap-1">
-        <CalibrationSensorReading icon={Activity} label="Acceleration" value={step === 'braking_calibration' ? reading?.movement?.braking : step === 'forward_calibration' ? reading?.forward?.acceleration : reading?.acceleration}
-          unit="m/s²" state={detected && (step === 'forward_calibration' || step === 'braking_calibration') ? 'valid' : 'neutral'} caption={step === 'braking_calibration' ? 'Deceleration' : 'Motion reading'} />
+        <CalibrationSensorReading icon={Activity} label="Acceleration" value={step === 'braking_calibration' ? reading?.movement?.braking : step === 'forward_calibration' ? reading?.forward?.acceleration ?? reading?.acceleration : reading?.acceleration}
+          unit="m/s²" state={detected && (step === 'forward_calibration' || step === 'braking_calibration') ? 'valid' : 'neutral'} caption={step === 'braking_calibration' ? 'Deceleration' : step === 'forward_calibration' && reading && !reading.forward ? 'Waiting reading' : 'Motion reading'} />
         <CalibrationSensorReading icon={RotateCcw} label="Gyroscope" value={reading?.rotation} unit="°/s peak"
           state={detected && step.endsWith('turn_calibration') ? 'valid' : 'neutral'} caption={step === 'left_turn_calibration' || step === 'right_turn_calibration'
             ? `${(step === 'left_turn_calibration' ? reading?.movement?.leftDegrees ?? 0 : reading?.movement?.rightDegrees ?? 0).toFixed(1)}° ${step === 'left_turn_calibration' ? 'left' : 'right'}` : 'Motion reading'} />
