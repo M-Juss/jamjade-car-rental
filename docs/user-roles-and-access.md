@@ -1443,3 +1443,12 @@ dropdown selection, filtered rows, combined search, empty results and absence of
 the old visible label or horizontal overflow. No live documents were reviewed
 or changed. Backend and web deployment are required together; no mobile build
 or database migration is needed.
+
+### Proof of Address upload validation — 2026-12-09
+
+Proof of Address accepts a front file without OCR consent or a back file; OCR
+consent remains required for driver's license submissions. The Laravel upload
+request excludes the OCR field for other document types, and the mobile form
+shows the server's specific validation message when a submission fails. The
+front-only regression and license OCR tests passed (54 tests); the hosted server
+must receive the backend fix before affected uploads can succeed.

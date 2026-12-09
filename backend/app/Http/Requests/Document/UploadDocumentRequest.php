@@ -53,7 +53,7 @@ class UploadDocumentRequest extends BaseFormRequest
 
         return [
             'privacy_notice_version' => ['required', Rule::in(['document-privacy-v1'])],
-            'ocr_consent' => [Rule::requiredIf($isDriversLicense), 'nullable', 'accepted'],
+            'ocr_consent' => [Rule::excludeIf(! $isDriversLicense), 'required', 'accepted'],
             'document_type' => ['required', Rule::in(CustomerDocument::ALLOWED_DOCUMENT_TYPES)],
             'full_name' => [Rule::excludeIf(! $isDriversLicense), 'required', 'string', 'max:200'],
             'address' => [Rule::excludeIf(! $isDriversLicense), 'required', 'string', 'max:500'],

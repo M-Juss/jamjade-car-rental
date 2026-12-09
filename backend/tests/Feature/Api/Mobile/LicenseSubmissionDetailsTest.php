@@ -117,6 +117,23 @@ it('excludes license codes from proof of address submissions', function () {
     Process::assertNothingRan();
 });
 
+it('accepts front-only proof of address without OCR consent', function () {
+    $this->postJson('/api/mobile/documents/upload', [
+        'privacy_notice_version' => 'document-privacy-v1',
+        'document_type' => 'proof_of_billing',
+        'file' => UploadedFile::fake()->image('address.jpg'),
+    ])->assertCreated();
+    Process::assertNothingRan();
+});
+
+it('requires OCR consent for license submission', function () {
+    $payload = completeLicenseSubmission();
+    unset($payload['ocr_consent']);
+    $this->postJson('/api/mobile/documents/upload', $payload)
+        ->assertUnprocessable()->assertJsonValidationErrors('ocr_consent');
+    Process::assertNothingRan();
+});
+
 it('requires readable DL Codes in the submitted front even when codes were typed manually', function () {
     Process::fake(['*' => Process::result(output: "FULL NAME: CUSTOMER SAMPLE\nADDRESS: 123 EXAMPLE ROAD\nLICENSE NO. X99-11-123456\nEXPIRATION DATE: 2035-12-31")]);
     $this->postJson('/api/mobile/documents/upload', completeLicenseSubmission())

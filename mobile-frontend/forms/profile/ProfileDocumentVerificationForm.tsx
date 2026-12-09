@@ -121,7 +121,10 @@ export function ProfileDocumentVerificationForm({
         });
       }
 
-      toast.showToast(error instanceof ApiError ? error.message : 'The document could not be submitted. Please try again.');
+      const validationMessage = error instanceof ApiError && error.errors
+        ? Object.values(error.errors).flat().find((message) => typeof message === 'string' && message.trim())
+        : undefined;
+      toast.showToast(validationMessage || (error instanceof ApiError ? error.message : 'The document could not be submitted. Please try again.'));
     }
   };
 

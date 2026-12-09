@@ -143,6 +143,7 @@ function GuestCatalogHeader() {
 export function VehicleCatalogScreen({ mode }: VehicleCatalogScreenProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [filters, setFilters] = useState<BrowseFilters>(defaultFilters);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -177,17 +178,27 @@ export function VehicleCatalogScreen({ mode }: VehicleCatalogScreenProps) {
       ? floatingTabBarContentPadding + insets.bottom
       : 32 + insets.bottom;
 
+  const refreshFromPull = async () => {
+    setIsPullRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setIsPullRefreshing(false);
+    }
+  };
+
   return (
     <View className="flex-1 bg-background">
       <ScrollView
         className="flex-1"
+        automaticallyAdjustContentInsets={false}
         contentInsetAdjustmentBehavior="never"
         refreshControl={
           <RefreshControl
             colors={[themeColors.primary]}
-            refreshing={isLoading && catalogVehicles.length > 0}
+            refreshing={isPullRefreshing}
             tintColor={themeColors.primary}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refreshFromPull()}
           />
         }
         showsVerticalScrollIndicator={false}

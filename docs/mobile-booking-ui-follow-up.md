@@ -173,3 +173,12 @@ A development APK built successfully through EAS using the existing project cert
 Physical Android checks passed for Places autocomplete, address resolution, Google map tiles and marker, point confirmation, route preview, toll-free route selection, and navigation to Review Booking. The public Tanza Municipal Hall test returned a 4.94 km / approximately 13 minute route with PHP 249 delivery and zero toll. The test stopped at Review Booking: no rental booking, signature, payment, or staff toll-review request was submitted. A short-lived delivery quote was issued by the normal route-selection flow.
 
 Mobile lint, TypeScript, Expo dependency compatibility, all 18 Expo Doctor checks, and `git diff --check` passed. The local Android build also passed; its different debug certificate was the reason to use EAS for the phone update. iOS was not physically tested. The UI and expiry refactor checklist above remains pending as requested.
+
+### Browse tab refresh spacing — 2026-12-09
+
+The customer catalog automatically refreshes on focus. Its pull-to-refresh
+indicator now uses a separate state activated only by a pull gesture, preventing
+background refresh from programmatically revealing the iOS refresh control and
+shifting content. Safe-area padding and positive scroll positions are preserved.
+See `mobile-frontend/screens/browse/VehicleCatalogScreen.tsx`. Mobile lint and
+TypeScript passed; physical tab switching and manual refresh remain to be checked.
