@@ -17,7 +17,7 @@ export async function persistApiAuthToken(token: string) {
 
 export async function restoreApiAuthToken() {
   const token = await SecureStore.getItemAsync(AUTH_TOKEN_KEY);
-
+  
   setApiAuthToken(token);
 
   return token;

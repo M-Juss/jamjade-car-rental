@@ -1,6 +1,6 @@
 # JamJade ERD — Relationship Guide
 
-This guide translates the relationships in `ERD.md` into plain sentences. “Can have many” means zero or more related rows; “may have one” means zero or one. Where a relationship is optional, the child foreign key may be `NULL`. The 2026-09-26/28 live relationship snapshot is historical; the monitoring-zone, geofence-state, and delivery-quote relationships below reflect the source-reviewed migrations through 2026-10-12.
+This guide translates the relationships in ERD.md into plain sentences. “Can have many” means zero or more related rows; “may have one” means zero or one. Where a relationship is optional, the child foreign key may be NULL. The 2026-09-26/28 live relationship snapshot is historical; the current migration-source relationship reference now includes migrations through 2026-12-08. It is not a claim that a deployed database has applied every migration.
 
 ## `users`
 
@@ -191,6 +191,36 @@ This guide translates the relationships in `ERD.md` into plain sentences. “Can
 ## `telematics_events`
 
 - A telematics event belongs to one telematics trip, and a telematics trip can have many events.
+
+## Relationships added through 2026-12-08
+
+### Booking outcomes and documents
+
+- A booking can have one return record and one cancellation record; each table enforces a unique booking foreign key. A return may name the receiving/reviewing user and a late-return charge. A cancellation may name the recording, reviewing, and refunding users.
+- A booking can have many payment-document rows, while each payment has at most one document row because payment_id is unique. The document stores an immutable rental-information/receipt pair and delivery state.
+- A booking can have many agreement revisions. Each revision may refer to one delivery quote; one quote may appear in multiple revisions because delivery_quote_id is not unique.
+- A booking can have many driver pickup-update and charge-email outbox rows. Each driver update has one driver; each charge email has one recipient and may reference one payment.
+- A booking can have one feedback row and one final driving-report row. Feedback has one customer and may have one staff curator; the report stores its immutable final snapshot and confirmed-event count.
+- Late-return pricing is a standalone settings table without foreign keys.
+
+### Vehicle configuration
+
+- Vehicle configuration state is a singleton lock/version row. Vehicle configuration options are shared lookup values; neither table has a vehicle foreign key. Vehicles and inspections retain their own saved values and finalized labels.
+
+### RC research and monitoring
+
+- The historical v1 research session belongs to one user and can have many trials. Current native collection sessions belong to one user and can have many mount versions.
+- A native recording belongs to one user and can have many encrypted chunk-index rows, processing runs, annotation revisions, and observation revisions. A recording may have one collection-context row and one maneuver-contact-review row, each keyed by the recording ID. Context links one mount version; contact review may link one observation revision.
+- Each processing run belongs to one native recording. Each annotation revision belongs to one recording and one reviewer. An observation revision belongs to one recording and one user.
+- A drive-monitoring session belongs to one user and may reference one processing run and one rental trip. It can have many batches, grouped events, and rental-motion intervals. A trip can therefore be linked to many monitoring sessions over time.
+- A model version belongs to its creating user. The singleton model-state row may point to one active version; version activation does not rewrite saved monitoring results or reports.
+
+### Account, privacy, and operational support
+
+- Mobile password-reset rows may reference one user; pending registration rows exist before a user account and have no user foreign key.
+- Admin invitations belong to the inviting user. Owner-verification rows each reference the acting user and the verified Owner. An owner-email-change row uses its user foreign key as the primary key.
+- Document privacy acceptance belongs to one user and one customer document. The file-deletion retry queue stores an indexed user ID without a SQL foreign key.
+- An operational error may reference one booking, one actor user, and one resolving user. Activity-log settings and management-role snapshots are singleton rows without foreign keys. The role and permission pivots remain polymorphic and are described above.
 
 ## `notifications`
 

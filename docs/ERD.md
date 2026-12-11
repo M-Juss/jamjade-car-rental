@@ -2,11 +2,21 @@
 
 > License metadata update (2026-11-30): migration `2026_11_30_000001_add_license_holder_details_to_customer_documents_table` adds nullable encrypted `full_name` and `address` TEXT columns to `customer_documents`. These are submitted document facts, separate from the current customer profile; historical values remain null. See [the active license contract](user-roles-and-access.md#guided-license-submission-and-saved-details--2026-11-30). Historical table/column totals below have not been recounted.
 
+> License code update (2026-12-02): migration `2026_12_02_000001_add_dl_codes_to_customer_documents_table` adds nullable encrypted `dl_codes` to `customer_documents`. See [the current license contract](user-roles-and-access.md#required-dl-codes-and-document-review-layout--2026-12-04).
+
 > Geofence update (2026-10-01): the historical single-boundary audit has been superseded in the current migration-defined reference by multiple default/custom monitoring zones, release-time freezing, and `telematics_geofence_states`. Setup now has six readiness checks and no geofence gate. See [current monitoring architecture](geofence-monitoring.md).
 
 The dated live audit below is the **2026-09-26/28 baseline**: 45 tables, 455 columns, and 59 foreign keys (30 business tables, 6 authorization/audit tables, and 9 Laravel infrastructure tables). It remains historical evidence, not a current live-database claim. The diagrams incorporate the source-reviewed migration delta described next and show persisted relationships, not merely model conveniences or planned capabilities.
 
-## Source-reviewed current reference (2026-10-14)
+## Current source-reviewed reference (2026-12-08)
+
+This reference reconciles repository migrations through 2026-12-08. It is a migration-source review, not a live database query or proof that a hosted database has been migrated. Current full table and column totals have not been recalculated here; the 2026-09 live audit and 2026-10 source-inferred totals below retain their original dates and scope.
+
+The current diagrams include later persisted rental outcomes and document delivery, configurable vehicle catalogs and inspection definitions, RC collection/review/model records, shared Admin and rental-motion records, booking feedback and finalized driving reports, account verification and recovery, operational failures, and document privacy/retention records. Later migrations add `customer_documents.dl_codes`, `vehicles.vehicle_type`, `booking_assignments.on_way_at` and `arrived_at`, `payments.received_by`, `receipt_notes`, `provider_amount`, `provider_environment` and `is_demo`, `rc_model_versions.training_basis`, and rental-trip/coverage metadata on `drive_monitoring_sessions`.
+
+The active rental location collector stores a consented latest GPS point on `telematics_trips`; it does not append rows to `telematics_location_points`. RC originals and model artifacts remain private files. Database rows hold bounded metadata, indexes, state, summaries, annotations, and reports rather than raw high-frequency samples.
+
+## Historical source-reviewed reference (2026-10-14)
 
 The repository contains 40 migration files. If they are applied in timestamp order, the migration-defined shape is **48 tables and 510 columns**: 33 business tables, 6 authorization/audit tables, and 9 Laravel infrastructure tables. This count is inferred from the 2026-09-28 live baseline plus the 2026-10-01 and 2026-10-12 migration deltas; no live schema query or migration run was performed for this update. See the dated audit and its current-delta section for provenance and limits.
 
@@ -81,6 +91,7 @@ erDiagram
         date expires_at
         text full_name "nullable, encrypted"
         text address "nullable, encrypted"
+        text dl_codes "nullable, encrypted"
         string status
         int reviewed_by FK
         datetime deleted_at
@@ -451,6 +462,7 @@ erDiagram
         decimal current_latitude
         decimal current_longitude
         decimal current_speed
+        text latest_location "nullable, encrypted"
     }
     telematics_location_points {
         int id PK
@@ -606,6 +618,354 @@ erDiagram
     roles ||--o{ role_has_permissions : "role_id"
 ```
 
+### Current rental outcomes, financial documents, and feedback
+
+These migration-defined tables extend the booking/payment context above. The fields shown are intentionally limited to identity, key links, and workflow state.
+
+~~~mermaid
+erDiagram
+    bookings {
+        int id PK
+    }
+    users {
+        int id PK
+    }
+    payments {
+        int id PK
+    }
+    booking_additional_charges {
+        int id PK
+    }
+    delivery_quotes {
+        uuid id PK
+    }
+    late_return_pricing_settings {
+        int id PK
+        decimal small_vehicle_hourly_rate
+        decimal large_vehicle_hourly_rate
+    }
+    booking_returns {
+        int id PK
+        int booking_id FK
+        int received_by FK
+        int reviewed_by FK
+        int late_charge_id FK
+    }
+    booking_cancellations {
+        int id PK
+        int booking_id FK
+        string kind
+        int recorded_by FK
+        int reviewed_by FK
+        int refunded_by FK
+    }
+    booking_payment_documents {
+        int id PK
+        int booking_id FK
+        int payment_id FK
+        string delivery_status
+    }
+    booking_terms_revisions {
+        int id PK
+        int booking_id FK
+        uuid delivery_quote_id FK
+        string terms_version
+    }
+    booking_driver_updates {
+        int id PK
+        int booking_id FK
+        int driver_id FK
+        string delivery_status
+    }
+    booking_feedback {
+        int id PK
+        int booking_id FK
+        int customer_id FK
+        int rating
+        boolean is_featured
+    }
+    rental_driving_reports {
+        int id PK
+        int booking_id FK
+        int score
+        int confirmed_events
+        datetime finalized_at
+    }
+    booking_charge_emails {
+        int id PK
+        int booking_id FK
+        int recipient_id FK
+        int payment_id FK
+        string delivery_status
+    }
+    bookings ||--o| booking_returns : booking_id
+    users o|--o{ booking_returns : received_by
+    users o|--o{ booking_returns : reviewed_by
+    booking_additional_charges o|--o{ booking_returns : late_charge_id
+    bookings ||--o| booking_cancellations : booking_id
+    users o|--o{ booking_cancellations : recorded_by
+    users o|--o{ booking_cancellations : reviewed_by
+    users o|--o{ booking_cancellations : refunded_by
+    bookings ||--o{ booking_payment_documents : booking_id
+    payments ||--o| booking_payment_documents : payment_id
+    bookings ||--o{ booking_terms_revisions : booking_id
+    delivery_quotes o|--o{ booking_terms_revisions : delivery_quote_id
+    bookings ||--o{ booking_driver_updates : booking_id
+    users ||--o{ booking_driver_updates : driver_id
+    bookings ||--o| booking_feedback : booking_id
+    users ||--o{ booking_feedback : customer_id
+    users o|--o{ booking_feedback : featured_by
+    bookings ||--o| rental_driving_reports : booking_id
+    bookings ||--o{ booking_charge_emails : booking_id
+    users ||--o{ booking_charge_emails : recipient_id
+    payments o|--o{ booking_charge_emails : payment_id
+~~~
+
+### Vehicle configuration library
+
+The Owner-managed catalog and checklist library has no per-vehicle foreign keys. Existing vehicle and inspection values are retained as snapshots.
+
+~~~mermaid
+erDiagram
+    vehicle_configuration_state {
+        int id PK
+    }
+    vehicle_configuration_options {
+        int id PK
+        string section
+        string key
+        string name
+        boolean is_active
+    }
+~~~
+
+### RC research collection and review
+
+The v1 session/trial tables remain in the schema. The current collection path uses native recordings with separately saved collection context, observations, processing runs, and annotation revisions.
+
+~~~mermaid
+erDiagram
+    users {
+        int id PK
+    }
+    rc_research_sessions {
+        uuid id PK
+        int user_id FK
+        datetime consented_at
+    }
+    rc_research_trials {
+        uuid id PK
+        uuid session_id FK
+        string observed_movement
+        string quality
+    }
+    rc_collection_sessions {
+        uuid id PK
+        int user_id FK
+        int session_number
+    }
+    rc_mount_versions {
+        uuid id PK
+        uuid session_id FK
+        int mount_number
+    }
+    rc_native_recordings {
+        uuid id PK
+        int user_id FK
+        string state
+        datetime started_at
+    }
+    rc_native_recording_chunks {
+        int id PK
+        uuid recording_id FK
+        string channel
+        int chunk_index
+    }
+    rc_collection_contexts {
+        uuid recording_id PK, FK
+        uuid mount_id FK
+        int capture_number
+    }
+    rc_observation_revisions {
+        uuid id PK
+        uuid recording_id FK
+        int user_id FK
+        int revision
+    }
+    rc_processing_runs {
+        uuid id PK
+        uuid recording_id FK
+        string version
+        int cutoff_hz
+    }
+    rc_annotation_revisions {
+        uuid id PK
+        uuid recording_id FK
+        int reviewer_id FK
+        int revision
+    }
+    rc_maneuver_contact_reviews {
+        uuid recording_id PK, FK
+        uuid observation_revision_id FK
+    }
+    rc_research_sessions ||--o{ rc_research_trials : session_id
+    users ||--o{ rc_research_sessions : user_id
+    users ||--o{ rc_collection_sessions : user_id
+    rc_collection_sessions ||--o{ rc_mount_versions : session_id
+    users ||--o{ rc_native_recordings : user_id
+    rc_native_recordings ||--o{ rc_native_recording_chunks : recording_id
+    rc_native_recordings ||--o| rc_collection_contexts : recording_id
+    rc_mount_versions ||--o{ rc_collection_contexts : mount_id
+    rc_native_recordings ||--o{ rc_observation_revisions : recording_id
+    users ||--o{ rc_observation_revisions : user_id
+    rc_native_recordings ||--o{ rc_processing_runs : recording_id
+    rc_native_recordings ||--o{ rc_annotation_revisions : recording_id
+    users ||--o{ rc_annotation_revisions : reviewer_id
+    rc_native_recordings ||--o| rc_maneuver_contact_reviews : recording_id
+    rc_observation_revisions o|--o{ rc_maneuver_contact_reviews : observation_revision_id
+~~~
+
+### RC model versions and connected monitoring
+
+~~~mermaid
+erDiagram
+    users {
+        int id PK
+    }
+    rc_processing_runs {
+        uuid id PK
+    }
+    telematics_trips {
+        int id PK
+    }
+    rc_model_versions {
+        uuid id PK
+        int user_id FK
+        string name
+        string state
+    }
+    rc_model_state {
+        int id PK
+        uuid active_version_id FK
+        int revision
+    }
+    drive_monitoring_sessions {
+        uuid id PK
+        int user_id FK
+        uuid reference_run_id FK
+        int telematics_trip_id FK
+        string sensor_platform
+        string status
+    }
+    drive_monitoring_batches {
+        uuid id PK
+        uuid session_id FK
+    }
+    drive_monitoring_events {
+        uuid id PK
+        uuid session_id FK
+        string target
+        string status
+    }
+    rental_motion_intervals {
+        int id PK
+        uuid session_id FK
+        int start_ms
+        int end_ms
+    }
+    users ||--o{ rc_model_versions : user_id
+    rc_model_versions o|--o{ rc_model_state : active_version_id
+    users ||--o{ drive_monitoring_sessions : user_id
+    rc_processing_runs o|--o{ drive_monitoring_sessions : reference_run_id
+    telematics_trips o|--o{ drive_monitoring_sessions : telematics_trip_id
+    drive_monitoring_sessions ||--o{ drive_monitoring_batches : session_id
+    drive_monitoring_sessions ||--o{ drive_monitoring_events : session_id
+    drive_monitoring_sessions ||--o{ rental_motion_intervals : session_id
+~~~
+
+The same drive-monitoring tables hold Admin RC monitoring and separately consented rental motion. The session's nullable trip FK links rental motion to an existing released trip. RC model selections and artifacts are not represented as relational training-sample rows; source snapshots and model files use bounded/private storage.
+
+### Account lifecycle, document privacy, and operations
+
+~~~mermaid
+erDiagram
+    users {
+        int id PK
+    }
+    bookings {
+        int id PK
+    }
+    customer_documents {
+        int id PK
+    }
+    pending_mobile_registrations {
+        uuid id PK
+        string email
+        datetime expires_at
+    }
+    mobile_password_resets {
+        uuid id PK
+        int user_id FK
+        datetime expires_at
+    }
+    admin_invitations {
+        int id PK
+        string email
+        int invited_by FK
+        datetime expires_at
+    }
+    owner_verifications {
+        uuid id PK
+        int actor_id FK
+        int owner_id FK
+        string action
+        datetime expires_at
+    }
+    owner_email_changes {
+        int user_id PK, FK
+        datetime expires_at
+    }
+    document_privacy_acceptances {
+        int id PK
+        int user_id FK
+        int document_id FK
+        string notice_version
+    }
+    document_retention_file_deletions {
+        int id PK
+        int user_id
+        string file_path
+    }
+    operational_errors {
+        int id PK
+        int booking_id FK
+        int actor_user_id FK
+        int resolved_by FK
+        string category
+    }
+    activity_log_settings {
+        int id PK
+        int activity_after_id
+        int failure_after_id
+    }
+    management_role_snapshots {
+        int id PK
+        json permissions
+    }
+    users o|--o{ mobile_password_resets : user_id
+    users ||--o{ admin_invitations : invited_by
+    users ||--o{ owner_verifications : actor_id
+    users ||--o{ owner_verifications : owner_id
+    users ||--o| owner_email_changes : user_id
+    users ||--o{ document_privacy_acceptances : user_id
+    customer_documents ||--o{ document_privacy_acceptances : document_id
+    bookings o|--o{ operational_errors : booking_id
+    users o|--o{ operational_errors : actor_user_id
+    users o|--o{ operational_errors : resolved_by
+~~~
+
+The registration staging, retention deletion, activity boundary, and role snapshot tables intentionally have no SQL foreign key for every stored identifier. Polymorphic Spatie role and permission pivots remain in the authorization diagram above.
+
 ## Data dictionary: business tables
 
 | Table | Purpose | Primary owner / parent | Important relationships |
@@ -637,12 +997,57 @@ erDiagram
 | `telematics_setup_sessions` | One pre-release handover workflow per self-drive booking, independent of zone configuration. | bookings | `bookings` via `booking_id` |
 | `telematics_setup_steps` | Retryable, typed setup check attempts. | telematics_setup_sessions | `users` via `actor_user_id`, `telematics_setup_sessions` via `telematics_setup_session_id` |
 | `telematics_trips` | One post-release driving lifecycle per booking. | bookings + operator users | `bookings` via `booking_id`, `users` via `operator_user_id` |
-| `telematics_location_points` | Timestamped active-trip GPS route points. | telematics_trips | `telematics_trips` via `telematics_trip_id` |
+| `telematics_location_points` | Legacy timestamped route-history rows; the current collector writes the latest consented point on the trip. | telematics_trips | `telematics_trips` via `telematics_trip_id` |
 | `telematics_events` | Significant active-trip occurrences. | telematics_trips | `telematics_trips` via `trip_id` |
 | `telematics_geofence_states` | Per-trip, per-frozen-zone membership/debounce state. | telematics_trips + booking_geofences | `telematics_trips` via `telematics_trip_id`, `booking_geofences` via `booking_geofence_id`; unique pair |
 | `notifications` | Recipient-facing in-app messages and optional subject links. | users; optionally bookings/documents | `bookings` via `booking_id`, `customer_documents` via `customer_document_id`, `users` via `user_id` |
 | `delivery_pricing_settings` | Singleton-style delivery fee inputs and garage point. | Configuration root | No foreign keys |
 | `delivery_quotes` | Expiring delivery route/price snapshot bound to a customer and vehicle. | users + vehicles; optionally booking/reviewer | `users` via `user_id` and `reviewed_by`, `vehicles` via `vehicle_id`, `bookings` via nullable unique `booking_id` |
+
+## Additional migration-defined table dictionary (through 2026-12-08)
+
+| Table | Purpose | Parent / boundary | Important relationships |
+| --- | --- | --- | --- |
+| late_return_pricing_settings | Configured hourly late-return rates. | Configuration row | No foreign keys |
+| booking_returns | Physical vehicle receipt and reviewed late charge. | bookings | Unique booking_id; optional received_by, reviewed_by, and late_charge_id |
+| booking_cancellations | Cancellation/no-show decision and external refund record. | bookings | Unique booking_id; optional recorded_by, reviewed_by, and refunded_by |
+| booking_payment_documents | Immutable rental-information and receipt pair with delivery state. | bookings + payments | booking_id; unique payment_id |
+| booking_terms_revisions | Accepted terms and rental context snapshots. | bookings; optionally delivery_quotes | booking_id; nullable delivery_quote_id |
+| booking_driver_updates | Driver pickup/release email outbox and retry state. | bookings + users | booking_id, driver_id |
+| booking_feedback | One customer rating/review per completed booking and feature curation. | bookings + users | Unique booking_id; customer_id; nullable featured_by |
+| rental_driving_reports | Final driving score, confirmed-event count, and snapshot. | bookings | Unique booking_id |
+| booking_charge_emails | Finalized-charge and payment email outbox. | bookings + users; optionally payments | booking_id, recipient_id, nullable payment_id |
+| vehicle_configuration_state | Singleton checklist/configuration revision state. | Configuration row | No foreign keys |
+| vehicle_configuration_options | Persistent vehicle and inspection choice library. | Configuration root | No vehicle FK; values are retained on vehicles and inspection snapshots |
+| rc_research_sessions | Historical v1 research-session metadata. | users | user_id |
+| rc_research_trials | Historical v1 labeled trials and bounded summaries. | rc_research_sessions | session_id |
+| rc_collection_sessions | Native collection session and group metadata. | users | user_id |
+| rc_mount_versions | Remount history within a collection session. | rc_collection_sessions | session_id |
+| rc_native_recordings | Encrypted native recording manifest and verification metadata. | users | user_id |
+| rc_native_recording_chunks | Encrypted recording chunk index and checksums. | rc_native_recordings | recording_id |
+| rc_collection_contexts | One synced collection context per recording. | rc_native_recordings + rc_mount_versions | recording_id, mount_id |
+| rc_observation_revisions | Separately saved, revisioned observations. | rc_native_recordings + users | recording_id, user_id |
+| rc_processing_runs | Versioned bounded preparation result and private payload reference. | rc_native_recordings | recording_id |
+| rc_annotation_revisions | Revisioned labels and review state. | rc_native_recordings + users | recording_id, reviewer_id |
+| rc_maneuver_contact_reviews | Saved maneuver-contact review state. | rc_native_recordings; optionally rc_observation_revisions | recording_id, nullable observation_revision_id |
+| drive_monitoring_sessions | Admin RC or consented rental motion session. | users; optionally rc_processing_runs and telematics_trips | user_id, nullable reference_run_id, nullable telematics_trip_id |
+| drive_monitoring_batches | Encrypted/idempotent monitoring batch receipt and predictions. | drive_monitoring_sessions | session_id |
+| drive_monitoring_events | Grouped Admin monitoring event. | drive_monitoring_sessions | session_id |
+| rental_motion_intervals | Received motion coverage intervals for a rental session. | drive_monitoring_sessions | session_id |
+| rc_model_versions | Admin-owned candidate model metadata and frozen selection. | users | user_id |
+| rc_model_state | Singleton active-model pointer and revision. | rc_model_versions | Nullable active_version_id |
+| pending_mobile_registrations | Temporary email/code-backed mobile registration state. | Account workflow | No user FK before registration completes |
+| mobile_password_resets | Hashed mobile password-reset challenge. | Optionally users | Nullable user_id |
+| admin_invitations | Admin invitation state. | users | invited_by |
+| owner_verifications | Owner email challenge bound to actor, action, payload, and state. | users | actor_id, owner_id |
+| owner_email_changes | Owner email-change challenge. | users | user_id is the primary key and FK |
+| document_privacy_acceptances | Versioned privacy acceptance for a customer document. | users + customer_documents | user_id, document_id |
+| document_retention_file_deletions | File deletion retry queue. | Retention boundary | user_id is indexed data, not a foreign key |
+| operational_errors | Selected operational failures and resolution state. | Optionally bookings and users | Nullable booking_id, actor_user_id, resolved_by |
+| activity_log_settings | Singleton start boundary for visible activity/failure entries. | Configuration row | No foreign keys |
+| management_role_snapshots | Reversible permission and membership migration snapshot. | Migration snapshot | No foreign keys |
+
+The table list follows migration source through 2026-12-08. It does not assert that a deployed database has applied every migration.
 
 ## Historical integrity and physical boundaries
 
@@ -651,27 +1056,20 @@ erDiagram
 - Inspection checklist rows and marker rows contain snapshot values, and signature rows keep signer identity/time plus a private file path. Vehicle catalog images and document files also use path rows; the image/signature bytes are stored outside MySQL.
 - `booking_events` is the persisted booking lifecycle/milestone timeline. `booking_terms` and `booking_confirmation_emails` each have a unique booking FK. `booking_assignments` stores only the current driver assignment; reassignment activity is logged separately, not as multiple assignment rows.
 - `payments` contains manual and PayPal transactions/orders. A PayPal checkout is an Eloquent view over rows with `provider = paypal`, not a physical `paypal_checkouts` table. `payment_charge_allocations` gives each payment/charge pair an allocated amount. Booking status and the booking payment-status projection are distinct.
-- A supported Self Drive or With Assigned Driver `telematics_setup_session` is pre-release, with multiple append-only `telematics_setup_steps` attempts and no booking-zone FK. The six readiness checks do not include a geofence gate; five calibration summaries use the same attempts table. A post-release `telematics_trip` is separate and has at most one row per booking. `telematics_location_points` stores route history; trip current-location fields are an intentional latest-state cache; `telematics_events` stores significant occurrences; `telematics_geofence_states` keeps one debounced membership state per trip and frozen booking zone.
+- A supported Self Drive or With Assigned Driver `telematics_setup_session` is pre-release, with multiple append-only `telematics_setup_steps` attempts and no booking-zone FK. The six readiness checks do not include a geofence gate; five calibration summaries use the same attempts table. A post-release `telematics_trip` is separate and has at most one row per booking. Trip current-location fields are a latest-state cache; `telematics_events` stores significant occurrences; `telematics_geofence_states` keeps one debounced membership state per trip and frozen booking zone.
+- Current consented rental GPS overwrites the encrypted latest-location value on `telematics_trips`; the current collector does not append `telematics_location_points` rows. The latter remains a legacy route-history table in the migration-defined schema.
 - Delivery pricing is split into editable `delivery_pricing_settings` and immutable-in-use `delivery_quotes`. A quote stores a pricing snapshot, route fingerprint, toll review state, and temporary destination coordinates. `destination_point` is a physical `TEXT` column containing Laravel-encrypted data and is cleared after `point_expires_at`; route geometry is not persisted. Nullable unique `delivery_quotes.booking_id` permits at most one booking to consume a quote.
 - `activity_log` has polymorphic `subject` and `causer` pairs, without SQL FKs. `model_has_roles`, `model_has_permissions`, and `personal_access_tokens` likewise use polymorphic model references. Those are not drawn as direct user FKs.
 
 ## Implemented database architecture
 
-The physical schema and Laravel services support customer verification, vehicles, booking/payment/charge records, driver assignment, condition inspections, maintenance, circle and polygon templates, multiple default/custom monitoring zones, release-time zone freezing, pre-release setup attempts, per-zone monitoring state, delivery quote snapshots, and the trip/location/event data structure. Telematics capability clarification (2026-10-24): six readiness checks and five bounded calibration exercises are implemented, without a geofence release gate. The current consented mobile collector can start/reuse a released rental trip and overwrite its encrypted latest GPS point, including explicit background sharing. It does not append route history. Reports are computed from existing business records rather than a report table. See the [central baseline](telematics-master-plan.md#current-implementation-baseline); dated schema counts above retain their original provenance.
+The physical schema and Laravel services support customer verification, vehicles, booking/payment/charge records, driver assignment, condition inspections, maintenance, multiple monitoring zones, release-time zone freezing, pre-release setup attempts, delivery quote snapshots, return and cancellation review, payment documents, customer feedback, and finalized rental driving reports. Telematics has six readiness checks and five bounded calibration exercises, with no geofence release gate. The consented rental GPS collector overwrites the encrypted latest trip location, including explicit background mode; connected RC rental motion uses drive-monitoring sessions linked to that trip. The [central telematics guide](telematics-master-plan.md) distinguishes implemented storage and code from deployment and physical acceptance.
 
-## Planned or not yet operational
+## Current verification and deployment limits
 
-Calibration submits summary evidence in `telematics_setup_steps`; isolated RC
-Research uses session/trial metadata and encrypted private sample files. Neither
-creates raw-sample MySQL tables. Physical moving-calibration validation remains
-pending. Default/custom frozen zones and latest-GPS crossing evaluation are
-implemented; expressway/corridor zones remain outside the current schema.
+RC collection, bounded preparation, revisioned labels/observations, drive monitoring, model-version records, and final rental reports are represented in the current migrations. Raw sensor samples and model artifacts remain private files rather than ordinary SQL rows. The model worker, hosted migration rollout, and physical device/rental acceptance remain separate checks recorded in the central guide.
 
-Native durable motion recording, a web research inspector, processing/export,
-ML classification, behavior scoring and trip reports are target work described
-only in the [central telematics guide](telematics-master-plan.md#target-pipeline).
-Do not infer those domains or an implemented Python service from these diagrams,
-and do not use this ERD as an alternative pipeline plan.
+The RC feature set and scoring behavior remain experimental and do not establish road-safety or real-car accuracy. Table existence is not proof that hosted migrations, workers, files, or physical workflows are operational. The central guide remains authoritative for those limits and future work.
 
 ## Infrastructure outside the business diagrams
 
