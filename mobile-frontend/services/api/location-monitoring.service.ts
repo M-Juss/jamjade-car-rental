@@ -29,6 +29,6 @@ export async function updateLatestLocation(code: string, fix: LatestLocationFix,
   return (await apiPost<LocationMonitoringSnapshot>(`${path(code)}/location`, payload, { signal })).data;
 }
 
-export async function pauseLocationMonitoring(code: string, token: string, signal?: AbortSignal, reason?: 'manual' | 'interrupted') {
-  return (await apiPost<LocationMonitoringSnapshot>(`${path(code)}/pause`, pauseLocationMonitoringSchema.parse({ session_token: token, ...(reason ? { reason } : {}) }), { signal })).data;
+export async function pauseLocationMonitoring(code: string, token: string, signal?: AbortSignal, reason?: 'manual' | 'interrupted', scope?: 'all' | 'gps') {
+  return (await apiPost<LocationMonitoringSnapshot>(`${path(code)}/pause`, pauseLocationMonitoringSchema.parse({ session_token: token, ...(reason ? { reason } : {}), ...(scope ? { scope } : {}) }), { signal })).data;
 }

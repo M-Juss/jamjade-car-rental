@@ -1,5 +1,57 @@
 # Telematics and RC Research: central implementation guide
 
+### Independent GPS and motion pause controls — 2026-12-13
+
+Customer and assigned-Driver Telematics Activity now places Pause GPS / Resume
+GPS in the GPS sharing card and Pause motion / Resume motion in the motion
+readings card. Both show their own status. The bottom Pause all action stops
+both; the existing shared Start/Resume and guarded automatic Driver-release
+start continue to request both supported streams. GPS errors/settings stay
+beside the GPS control rather than in a second status card.
+
+`useTelematicsMonitoringActions` owns explicit stream selection, current GPS
+agreement, motion/mount confirmation, stationary motion-resume checks and
+cancellation. GPS-only resume neither captures motion nor requests a stationary
+sensor check. Motion-only resume neither starts rental GPS nor asks for GPS
+sharing consent. It still requires its existing native access, stationary check
+when resuming, and explicit calibrated-mount confirmation. Pausing a stream
+invalidates delayed UI confirmations; pausing motion also cancels pending native
+startup, and the previous start/stop must settle before replacement motion begins.
+Existing focus, rental-release/end, operator, access, sync and account boundaries
+remain enforced. Already captured motion batches can finish syncing after pause.
+
+The GPS pause DTO adds optional `scope: all | gps` in Laravel and mobile Zod.
+The GPS-only action sends `scope: gps`, stopping location collection/uploads and
+clearing the GPS session without closing the separate motion capture cutoff.
+Omitted scope retains the prior all-stream cutoff for existing clients. Reason
+remains independently `manual | interrupted`. Existing authorization/session-token
+checks apply to both scopes; no database migration is needed. Shared Pause all
+also stops native motion, whose existing transfer/closure path remains in use.
+
+On iOS the separate native background-motion support may retain its visible Core
+Location indicator while GPS sharing is paused. Its support callback does not
+read/store/upload coordinates; the card and relevant confirmations explain this
+only when needed. No native module, dependency, permission, calibration threshold
+or classifier change is included. Deploy the updated backend before distributing
+the mobile build containing GPS-only scope. Android/iOS phone updates are needed
+for the new controls; physical stream-isolation acceptance remains pending.
+
+Sources: `mobile-frontend/hooks/telematics/useTelematicsMonitoring.ts`,
+`useTelematicsMonitoringActions.ts`, `components/telematics/TelematicsGpsMonitoring.tsx`,
+`RentalMotionMonitoring.tsx`, `TelematicsMonitoringControls.tsx`,
+`screens/telematics/TelematicsHandoverScreen.tsx`, the location-monitoring
+service/session/Zod contracts, and backend `PauseLocationMonitoringRequest`,
+`LocationMonitoringController`, `LocationMonitoringService`.
+
+Verification: 78 focused mobile regression checks and 70 focused backend tests
+(746 assertions) passed, including independent pause/resume, cancelled and delayed
+starts, default joint-pause cutoff, GPS-only post-pause batch acceptance, and scope
+validation. The full backend suite passed all 1,794 tests (13,599 assertions).
+Scoped PHP formatting, whitespace checks, mobile lint, TypeScript and Android/iOS
+bundle exports passed. The full mobile run passed 604/606 checks; the unchanged vehicle-image mapping and
+research vehicle-choice count tests failed. Physical Android/iPhone pause/resume,
+background indicator and mounted stationary-resume acceptance remain pending.
+
 
 ### Vehicle-specific motorcycle augmentation experiment — 2026-12-13
 

@@ -4,7 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-function controls({ gpsActive = false, motionActive = false, motionStarting = false, ended = false, offerMotion = true, automatic = false, released = true, blocked = false, canMonitor = true, focused = true, hasConsent = true, holdRefresh = false } = {}) {
+function controls({ gpsActive = false, motionActive = false, motionStarting = false, motionStopping = false, ended = false, offerMotion = true, automatic = false, released = true, blocked = false, canMonitor = true, focused = true, hasConsent = true, holdRefresh = false } = {}) {
   let finishRefresh;
   let resumeCheck;
   const effects = [];
@@ -13,13 +13,17 @@ function controls({ gpsActive = false, motionActive = false, motionStarting = fa
   const starts = [];
   const alerts = [];
   let pauses = 0;
+  const streamPauses = [];
+  let consentReads = 0;
   const consent = { consent: true, consent_version: 3, sharing_mode: 'foreground' };
   const snapshot = { bookingCode: 'BK-1', canMonitor, tripStatus: 'started', policy: { consentVersion: 3 } };
   const monitoring = {
-    active: gpsActive, motionActive, motionStarting, snapshot, loading: false,
+    active: gpsActive, motionActive, motionStarting, motionStopping, snapshot, loading: false,
     sharing: { phase: gpsActive ? 'waiting' : 'error' },
     refresh: async () => holdRefresh ? new Promise(resolve => { finishRefresh = () => resolve(snapshot); }) : snapshot,
-    getRememberedConsent: async () => hasConsent ? consent : null,
+    getRememberedConsent: async () => { consentReads++; return hasConsent ? consent : null; },
+    rememberConsent: async () => {},
+    pauseGps: () => streamPauses.push("gps"), pauseMotion: () => streamPauses.push("motion"),
     start: (...args) => starts.push(args),
     stop: () => { pauses++; },
   };
@@ -43,16 +47,22 @@ function controls({ gpsActive = false, motionActive = false, motionStarting = fa
     '@/constants/layout': { mobileLayout: { floatingGap: 8, screenPadding: 16 } },
     './LocationSharingDisclosureDialog': { LocationSharingDisclosureDialog: 'Consent' },
   };
-  const exports = {};
-  vm.runInNewContext(ts.transpileModule(readFileSync(new URL('./TelematicsMonitoringControls.tsx', import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText, { exports, require: name => { assert(name in dependencies, name); return dependencies[name]; } });
-  const tree = exports.TelematicsMonitoringControls({
-    monitoring, operatorId: 7, released, ended, offerMotion, blocked, unread: 0,
-    onActivity() {}, onResumeCheck: callback => { resumeCheck = callback; },
+  function load(path) {
+    const exports = {};
+    vm.runInNewContext(ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+    }).outputText, { exports, setTimeout, require: name => { assert(name in dependencies, name); return dependencies[name]; } });
+    return exports;
+  }
+  const actions = load('../../hooks/telematics/useTelematicsMonitoringActions.ts').useTelematicsMonitoringActions({
+    monitoring, operatorId: 7, released, ended, offerMotion, blocked, onResumeCheck: callback => { resumeCheck = callback; },
   });
-  const items = tree.props.children[0].props.children.props.items;
+  const tree = load('./TelematicsMonitoringControls.tsx').TelematicsMonitoringControls({
+    monitoring, actions, released, ended, offerMotion, blocked, unread: 0, onActivity() {},
+  });
+  const items = tree.props.children.props.items;
   return {
+    actions, streamPauses, get consentReads() { return consentReads; },
     start: items.find(item => item.key === 'monitoring'),
     pause: items.find(item => item.key === 'pause'),
     finishRefresh: () => finishRefresh?.(), effects, disclosures, starts, alerts, resume: () => resumeCheck?.(),
@@ -145,7 +155,7 @@ test('a fresh release starts only GPS when the calibration profile offers no mot
   h.effects.forEach(effect => effect());
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.starts.length, 1);
-  assert.equal(h.starts[0][2], undefined);
+  assert.equal(h.starts[0][2], false);
 });
 
 
@@ -154,4 +164,54 @@ test('opening a paused rental without a fresh release request does not restart i
   h.effects.forEach(effect => effect());
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.starts.length, 0);
+});
+
+
+test('GPS resume does not run a motion check or start motion, even when both streams are paused', async () => {
+  const h = controls();
+  await h.actions.requestStart('gps');
+  assert.equal(h.requiresCheck, false);
+  assert.equal(h.starts.length, 1);
+  assert.equal(h.starts[0][2], false);
+  assert.equal(h.starts[0][3], true);
+});
+
+test('motion-only resume retains the check and confirmation without requesting GPS consent or starting GPS', async () => {
+  const h = controls();
+  await h.actions.requestStart('motion');
+  assert.equal(h.consentReads, 0);
+  assert.equal(h.requiresCheck, true);
+  h.resume();
+  h.alerts.at(-1).buttons.find(button => button.text === 'Start').onPress();
+  assert.equal(h.starts[0][1], null);
+  assert.equal(h.starts[0][2], true);
+  assert.equal(h.starts[0][3], false);
+});
+
+test('individual pause actions call only the selected stream', () => {
+  const h = controls({ gpsActive: true, motionActive: true });
+  for (const stream of ['gps', 'motion']) {
+    h.actions.pause(stream);
+    h.alerts.at(-1).buttons.find(button => button.text === 'Pause').onPress();
+  }
+  assert.deepEqual(h.streamPauses, ['gps', 'motion']);
+  assert.equal(h.pauses, 0);
+});
+
+test('pausing all invalidates a motion-resume continuation and a delayed confirmation', async () => {
+  const h = controls();
+  await h.actions.requestStart('motion');
+  h.actions.pause();
+  h.alerts.at(-1).buttons.find(button => button.text === 'Pause').onPress();
+  h.resume();
+  assert.equal(h.starts.length, 0);
+
+  const confirmed = controls({ motionActive: false });
+  await confirmed.actions.requestStart('motion');
+  confirmed.resume();
+  const start = confirmed.alerts.at(-1).buttons.find(button => button.text === 'Start');
+  confirmed.actions.pause();
+  confirmed.alerts.at(-1).buttons.find(button => button.text === 'Pause').onPress();
+  start.onPress();
+  assert.equal(confirmed.starts.length, 0);
 });

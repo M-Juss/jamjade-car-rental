@@ -4,7 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { ArrowLeft, CircleAlert, FileCheck2, RefreshCcw } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, BackHandler, Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionButton, BookingEmptyState, SectionCard } from '@/components/bookings';
@@ -17,6 +17,9 @@ import { TelematicsSetupCards } from '@/components/telematics/TelematicsSetupCar
 import { TelematicsSetupResults } from '@/components/telematics/TelematicsSetupResults';
 import { TelematicsDrawer, telematicsDrawerPositions, type TelematicsTab } from '@/components/telematics/TelematicsDrawer';
 import { TelematicsMap } from '@/components/telematics/TelematicsMap';
+import { TelematicsGpsMonitoring } from '@/components/telematics/TelematicsGpsMonitoring';
+import { LocationSharingDisclosureDialog } from '@/components/telematics/LocationSharingDisclosureDialog';
+import { useTelematicsMonitoringActions } from '@/hooks/telematics/useTelematicsMonitoringActions';
 import { TelematicsMonitoringControls } from '@/components/telematics/TelematicsMonitoringControls';
 import { TelematicsStageDialog } from '@/components/telematics/TelematicsStageDialog';
 import { TelematicsVehicleSummary } from '@/components/telematics/TelematicsVehicleSummary';
@@ -60,6 +63,11 @@ export function TelematicsHandoverScreen() {
   const activity = useTelematicsActivity(bookingId ?? '');
   const released = handover?.eligibility.state === 'released';
   const ended = handover?.eligibility.state === 'rental_ended';
+  const monitoringEnded = ended || monitoring.snapshot?.tripStatus === 'ended';
+  const monitoringBlocked = busy || loading || Boolean(loadError);
+  const offerMotion = handover?.calibration.profile.id === 'rc_demo';
+  const monitoringActions = useTelematicsMonitoringActions({ monitoring, released, ended: monitoringEnded, blocked: monitoringBlocked,
+    offerMotion, operatorId: user?.id, onResumeCheck: stationaryCheck.open });
   const handoverCode = handover?.bookingCode;
   useFocusEffect(useCallback(() => {
     if (!handoverCode) return;
@@ -246,18 +254,19 @@ export function TelematicsHandoverScreen() {
           {view === 'overview' ? feedbackView : null}
         </> : null}
         {tab === 'activity' ? <>
+          {(released || ended) ? <TelematicsGpsMonitoring monitoring={monitoring} actions={monitoringActions} disabled={monitoringBlocked} ended={monitoringEnded}
+            notice={monitoringNotice} showMotionNotice={!monitoring.active && (monitoring.motionActive || monitoring.motionStarting)} /> : null}
           {(released || ended) && user?.id && handover.calibration.profile.id === 'rc_demo' ? <RentalMotionMonitoring key={handover.bookingCode} bookingCode={handover.bookingCode} userId={user.id}
             status={monitoring.motionStatus} starting={monitoring.motionStarting} motionError={monitoring.motionError} refreshStatus={monitoring.refreshMotionStatus}
-            ended={ended} /> : null}
-          {monitoringNotice || sharing?.needsSettings ? <SectionCard title="GPS monitoring" icon={CircleAlert}>
-            {monitoringNotice ? <Text accessibilityLiveRegion="polite" className="font-sans text-body text-secondary-foreground">{monitoringNotice}</Text> : null}
-            {sharing?.needsSettings ? <ActionButton label="Open device settings" onPress={() => void Linking.openSettings().catch(() => Alert.alert('Settings unavailable', 'Open device Settings to allow location access.'))} /> : null}
-          </SectionCard> : null}
+            ended={monitoringEnded} stopping={monitoring.motionStopping} controlsDisabled={monitoringBlocked || monitoring.loading || !monitoring.snapshot?.canMonitor}
+            onPause={() => monitoringActions.pause('motion')} onResume={() => void monitoringActions.requestStart('motion')} /> : null}
           <TelematicsActivity activity={activity} showError={!monitoringNotice} />
         </> : null}
       </View>
     </TelematicsDrawer>}
-    {handover || monitoring.active || monitoring.motionActive ? <TelematicsMonitoringControls operatorId={user?.id} monitoring={monitoring} released={released} ended={handover?.eligibility.state === 'rental_ended' || monitoring.snapshot?.tripStatus === 'ended'} blocked={busy || loading || Boolean(loadError)} unread={activity.unread} offerMotion={handover?.calibration.profile.id === 'rc_demo'} onResumeCheck={stationaryCheck.open} onActivity={() => { selectTab('activity'); setExpanded(true); void activity.refresh(); }} /> : null}
+    {handover || monitoring.active || monitoring.motionActive ? <TelematicsMonitoringControls monitoring={monitoring} actions={monitoringActions} released={released} ended={monitoringEnded} blocked={monitoringBlocked} unread={activity.unread} offerMotion={offerMotion} onActivity={() => { selectTab('activity'); setExpanded(true); void activity.refresh(); }} /> : null}
+    {monitoring.snapshot ? <LocationSharingDisclosureDialog visible={monitoringActions.disclosureOpen} policy={monitoring.snapshot.policy}
+      onDismiss={monitoringActions.begin} onCancel={monitoringActions.cancel} onAgree={monitoringActions.agree} /> : null}
     <StationaryResumeCheckDialog check={stationaryCheck} initialSettings={handover?.calibration} />
     <TelematicsStageDialog
       title={view === 'calibration' ? 'Calibration' : 'Device setup'}

@@ -252,11 +252,11 @@ it('allows the current assigned Driver and blocks former Drivers and the non-ope
     $this->postJson($this->url.'/sessions/'.$id.'/stop')->assertNotFound();
 });
 
-it('retains motion capture during an interrupted GPS pause and protects the original capture cutoff on manual pause', function () {
+it('retains motion capture and accepts batches after a GPS-only or interrupted pause', function (array $pause) {
     $id = $this->postJson($this->url.'/start', $this->input)->assertOk()->json('data.id');
     $this->travel(3)->seconds();
     $this->postJson(str_replace('motion-monitoring', 'location-monitoring', $this->url).'/pause',
-        ['session_token' => str_repeat('x', 64), 'reason' => 'interrupted'])->assertOk();
+        ['session_token' => str_repeat('x', 64), ...$pause])->assertOk();
     expect(DriveMonitoringSession::find($id)->capture_closed_ms)->toBeNull();
     $payload = ['client_batch_id' => (string) Str::uuid(), 'version' => 'rc-demo-inference-v1',
         'windows' => [['id' => 'w-0-400', 'start_ms' => 0, 'end_ms' => 400, 'features' => array_fill(0, 35, 0),
@@ -266,6 +266,19 @@ it('retains motion capture during an interrupted GPS pause and protects the orig
         'predictions' => [['id' => 'w-0-400', 'class' => 'normal_motion', 'vote' => .9]],
     ]);
     $this->postJson($this->url.'/sessions/'.$id.'/batches', $payload)->assertOk();
+})->with([
+    'GPS interruption' => [['reason' => 'interrupted']],
+    'manual GPS-only pause' => [['reason' => 'manual', 'scope' => 'gps']],
+]);
+
+it('keeps the legacy all-stream cutoff and validates the pause scope', function () {
+    $id = $this->postJson($this->url.'/start', $this->input)->assertOk()->json('data.id');
+    $pauseUrl = str_replace('motion-monitoring', 'location-monitoring', $this->url).'/pause';
+    $this->postJson($pauseUrl, ['session_token' => str_repeat('x', 64), 'scope' => 'invalid'])
+        ->assertUnprocessable()->assertJsonValidationErrors('scope');
+    expect(DriveMonitoringSession::find($id)->capture_closed_ms)->toBeNull();
+    $this->postJson($pauseUrl, ['session_token' => str_repeat('x', 64), 'reason' => 'manual'])->assertOk();
+    expect(DriveMonitoringSession::find($id)->capture_closed_ms)->not->toBeNull();
 });
 
 it('converts tilted native calibration into a right-handed frame and radians per second without training labels', function () {

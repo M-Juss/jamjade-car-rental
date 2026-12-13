@@ -35,7 +35,7 @@ export function startLocationMonitoringSchema(policy: LocationMonitoringPolicy) 
   });
 }
 
-export const pauseLocationMonitoringSchema = z.object({ session_token: z.string().length(64), reason: z.enum(['manual', 'interrupted']).optional() });
+export const pauseLocationMonitoringSchema = z.object({ session_token: z.string().length(64), reason: z.enum(['manual', 'interrupted']).optional(), scope: z.enum(['all', 'gps']).optional() });
 export function updateLatestLocationSchema(policy: LocationMonitoringPolicy) {
   return latestLocationSchema(policy).extend({ session_token: pauseLocationMonitoringSchema.shape.session_token });
 }

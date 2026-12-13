@@ -35,7 +35,7 @@ function harness(overrides = {}) {
       return { ...snapshot, sessionToken: 'a'.repeat(64) };
     },
     update: async (code, fix, token) => { updates.push({ code, fix, token }); snapshot = { ...snapshot, lastLocationAt: fix.captured_at }; return snapshot; },
-    pause: async (code, token, signal, reason) => { pauses.push({ code, token, reason }); snapshot = { ...snapshot, tripStatus: 'paused' }; },
+    pause: async (code, token, signal, reason, scope) => { pauses.push({ code, token, reason, scope }); snapshot = { ...snapshot, tripStatus: 'paused' }; },
     prepare: async () => {},
     watch: async (interval, onReading, onFailure) => { watches.push(interval); reading = onReading; failure = onFailure; return { remove: () => { removes++; } }; },
     onRentalUnavailable: () => { rentalUnavailable++; },
@@ -582,4 +582,20 @@ test('foreground GPS exit reports an interruption rather than manually pausing m
   await flush();
   assert.equal(h.pauses.at(-1).reason, 'interrupted');
   assert.equal(h.session.getSnapshot().phase, 'paused');
+});
+
+
+test('GPS-only pause removes its watcher and forwards a separate scope without marking a motion cutoff', async () => {
+  const h = harness();
+  await h.session.start('DEMO', consent);
+  await h.send();
+  await h.session.stop(undefined, undefined, undefined, undefined, 'gps');
+  assert.equal(h.session.getSnapshot().phase, 'paused');
+  assert.equal(h.removes, 1);
+  assert.equal(h.pauses.at(-1).scope, 'gps');
+  assert.equal(h.pauses.at(-1).reason, 'manual');
+  h.advance(5000); await h.send();
+  assert.equal(h.updates.length, 0);
+  assert.equal(schemas.pauseLocationMonitoringSchema.safeParse({ session_token: 'a'.repeat(64), scope: 'gps' }).success, true);
+  assert.equal(schemas.pauseLocationMonitoringSchema.safeParse({ session_token: 'a'.repeat(64), scope: 'invalid' }).success, false);
 });

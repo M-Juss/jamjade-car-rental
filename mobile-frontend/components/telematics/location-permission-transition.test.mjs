@@ -61,7 +61,22 @@ function harness(file, platform) {
   }).outputText, { exports, setTimeout: callback => timers.push(callback), require: name => {
     assert(name in dependencies, name); return dependencies[name];
   } });
-  const component = Object.values(exports)[0];
+  let component = Object.values(exports)[0];
+  if (file === './TelematicsMonitoringControls.tsx') {
+    const actionExports = {};
+    vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../../hooks/telematics/useTelematicsMonitoringActions.ts', import.meta.url), 'utf8'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+    }).outputText, { exports: actionExports, setTimeout: callback => timers.push(callback), require: name => {
+      assert(name in dependencies, name); return dependencies[name];
+    } });
+    const Controls = component;
+    component = props => {
+      const actions = actionExports.useTelematicsMonitoringActions(props);
+      return element('Screen', { children: [Controls({ ...props, actions }), element('Disclosure', {
+        onAgree: actions.agree, onCancel: actions.cancel, onDismiss: actions.begin, visible: actions.disclosureOpen,
+      })] });
+    };
+  }
   const props = { bookingCode: 'DEMO', ensureAvailable: async () => true, monitoringPolicy: policy,
     released: true, offerMotion: false,
     monitoring: { snapshot: { bookingCode: 'DEMO', canMonitor: true, policy },

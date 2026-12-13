@@ -433,3 +433,13 @@ for contracts, validation, checks and physical/deployment limits.
 PayPal mock-defense settlement stores original payables separately from snapshotted provider charge amounts in Laravel payments. The shared checkout service verifies the provider amount before settling original balances and allocations. See [the financial document guide](booking-financial-documents.md#mock-defense-paypal-settlement--2026-12-08).
 
 Driver rental release now hands a one-use operator/booking-scoped foreground start instruction to the shared mobile monitoring controls. Existing consent, permissions and independent collection services own startup. See [the Driver release handoff](telematics-master-plan.md#driver-start-rental-monitoring-handoff--2026-12-08).
+
+
+### Independent rental monitoring controls — 2026-12-13
+
+The shared mobile Telematics action hook now owns GPS-only, motion-only and joint
+pause/resume intent. Laravel accepts an optional GPS-only pause scope while
+preserving the existing default motion cutoff for released clients. The native
+collectors, authorization and calibration owners are unchanged; no dependency or
+migration is added. See the [central control contract](telematics-master-plan.md#independent-gps-and-motion-pause-controls--2026-12-13)
+for source paths, iOS background-support behavior and verification.

@@ -8,14 +8,14 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 
 // Model the real mount order: child controls start their refresh before the
 // parent's handover-change effect requests the same monitoring snapshot.
-function harness({ automatic = true } = {}) {
+function harness({ automatic = true, mountControlsEarly = false } = {}) {
   const parent = { slots: [], effects: [] };
   const child = { slots: [], effects: [] };
   let scope;
   let cursor;
   let scheduled = false;
   let alive = true;
-  let handover = false;
+  let handover = mountControlsEarly;
   let code = 'BK-1';
   let current;
   let tree;
@@ -104,17 +104,20 @@ function harness({ automatic = true } = {}) {
   }
   const { useRentalLocationMonitoring } = load('./useLocationMonitoring.ts');
   const { TelematicsMonitoringControls } = load('../../components/telematics/TelematicsMonitoringControls.tsx');
+  const { useTelematicsMonitoringActions } = load('./useTelematicsMonitoringActions.ts');
   function render() {
     scope = parent; cursor = 0;
     current = useRentalLocationMonitoring(code);
     react.useEffect(() => { if (handover) void current.refresh(); }, [handover, current.refresh]);
     if (handover) {
       scope = child; cursor = 0;
-      tree = TelematicsMonitoringControls({
+      const props = {
         monitoring: { ...current, getRememberedConsent: async () => consent },
         operatorId: 7, released: true, ended: false, blocked: false, offerMotion: true,
         unread: 0, onActivity() {}, onResumeCheck() {},
-      });
+      };
+      const actions = useTelematicsMonitoringActions(props);
+      tree = TelematicsMonitoringControls({ ...props, actions });
     }
     while (child.effects.length) child.effects.shift()();
     while (parent.effects.length) parent.effects.shift()();
@@ -198,4 +201,17 @@ test('leaving during the shared release read cancels it without starting collect
   assert.equal(h.reads.at(-1).signal.aborted, true);
   await settle();
   assert.equal(h.starts.length, 0);
+});
+
+
+test('initial GPS snapshot loading preserves the matching Driver release request until it can start', async () => {
+  const h = harness({ mountControlsEarly: true });
+  try {
+    h.reads[0].finish(); await settle();
+    assert.equal(h.reads.length, 2);
+    h.reads[1].finish(); await settle();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.starts[0][0], 'BK-1');
+    assert.equal(h.starts[0][2], true);
+  } finally { h.leave(); }
 });

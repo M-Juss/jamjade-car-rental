@@ -145,15 +145,15 @@ class LocationMonitoringService
         });
     }
 
-    public function pause(Booking $booking, User $user, string $token, string $reason = 'manual'): Booking
+    public function pause(Booking $booking, User $user, string $token, string $reason = 'manual', string $scope = 'all'): Booking
     {
-        return DB::transaction(function () use ($booking, $user, $token, $reason) {
+        return DB::transaction(function () use ($booking, $user, $token, $reason, $scope) {
             $booking = $this->lockedBooking($booking, $user);
             $trip = $this->assertSession($booking, $token);
             if ($trip->status === 'started') {
                 $trip->update(['status' => 'paused', 'paused_at' => now(), 'location_session_hash' => null]);
                 $this->event($trip, 'trip_paused', $reason === 'interrupted');
-                if ($reason === 'manual') {
+                if ($reason === 'manual' && $scope === 'all') {
                     DriveMonitoringSession::where('telematics_trip_id', $trip->id)->where('status', 'active')->whereNull('capture_closed_ms')->update(['capture_closed_ms' => now()->getTimestampMs()]);
                 }
             }

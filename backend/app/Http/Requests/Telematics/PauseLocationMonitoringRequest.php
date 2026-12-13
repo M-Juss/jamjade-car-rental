@@ -17,6 +17,7 @@ class PauseLocationMonitoringRequest extends BaseFormRequest
         return [
             'session_token' => ['required', 'string', 'size:64'],
             'reason' => ['sometimes', 'string', Rule::in(['manual', 'interrupted'])],
+            'scope' => ['sometimes', 'string', Rule::in(['all', 'gps'])],
         ];
     }
 }

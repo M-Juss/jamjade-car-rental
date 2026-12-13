@@ -31,7 +31,7 @@ function harness({ platform = 'android', phase = 'idle', motionActive = false, p
     snapshot: { canMonitor: true, policy: { consentVersion: 3 } },
     refresh: async () => monitoring.snapshot,
     start: async () => { calls.push('gps-start'); },
-    stop: async () => { calls.push('gps-stop'); monitoring.sharing.phase = 'paused'; schedule(); },
+    stop: async scope => { calls.push(scope === 'gps' ? 'gps-only-stop' : 'gps-stop'); monitoring.sharing.phase = 'paused'; schedule(); },
   };
 
   function schedule() {
@@ -242,5 +242,57 @@ test('backgrounding an already active collector does not pause consented native 
   await settle(); h.appState('inactive'); h.appState('background'); await settle();
   assert.equal(h.current.motionActive, true);
   assert(!h.calls.includes('motion-stop'));
+  h.leave();
+});
+
+
+test('pausing motion leaves GPS active and refreshes the native motion status', async () => {
+  const h = harness({ phase: 'sharing', motionActive: true });
+  await settle();
+  await h.current.pauseMotion();
+  await settle();
+  assert.deepEqual(h.calls, ['motion-stop']);
+  assert.equal(h.current.motionActive, false);
+  assert.equal(h.current.active, true);
+  h.leave();
+});
+
+test('pausing GPS leaves active motion running and uses GPS-only server scope', async () => {
+  const h = harness({ phase: 'sharing', motionActive: true });
+  await settle();
+  await h.current.pauseGps();
+  await settle();
+  assert.deepEqual(h.calls, ['gps-only-stop']);
+  assert.equal(h.current.active, false);
+  assert.equal(h.current.motionActive, true);
+  h.leave();
+});
+
+test('motion-only resume does not start GPS and GPS-only resume does not start motion', async () => {
+  const motion = harness();
+  await settle();
+  motion.current.start('BK-1', null, true, false);
+  await settle();
+  assert.deepEqual(motion.calls, ['motion-start']);
+  motion.leave();
+  const gps = harness();
+  await settle();
+  gps.current.start('BK-1', consent, false);
+  await settle();
+  assert.deepEqual(gps.calls, ['gps-start']);
+  gps.leave();
+});
+
+test('pausing a pending motion start cancels it while GPS keeps running', async () => {
+  const h = harness({ phase: 'sharing' });
+  await settle();
+  h.holdMotionStart(); h.start(); await settle();
+  await h.current.pauseMotion();
+  h.start(); await settle();
+  assert.equal(h.calls.filter(value => value === 'motion-start').length, 1);
+  h.finishMotionStart(); await settle();
+  assert(h.calls.includes('motion-cancelled'));
+  assert.equal(h.calls.includes('gps-stop'), false);
+  assert.equal(h.current.active, true);
   h.leave();
 });

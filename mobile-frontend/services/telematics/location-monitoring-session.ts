@@ -19,7 +19,7 @@ export type LocationMonitoringDependencies = {
   read: (code: string, signal: AbortSignal) => Promise<LocationMonitoringSnapshot>;
   start: (code: string, fix: LatestLocationFix, consent: LocationConsentInput, policy: LocationMonitoringPolicy, signal: AbortSignal) => Promise<LocationMonitoringStart>;
   update: (code: string, fix: LatestLocationFix, token: string, policy: LocationMonitoringPolicy, signal: AbortSignal) => Promise<LocationMonitoringSnapshot>;
-  pause: (code: string, token: string, signal: AbortSignal, reason?: 'manual' | 'interrupted') => Promise<unknown>;
+  pause: (code: string, token: string, signal: AbortSignal, reason?: 'manual' | 'interrupted', scope?: 'all' | 'gps') => Promise<unknown>;
   prepare: (isActive: () => boolean, mode: LocationConsentInput['sharing_mode']) => Promise<void>;
   watch: (interval: number, onReading: (reading: ForegroundLocationReading) => Promise<void>, onError: () => Promise<void>, mode: LocationConsentInput['sharing_mode']) => Promise<{ remove: () => void }>;
   cleanup?: () => Promise<void>;
@@ -110,7 +110,7 @@ export class LocationMonitoringSession {
     this.listeners.forEach((listener) => listener());
   }
 
-  stop(message = 'Location sharing is paused.', phase: LocationSharingPhase = 'paused', needsSettings = false, reason: 'manual' | 'interrupted' = 'manual') {
+  stop(message = 'Location sharing is paused.', phase: LocationSharingPhase = 'paused', needsSettings = false, reason: 'manual' | 'interrupted' = 'manual', scope: 'all' | 'gps' = 'all') {
     const code = this.state.bookingCode;
     const token = this.token;
     this.generation++;
@@ -133,7 +133,7 @@ export class LocationMonitoringSession {
     if (code && token) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 10_000);
-      void this.dependencies.pause(code, token, controller.signal, phase === 'error' || phase === 'offline' ? 'interrupted' : reason).catch(() => {}).finally(() => clearTimeout(timeout));
+      void this.dependencies.pause(code, token, controller.signal, phase === 'error' || phase === 'offline' ? 'interrupted' : reason, scope).catch(() => {}).finally(() => clearTimeout(timeout));
     }
     return cleanup ?? Promise.resolve();
   }

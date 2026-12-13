@@ -22,6 +22,8 @@ export function useTelematicsMonitoring(bookingCode: string, userId: number | un
   const [motionError, setMotionError] = useState<string | null>(null);
   const [motionStarting, setMotionStarting] = useState(false);
   const motionIntent = useRef<{ cancelled: boolean } | null>(null);
+  const motionStop = useRef<Promise<void> | null>(null);
+  const [motionStopping, setMotionStopping] = useState(false);
   const released = handover?.eligibility.state === 'released';
   const ended = handover?.eligibility.state === 'rental_ended';
   const checkMotionStatus = released || ended || !handover;
@@ -29,12 +31,20 @@ export function useTelematicsMonitoring(bookingCode: string, userId: number | un
   const startRef = useRef(monitoring.start);
   const stopRef = useRef(monitoring.stop);
   startRef.current = monitoring.start;
-  stopRef.current = () => {
-    motionIntent.current = null;
-    setMotionStarting(false);
-    void pauseRentalDriveMonitoring().catch(() => setMotionError(Platform.OS === 'ios'
+  const pauseMotion = () => {
+    if (motionIntent.current) motionIntent.current.cancelled = true;
+    if (motionStop.current) return motionStop.current;
+    setMotionStopping(true);
+    const stop = pauseRentalDriveMonitoring().then(() => refreshMotionStatus()).catch(() => setMotionError(Platform.OS === 'ios'
       ? 'Motion could not be stopped. Close JamJade before trying again.'
-      : 'Motion could not be stopped from this screen. Use Stop readings in the Android notification.'));
+      : 'Motion could not be stopped from this screen. Use Stop readings in the Android notification.')).finally(() => {
+      if (motionStop.current === stop) { motionStop.current = null; setMotionStopping(false); }
+    });
+    motionStop.current = stop;
+    return stop;
+  };
+  stopRef.current = () => {
+    void pauseMotion();
     return monitoring.stop();
   };
   const { refresh, snapshot } = monitoring;
@@ -94,9 +104,10 @@ export function useTelematicsMonitoring(bookingCode: string, userId: number | un
     return () => clearInterval(timer);
   }, [checkMotionStatus, bookingCode, userId, foreground, refreshMotionStatus]);
 
-  const start = useCallback((code: string, consent: LocationConsentInput, includeMotion = false) => {
-    if (!focused.current || AppState.currentState !== 'active' || code !== bookingCode || !released || accessLost || motionIntent.current) return;
-    if (!gpsActive) void startRef.current(code, consent);
+  const start = useCallback((code: string, consent: LocationConsentInput | null, includeMotion = false, includeGps = true) => {
+    if (!focused.current || AppState.currentState !== 'active' || code !== bookingCode || !released || accessLost) return;
+    if (includeGps && consent && !gpsActive) void startRef.current(code, consent);
+    if (motionIntent.current || motionStop.current) return;
     setMotionError(null);
     if (!includeMotion || !userId || handover?.calibration.profile.id !== 'rc_demo') return;
     const intent = { cancelled: false };
@@ -109,7 +120,7 @@ export function useTelematicsMonitoring(bookingCode: string, userId: number | un
         const status = await rentalMotionStatus(userId);
         if (!isCurrent()) return;
         if (status?.active && status.booking_code === bookingCode) return;
-        if (status?.unfinished.some(item => item.booking_code === bookingCode)) throw new Error('Finish the previous motion sync before resuming both.');
+        if (status?.unfinished.some(item => item.booking_code === bookingCode)) throw new Error('Finish the previous motion sync before resuming motion.');
         await beginRentalDriveMonitoring(userId, bookingCode, isCurrent);
       } catch (error) {
         if (isCurrent()) setMotionError(error instanceof Error ? error.message : 'Drive Monitoring could not start.');
@@ -153,8 +164,10 @@ export function useTelematicsMonitoring(bookingCode: string, userId: number | un
   };
   const stop = () => { preparation.current.clear(); setPrepared(false); void stopRef.current(); };
 
-  return { ...monitoring, start, stop, prepare, prepared, rememberedConsent, consentLoading, getRememberedConsent, rememberConsent,
-    motionStatus, motionError, motionStarting, refreshMotionStatus,
+  const pauseGps = () => { preparation.current.clear(); setPrepared(false); return monitoring.stop('gps'); };
+
+  return { ...monitoring, start, stop, pauseGps, pauseMotion, prepare, prepared, rememberedConsent, consentLoading, getRememberedConsent, rememberConsent,
+    motionStatus, motionError, motionStarting, motionStopping, refreshMotionStatus,
     motionActive,
     active: gpsActive };
 }

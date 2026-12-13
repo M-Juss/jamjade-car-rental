@@ -68,5 +68,5 @@ export function useRentalLocationMonitoring(bookingCode: string) {
 
   return { snapshot, loading, error, refresh, sharing: sharing.bookingCode === bookingCode ? sharing : null,
     start: locationMonitoring.start.bind(locationMonitoring),
-    stop: () => locationMonitoring.getSnapshot().bookingCode === bookingCode ? locationMonitoring.stop() : Promise.resolve() };
+    stop: (scope: 'all' | 'gps' = 'all') => locationMonitoring.getSnapshot().bookingCode === bookingCode ? locationMonitoring.stop(undefined, undefined, undefined, undefined, scope) : Promise.resolve() };
 }

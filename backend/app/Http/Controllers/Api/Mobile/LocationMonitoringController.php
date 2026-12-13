@@ -35,7 +35,7 @@ class LocationMonitoringController extends Controller
 
     public function pause(PauseLocationMonitoringRequest $request, string $booking): JsonResponse
     {
-        return $this->response(['booking' => $this->monitoring->pause($this->monitoring->bookingFor($request->user(), $booking), $request->user(), $request->validated('session_token'), $request->validated('reason', 'manual'))]);
+        return $this->response(['booking' => $this->monitoring->pause($this->monitoring->bookingFor($request->user(), $booking), $request->user(), $request->validated('session_token'), $request->validated('reason', 'manual'), $request->validated('scope', 'all'))]);
     }
 
     private function response(array $state): JsonResponse
