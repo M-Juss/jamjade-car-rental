@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Booking;
 use App\Models\RcAnnotationRevision;
 use App\Models\RcCollectionContext;
 use App\Models\RcCollectionSession;
@@ -10,6 +11,7 @@ use App\Models\RcObservationRevision;
 use App\Models\RcProcessingRun;
 use App\Models\User;
 use App\Models\VehicleConfigurationOption;
+use App\Services\DriveMonitoringFeatureService;
 use App\Services\RcBaselineTrainingService;
 use App\Services\RcDemoInferenceService;
 use App\Services\RcModelDatasetService;
@@ -19,8 +21,10 @@ use App\Services\RcModelTrainingSourceService;
 use App\Services\RcMotionProcessing;
 use App\Services\RcPilotTrainingService;
 use App\Services\RcRuntimeForestService;
+use App\Services\RcVehicleModelService;
 use App\Support\RcRuntimeArtifact;
 use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
@@ -29,6 +33,59 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(RefreshDatabase::class);
+
+it('binds an experimental candidate only to its intended vehicle and protects the global model', function () {
+    $vehicle = availableVehicle();
+    $other = availableVehicle();
+    $model = modelVersionFixture($this->admin);
+    $model->update(['training_basis' => ['experiment' => ['vehicle_id' => $vehicle->id, 'augmentation' => 'acceleration-scale-5pct-v1']]]);
+    $service = app(RcVehicleModelService::class);
+    $service->assign($this->admin, $vehicle, $model);
+    $booking = new Booking(['vehicle_id' => $vehicle->id]);
+    expect($service->modelHash($booking, true))->toBe($model->model_sha256)
+        ->and($service->modelHash(new Booking(['vehicle_id' => $other->id]), true))->toBe(RcDemoInferenceService::MODEL_SHA256)
+        ->and($service->modelHash(new Booking(['vehicle_id' => $other->id]), false))->toBe(RcDemoInferenceService::MODEL_SHA256);
+    expect(fn () => $service->modelHash($booking, false))->toThrow(HttpException::class);
+    expect(fn () => $service->assign($this->admin, $other, $model))->toThrow(HttpException::class);
+    $this->actingAs($this->admin, 'web')->postJson('/admin/rc-research/model-versions/activate', ['version_id' => $model->id, 'base_revision' => 0, 'reviewed' => true])->assertUnprocessable();
+    expect(app(RcModelRegistry::class)->state()['version_id'])->toBeNull();
+    $service->assign($this->admin, $vehicle, null);
+    expect($service->modelHash($booking, true))->toBe(RcDemoInferenceService::MODEL_SHA256);
+});
+
+it('rejects foreign assignments and fails closed for corrupted assigned artifacts', function () {
+    $vehicle = availableVehicle();
+    $model = modelVersionFixture($this->admin);
+    $model->update(['training_basis' => ['experiment' => ['vehicle_id' => $vehicle->id, 'augmentation' => 'acceleration-scale-5pct-v1']]]);
+    $service = app(RcVehicleModelService::class);
+    $other = User::factory()->create(['is_active' => true]);
+    $other->assignRole('admin');
+    expect(fn () => $service->assign($other, $vehicle, $model))->toThrow(ModelNotFoundException::class);
+    $service->assign($this->admin, $vehicle, $model);
+    Storage::disk('local')->put($model->artifact_path, Crypt::encryptString('{}'));
+    expect(fn () => $service->modelHash(new Booking(['vehicle_id' => $vehicle->id]), true))->toThrow(HttpException::class);
+});
+
+it('matches feature scaling to recomputation from scaled processed acceleration samples', function () {
+    $samples = [];
+    foreach (range(0, 49) as $i) {
+        $samples[] = [$i * 20, sin($i), cos($i), $i * -.01, .1, -.2, sin($i / 5)];
+    }
+    $service = app(DriveMonitoringFeatureService::class);
+    $original = $service->extract($samples);
+    foreach ([.95, 1.05] as $factor) {
+        $scaled = $service->extract(array_map(function ($row) use ($factor) {
+            foreach ([1, 2, 3] as $axis) {
+                $row[$axis] *= $factor;
+            }
+
+            return $row;
+        }, $samples));
+        foreach ($scaled as $index => $value) {
+            expect(abs($value - $original[$index] * ($index < 15 ? $factor : 1)))->toBeLessThan(1e-12);
+        }
+    }
+});
 
 function modelVersionFixture(User $owner, string $state = 'ready'): RcModelVersion
 {

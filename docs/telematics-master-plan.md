@@ -1,6 +1,93 @@
 # Telematics and RC Research: central implementation guide
 
 
+### Vehicle-specific motorcycle augmentation experiment — 2026-12-13
+
+The operator authorized riding a 125cc motorcycle while using the existing Avanza
+demo booking record. This is an experimental physical-vehicle substitution, not
+evidence of Avanza or motorcycle classification accuracy. Booking records still
+identify the Avanza; these runs must be described as motorcycle demo experiments
+when interpreting events, grades or reports.
+
+`TrainMotorcycleExperiment` (`rc:models:motorcycle-experiment`) trains a separate
+candidate from the checksum-bound baseline development corpus. Recipe
+`acceleration-scale-5pct-v1` includes each original and copies at 0.95 and 1.05
+times processed linear acceleration. Positive scaling of the first 15 features
+is algebraically equivalent to recomputing the acceleration mean, population
+standard deviation, minimum, maximum and RMS from scaled processed samples.
+Gyroscope statistics and the five yaw features remain unchanged. Originals,
+gravity, timing and annotations are not rewritten. Label preservation at ±5%
+is an experimental assumption, not an established motorcycle conversion.
+
+The Python trainer splits original examples by whole research session **before**
+augmenting each development fold; validation contains originals only. It also
+fits an unaugmented comparator on the same folds and recipe. Reserved final
+evaluation recordings are not used. The final candidate fits all 353 development
+examples and their two variants: 1,059 rows from 144 original recordings, not
+1,059 independent observations. Encrypted training-basis metadata records the
+recipe, intended booking vehicle ID, physical motorcycle and experimental status.
+Model hash, validation metrics and PHP/Python parity retain the existing private
+registry contract. Experimental versions cannot be globally activated or inherited
+as ordinary RC training sources.
+
+`RcVehicleModelService` resolves the booking's exact `vehicle_id` through the
+`rc_vehicle_models` table when a new motion monitoring segment starts. Technical
+Admin assignment verifies ownership, ready state, intended vehicle, session
+coverage and encrypted artifact integrity, and writes an audit entry. A missing
+assignment preserves existing shared RC selection. A broken assignment fails
+closed; clients without the registry capability receive an update error rather
+than silently using the baseline. Existing operator/release/calibration/consent
+requirements still apply. The selected hash is fixed in `DriveMonitoringSession`;
+idempotent retries and pending transfers retain it. Assignment changes or removal
+affect new segments only, including segments started after a pause. Existing
+event confirmation thresholds remain the RC experimental settings; no
+motorcycle-specific thresholds have been validated.
+
+Local execution on 2026-12-13 added the two pending model-registry migrations and
+`2026_12_13_000001_create_rc_vehicle_models.php`, trained candidate
+`01a26ee2-3f83-717e-9b1b-c7a3521c2562`, and assigned it to vehicle ID **5**
+(the operator-selected Avanza). Five-fold validation over six development
+sessions returned **94.9008% accuracy / 0.907253 macro F1**, versus **94.0510% /
+0.906007** for the unaugmented comparator. This is three additional correct RC
+interval predictions out of 353, not a significant generalization or motorcycle
+claim. Harsh-cornering recall remains 11/23 (47.83%); harsh-braking precision
+decreased from 83.33% to 76.92%. Neither these CV results nor their comparison
+should be compared directly with the frozen model's separate final-evaluation
+98.01% result.
+
+Commands run from `backend/` (replace IDs for another local/deployed database;
+the model needs the same encryption key and private baseline export):
+
+```sh
+php artisan rc:models:motorcycle-experiment <vehicle-id> <admin-id>
+php artisan rc:models:motorcycle-experiment <vehicle-id> <admin-id> --assign=<ready-experiment-version-id>
+php artisan rc:models:motorcycle-experiment <vehicle-id> <admin-id> --clear
+```
+
+Default execution trains only its own queued version, then assigns the verified
+candidate. It does not process unrelated queued jobs. Reassignment can reuse a
+ready candidate; clearing restores shared selection for future segments. No new
+web form or mobile/native API is introduced: existing start responses already
+carry the model hash through Android/iOS transfer and server inference.
+
+Verification: all 1,791 backend tests passed (13,583 assertions), plus five Python
+training/augmentation checks. The focused run passed 57 checks (758 assertions),
+and the later source-inheritance run passed 10 checks (43 assertions).
+Feature recomputation equivalence, local artifact and assignment resolution,
+unchanged global baseline and another vehicle's default resolution passed.
+Changed PHP files pass Pint and `git diff --check` passes. Full Pint retains the
+unrelated formatting issue in
+`2026_11_11_210000_add_owner_and_admin_invitations.php`.
+Physical motorcycle capture, model delivery on the installed
+phone, hosted deployment and motorcycle accuracy remain unverified. No booking
+was released and no sensors were started by this implementation.
+
+Sources: `backend/app/Console/Commands/TrainMotorcycleExperiment.php`,
+`app/Services/RcVehicleModelService.php`, `RcModelTrainingService.php`,
+`RcModelRegistry.php`, `RcModelTrainingSourceService.php`,
+`RentalMotionMonitoringService.php`, `backend/ml/train_rc_model_version.py`, and
+the model-version/rental-motion feature checks plus Python augmentation checks.
+
 ### RC model versions and real-vehicle preparation — 2026-12-05
 
 

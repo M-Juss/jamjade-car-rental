@@ -12,6 +12,15 @@ processing methods, contracts, experiments, evidence, and the AI delivery plan.
 
 ## RC model versioning — 2026-12-05
 
+2026-12-13 experimental extension: Laravel now supports an audited model
+assignment per booked vehicle ID for the operator's motorcycle demo using an
+existing Avanza record. A project-local Artisan command trains a separate ±5%
+acceleration augmentation candidate through the existing Python/private-forest
+pipeline. Only development folds receive synthetic variants; monitoring segments
+pin the assigned model hash through existing mobile contracts. The local candidate
+is trained and assigned; hosted rollout and physical motorcycle validation remain
+pending. See the [experiment contract](telematics-master-plan.md#vehicle-specific-motorcycle-augmentation-experiment--2026-12-13).
+
 Laravel now owns a versioned RC model registry and immutable training selections.
 An explicit web Admin action queues a candidate; the project-local
 `rc:models:work` Artisan worker uses pinned `backend/ml/.venv` Python/scikit-learn,

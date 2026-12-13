@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\LocationMonitoringService;
 use App\Services\NotificationService;
 use App\Services\RcDemoInferenceService;
+use App\Services\RcVehicleModelService;
 use App\Services\RentalDrivingReportService;
 use App\Services\RentalMotionCoverageService;
 use App\Services\RentalMotionReferenceService;
@@ -62,6 +63,16 @@ it('binds an explicitly consented RC motion segment to the existing real-car ren
     $this->postJson($this->url.'/sessions/'.$id.'/stop')->assertOk()->assertJsonPath('data.status', 'stopped');
     $this->postJson($this->url.'/start', [...$this->input, 'client_session_id' => (string) Str::uuid()])->assertOk();
     expect($this->booking->telematicsTrips()->count())->toBe(1);
+});
+
+it('pins the booked vehicle model once and retains it for idempotent starts after reassignment', function () {
+    $hash = str_repeat('a', 64);
+    $this->mock(RcVehicleModelService::class)->shouldReceive('modelHash')->once()
+        ->withArgs(fn ($booking, $supports) => $booking->vehicle_id === $this->booking->vehicle_id && $supports)->andReturn($hash);
+    $input = [...$this->input, 'model_contract_version' => 'rc-model-registry-v1'];
+    $id = $this->postJson($this->url.'/start', $input)->assertOk()->assertJsonPath('data.model_sha256', $hash)->json('data.id');
+    $this->postJson($this->url.'/start', $input)->assertOk()->assertJsonPath('data.id', $id)->assertJsonPath('data.model_sha256', $hash);
+    expect(DriveMonitoringSession::sole()->model_sha256)->toBe($hash);
 });
 
 it('requires release, RC mode, fresh motion consent and unchanged mount confirmation', function () {

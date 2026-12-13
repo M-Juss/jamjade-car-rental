@@ -123,3 +123,10 @@ it('does not treat an unknown inherited snapshot as a baseline-free model', func
     $model = sourceModel($this->actor, [], ['baseline_snapshot_sha256' => str_repeat('f', 64)]);
     $this->actingAs($this->actor, 'web')->getJson('/admin/rc-research/model-versions/recordings?base_model_id='.$model->id)->assertUnprocessable()->assertJsonValidationErrors('base_model_id');
 });
+
+it('keeps an experimental augmented model out of ordinary inherited RC training', function () {
+    $model = sourceModel($this->actor, [], ['experiment' => ['vehicle_id' => 5, 'augmentation' => 'acceleration-scale-5pct-v1']]);
+    expect(fn () => app(RcModelTrainingSourceService::class)->resolve($this->actor, $model->id))->toThrow(ValidationException::class);
+    $this->actingAs($this->actor, 'web')->getJson('/admin/rc-research/model-versions/recordings?base_model_id='.$model->id)
+        ->assertUnprocessable()->assertJsonValidationErrors('base_model_id');
+});

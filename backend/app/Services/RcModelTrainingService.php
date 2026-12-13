@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\RcModelVersion;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Support\RcNativeProtocol;
 use App\Support\RcRuntimeArtifact;
 use Illuminate\Support\Facades\Crypt;
@@ -29,12 +30,17 @@ class RcModelTrainingService
         return is_executable(base_path('ml/.venv/bin/python'));
     }
 
-    public function request(User $actor, array $input): RcModelVersion
+    public function request(User $actor, array $input, ?int $experimentVehicleId = null): RcModelVersion
     {
         abort_unless($actor->is_active && $actor->hasRole('admin') && app(RcResearchAccessService::class)->enabled(), 403);
         abort_unless($this->available(), 503, 'Training is unavailable on this server.');
 
-        return DB::transaction(function () use ($actor, $input) {
+        if ($experimentVehicleId !== null) {
+            Vehicle::findOrFail($experimentVehicleId);
+            abort_unless($input['base_model_id'] === 'baseline' && $input['recording_ids'] === [], 422);
+        }
+
+        return DB::transaction(function () use ($actor, $input, $experimentVehicleId) {
             User::whereKey($actor->id)->lockForUpdate()->firstOrFail();
             abort_if(RcModelVersion::where('user_id', $actor->id)->whereIn('state', ['queued', 'running'])->exists(), 409, 'Wait for the current training job.');
             abort_if(RcModelVersion::where('user_id', $actor->id)->count() >= 100, 409, 'Model version limit reached.');
@@ -50,7 +56,14 @@ class RcModelTrainingService
             usort($selection, fn ($a, $b) => strcmp($a['recording_id'], $b['recording_id']));
             abort_if(count($selection) + $source['basis']['baseline_recording_count'] > 1000, 422, 'The combined recording set exceeds its limit.');
             $basis = [...$source['basis'], 'additional_recording_count' => count($added)];
+            if ($experimentVehicleId !== null) {
+                $basis['experiment'] = ['augmentation' => 'acceleration-scale-5pct-v1', 'vehicle_id' => $experimentVehicleId,
+                    'physical_vehicle' => '125cc motorcycle', 'status' => 'experimental'];
+            }
             $datasetHash = hash('sha256', RcNativeProtocol::canonical(['selection' => $selection, 'baseline_snapshot_sha256' => $basis['baseline_snapshot_sha256']]));
+            if ($experimentVehicleId !== null) {
+                $datasetHash = hash('sha256', $datasetHash.RcNativeProtocol::canonical($basis['experiment']));
+            }
             abort_if(RcModelVersion::where('user_id', $actor->id)->where('state', 'ready')->where('dataset_sha256', $datasetHash)->exists(), 409, 'This reviewed selection already has a trained version.');
 
             return RcModelVersion::create(['user_id' => $actor->id, 'name' => $input['name'], 'selection' => $selection, 'training_basis' => $basis,
@@ -58,10 +71,10 @@ class RcModelTrainingService
         });
     }
 
-    public function runNext(): bool
+    public function runNext(?string $versionId = null): bool
     {
-        $model = DB::transaction(function () {
-            $next = RcModelVersion::where('state', 'queued')->orderBy('created_at')->orderBy('id')->lockForUpdate()->first();
+        $model = DB::transaction(function () use ($versionId) {
+            $next = RcModelVersion::where('state', 'queued')->when($versionId, fn ($query) => $query->whereKey($versionId))->orderBy('created_at')->orderBy('id')->lockForUpdate()->first();
             if ($next) {
                 $next->update(['state' => 'running', 'started_at' => now()]);
             }
@@ -78,7 +91,9 @@ class RcModelTrainingService
             abort_unless(hash_equals($model->recipe_sha256, $this->recipeHash()), 409, 'The training recipe changed. Queue a new version.');
             $examples = [...$this->sources->examples($model->training_basis), ...$this->datasets->examples($model->selection, $actor->id, false)];
             $this->datasets->validateCoverage($examples);
-            $result = $this->train($examples);
+            $augmentation = $model->training_basis['experiment']['augmentation'] ?? null;
+            $result = $augmentation ? $this->train($examples, $augmentation) : $this->train($examples);
+            abort_unless(($result['validation']['augmentation'] ?? null) === $augmentation, 422, 'The augmentation recipe differs.');
             RcRuntimeArtifact::validate($result['forest'], $result['forest']['model_sha256']);
             $json = json_encode($result['forest'], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
             abort_if(strlen($json) > 4194304, 422, 'The candidate model is too large.');
@@ -112,11 +127,11 @@ class RcModelTrainingService
         return true;
     }
 
-    public function train(array $examples): array
+    public function train(array $examples, ?string $augmentation = null): array
     {
         $process = new Process([base_path('ml/.venv/bin/python'), base_path('ml/train_rc_model_version.py')], base_path(), [
             'OPENBLAS_NUM_THREADS' => '1', 'OMP_NUM_THREADS' => '1', 'MKL_NUM_THREADS' => '1', 'PYTHONHASHSEED' => '42', 'PYTHONDONTWRITEBYTECODE' => '1']);
-        $process->setInput(json_encode(['version' => 'rc-model-training-v1', 'examples' => $examples], JSON_THROW_ON_ERROR))->setTimeout(180)->run();
+        $process->setInput(json_encode(['version' => 'rc-model-training-v1', 'examples' => $examples, 'augmentation' => $augmentation], JSON_THROW_ON_ERROR))->setTimeout(180)->run();
         abort_unless($process->isSuccessful() && strlen($process->getOutput()) <= 8 * 1024 * 1024, 422, 'Model training could not complete.');
 
         return json_decode($process->getOutput(), true, 64, JSON_THROW_ON_ERROR);

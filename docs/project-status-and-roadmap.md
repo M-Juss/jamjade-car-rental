@@ -1,5 +1,14 @@
 # Project status and roadmap
 
+Motorcycle demo experiment — **2026-12-13**: a separate RC candidate trained with
+original plus ±5% acceleration variants is assigned locally to the selected Avanza
+booking vehicle. The operator intends to ride a 125cc motorcycle during these demo
+bookings. Session-grouped RC validation accuracy was 94.90%, versus 94.05% for an
+unaugmented fit on the same folds; this establishes no motorcycle accuracy claim.
+Other vehicle selection retains its default. Hosted rollout and physical phone/
+motorcycle acceptance are pending. See the central guide's
+[experiment contract](telematics-master-plan.md#vehicle-specific-motorcycle-augmentation-experiment--2026-12-13).
+
 
 Model-based training-data reuse — **2026-12-05**: the training dialog now selects
 a saved model's corpus automatically, with checkboxes only for additions. The

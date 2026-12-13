@@ -10,6 +10,23 @@ from sklearn.model_selection import GroupKFold
 from threadpoolctl import threadpool_limits
 from train_pilot_v2 import CLASSES, environment, metrics, models, require
 
+EXPERIMENT = 'acceleration-scale-5pct-v1'
+
+
+def augment_acceleration(x, y):
+    """Positive scaling commutes with the first 15 acceleration statistics.
+
+    Gyroscope statistics and all five yaw features are unchanged. This is
+    equivalent to scaling processed acceleration before feature extraction.
+    Call only after splitting so validation contains original examples only.
+    """
+    variants = [x]
+    for factor in (0.95, 1.05):
+        copy = x.copy()
+        copy[:, :15] *= factor
+        variants.append(copy)
+    return np.concatenate(variants), np.tile(y, 3)
+
 
 def train(payload):
     environment()
@@ -27,13 +44,21 @@ def train(payload):
     require(len(set(groups)) >= 3, 'At least three independent research sessions are required.')
     x = np.asarray(matrix, dtype=np.float64); y = np.asarray(targets); g = np.asarray(groups)
     recipe = models()['balanced_random_forest']
+    augmentation = payload.get('augmentation')
+    require(augmentation in (None, EXPERIMENT), 'Unsupported augmentation recipe.')
     predictions = np.empty(len(y), dtype=object)
+    baseline_predictions = np.empty(len(y), dtype=object)
     splitter = GroupKFold(n_splits=min(5, len(set(groups))))
     with threadpool_limits(limits=1):
         for development, validation in splitter.split(x, y, g):
             require(set(y[development]) == set(CLASSES), 'A validation split has insufficient training class coverage.')
-            fitted = clone(recipe).fit(x[development], y[development]); predictions[validation] = fitted.predict(x[validation])
-        fitted = clone(recipe).fit(x, y)
+            train_x, train_y = x[development], y[development]
+            if augmentation:
+                baseline_predictions[validation] = clone(recipe).fit(train_x, train_y).predict(x[validation])
+                train_x, train_y = augment_acceleration(train_x, train_y)
+            fitted = clone(recipe).fit(train_x, train_y); predictions[validation] = fitted.predict(x[validation])
+        train_x, train_y = augment_acceleration(x, y) if augmentation else (x, y)
+        fitted = clone(recipe).fit(train_x, train_y)
     forest = {'version': 'rc-runtime-forest-v1', 'feature_count': 35, 'classes': fitted.classes_.tolist(),
               'trees': [{'left': t.tree_.children_left.tolist(), 'right': t.tree_.children_right.tolist(),
                          'feature': t.tree_.feature.tolist(), 'threshold': t.tree_.threshold.tolist(),
@@ -41,6 +66,11 @@ def train(payload):
     forest['model_sha256'] = hashlib.sha256(json.dumps(forest, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
     validation = {**metrics(y.tolist(), predictions.tolist()), 'method': 'grouped-session-cross-validation-v1',
                   'folds': splitter.n_splits, 'group_count': len(set(groups)), 'class_counts': dict(Counter(targets)), 'scope': 'RC research validation'}
+    if augmentation:
+        validation.update({'scope': 'Experimental RC augmentation; motorcycle accuracy unverified',
+                           'augmentation': augmentation, 'factors': [0.95, 1.05],
+                           'original_examples': len(rows), 'fit_examples': len(train_y),
+                           'unaugmented_comparison': metrics(y.tolist(), baseline_predictions.tolist())})
     return {'forest': forest, 'validation': validation, 'parity': [
         {'features': matrix[i], 'probabilities': fitted.predict_proba(x[i:i+1])[0].tolist()} for i in range(min(100, len(rows)))]}
 

@@ -36,6 +36,9 @@ class RcModelTrainingSourceService
     {
         $this->authorize($actor);
         $model = in_array($id, ['baseline', 'new'], true) ? null : ($this->models[$actor->id.':'.$id] ??= RcModelVersion::where('user_id', $actor->id)->where('state', 'ready')->findOrFail($id));
+        if (isset($model?->training_basis['experiment'])) {
+            throw ValidationException::withMessages(['base_model_id' => 'Experimental augmented models cannot be inherited as ordinary RC training sources.']);
+        }
         try {
             $inventory = $this->baseline->inventory();
         } catch (\Throwable) {

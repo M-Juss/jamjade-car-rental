@@ -39,6 +39,7 @@ class RentalMotionMonitoringService
                 return $previous;
             }
             abort_if(DriveMonitoringSession::where('user_id', $user->id)->where('status', 'active')->exists(), 409, 'Finish the previous motion transfer before starting again.');
+            $modelHash = app(RcVehicleModelService::class)->modelHash($booking, ($input['model_contract_version'] ?? null) === 'rc-model-registry-v1');
             $reference = app(RentalMotionReferenceService::class)->reference($booking->telematicsSetupSession);
             $expectedConsent = ($reference['sensor_source'] ?? null) === TelematicsCalibrationService::IOS_SOURCE
                 ? 'rental-rc-motion-ios-v1' : 'rental-rc-motion-v1';
@@ -51,7 +52,7 @@ class RentalMotionMonitoringService
                 'client_session_id' => $input['client_session_id'], 'reference_run_id' => null,
                 'coverage_version' => 1,
                 'sensor_platform' => 'rc', 'consent_version' => $expectedConsent, 'status' => 'active', 'runtime_reference' => $reference,
-                'capture_started_ms' => now()->getTimestampMs(), 'model_sha256' => ($input['model_contract_version'] ?? null) === 'rc-model-registry-v1' ? app(RcModelRegistry::class)->currentHash() : RcDemoInferenceService::MODEL_SHA256, 'consented_at' => now()]);
+                'capture_started_ms' => now()->getTimestampMs(), 'model_sha256' => $modelHash, 'consented_at' => now()]);
         });
     }
 

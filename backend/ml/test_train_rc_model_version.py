@@ -1,6 +1,8 @@
 import sys, unittest
 
-from train_rc_model_version import train
+import numpy as np
+from unittest.mock import patch
+from train_rc_model_version import train, augment_acceleration, EXPERIMENT
 from train_pilot_v2 import CLASSES
 class TrainingTests(unittest.TestCase):
     def payload(self):
@@ -26,5 +28,37 @@ class TrainingTests(unittest.TestCase):
             if change=='feature': p['examples'][0]['features'][0]=float('nan')
             if change=='duplicate': p['examples'][1]['id']=p['examples'][0]['id']
             with self.subTest(change=change),self.assertRaises(ValueError): train(p)
+    def test_acceleration_only_scaling(self):
+        x = np.arange(70, dtype=float).reshape(2, 35)
+        y = np.array(['a', 'b'])
+        original = x.copy()
+        scaled, targets = augment_acceleration(x, y)
+        np.testing.assert_array_equal(x, original)
+        np.testing.assert_allclose(scaled[2:4, :15], x[:, :15] * .95)
+        np.testing.assert_allclose(scaled[4:, :15], x[:, :15] * 1.05)
+        for block in (scaled[:2], scaled[2:4], scaled[4:]):
+            np.testing.assert_array_equal(block[:, 15:], x[:, 15:])
+        self.assertEqual(targets.tolist(), ['a', 'b'] * 3)
+
+    def test_augments_only_development_folds_and_scores_originals(self):
+        p = self.payload()
+        p['augmentation'] = EXPERIMENT
+        with patch('train_rc_model_version.augment_acceleration', wraps=augment_acceleration) as augment:
+            result = train(p)
+        self.assertEqual([len(call.args[0]) for call in augment.call_args_list], [28, 28, 28, 42])
+        validation = result['validation']
+        self.assertEqual(validation['original_examples'], 42)
+        self.assertEqual(validation['fit_examples'], 126)
+        self.assertEqual(sum(validation['class_counts'].values()), 42)
+        self.assertIn('unaugmented_comparison', validation)
+        self.assertEqual(len(result['parity']), 42)
+        self.assertEqual(result['forest']['model_sha256'], train(p)['forest']['model_sha256'])
+
+    def test_rejects_unknown_augmentation(self):
+        p = self.payload()
+        p['augmentation'] = 'multiply-everything-by-five'
+        with self.assertRaises(ValueError):
+            train(p)
+
 if __name__ == '__main__':
     unittest.main()

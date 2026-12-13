@@ -48,6 +48,7 @@ class RcModelRegistry
             abort_unless((int) $state->revision === $input['base_revision'], 409, 'The active model changed. Refresh and review again.');
             if ($input['version_id']) {
                 $model = RcModelVersion::where('user_id', $actor->id)->where('state', 'ready')->findOrFail($input['version_id']);
+                abort_if(isset($model->training_basis['experiment']), 422, 'Experimental models require a vehicle-specific assignment.');
                 abort_unless(($model->metrics['validation']['group_count'] ?? 0) >= 3, 422, 'Review a completed validation result before activation.');
                 $this->artifact($model->model_sha256);
             }
