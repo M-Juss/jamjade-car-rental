@@ -8,6 +8,29 @@ extension IosRecordingStore {
     String(decoding: try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes]), as: UTF8.self)
   }
   static func hash(_ value: Data) -> String { SHA256.hash(data: value).map { String(format: "%02x", $0) }.joined() }
+  // JS transports the identity, never the authoritative floating-point summaries.
+  // Decimal formatting can change across JSON/JS without changing the measurement.
+  static func bindCollection(_ input: [String: Any], checked: [String: Any], preset: String) throws -> [String: Any] {
+    guard var collection = input["collection"] as? [String: Any],
+      let supplied = collection["preflight"] as? [String: Any],
+      let session = collection["session"] as? [String: Any], let mount = collection["mount"] as? [String: Any],
+      let context = input["context"] as? [String: Any], context["consent"] as? Bool == true,
+      context["gps_consent"] as? Bool == true, checked["result"] as? String == "inconclusive",
+      ["mn82s_roof_v1", "motorcycle_portrait_v1"].contains(preset),
+      checked["consent_version"] as? String == (preset == "motorcycle_portrait_v1" ? "motorcycle-preflight-v1" : "rc-preflight-v1"),
+      session["preset_id"] as? String == preset, mount["preset_id"] as? String == preset,
+      context["preset_id"] as? String == preset,
+      let mountId = mount["id"] as? String, UUID(uuidString: mountId) != nil,
+      let sessionId = session["id"] as? String, UUID(uuidString: sessionId) != nil,
+      checked["mount_version_id"] as? String == mountId, mount["research_session_id"] as? String == sessionId else { throw IosRecordingIssue.invalid }
+    for field in ["id", "mount_version_id", "clock_context_id", "consent_version"] {
+      guard let original = checked[field] as? String, supplied[field] as? String == original else { throw IosRecordingIssue.invalid }
+    }
+    // Always seal the original native result, even if JS altered a summary value.
+    collection["preflight"] = checked
+    var staged = input; staged["collection"] = collection
+    return staged
+  }
   func metadata(_ id: String) throws -> [String: Any] {
     let data = try readDocument(at: directory(id).appendingPathComponent("collection.enc"), aad: aad(id, "collection"))
     return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]

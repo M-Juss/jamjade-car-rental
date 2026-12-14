@@ -1,5 +1,73 @@
 # Telematics and RC Research: central implementation guide
 
+### Consistent native recording table metadata — 2026-12-14
+
+New iPhone originals use a session/exercise recording code as their saved name;
+older Android originals embed a group name and recording number. The web formatter
+only recognized the latter and omitted Group/Surface/Slope beneath iPhone rows.
+The same formatter is used in the review header, so the correction covers both.
+
+Laravel's existing Admin list/detail response now includes a small presentation
+object with saved recording number, group name and slope. The research service
+uses already eager-loaded collection metadata and, for iPhone rows, the bounded
+private original manifest containing the group name. Listing is capped at ten
+records per page; no sensor chunks are read and the full manifest/preflight is
+not returned in table rows. Detail inspection reuses its existing manifest read.
+No database migration, original rewrite, renumbering, collection-context mutation,
+observation change or label change is involved. Existing iPhone uploads work
+without re-upload. Existing mobile upload responses omit this Admin-only addition.
+
+The web presentation helper prefers those saved fields and retains the historical
+Android-name fallback. It renders R004/R006-style titles, shortened saved group
+names, Surface, Slope and the original Code in the same established metadata grid.
+It never infers a group number from a session number or table position. Malformed
+or ungrouped historical names retain their fallback. Sources:
+`RcNativeResearchService::presentationMetadata`, web Admin `RcNativeRecordingController`,
+`RcNativeRecordingResource`, web `native-types`, `recording-presentation`,
+`NativeRecordings` and `NativeRecordingReview`.
+
+The user also reported engine-idle vibration in a new motorcycle stationary
+capture. This change does not filter or alter readings. Existing experimental
+signal preparation can be assessed against originals; a cutoff or engine-vibration
+rejection rule has not been validated or enabled for motorcycle classification.
+Noise reduction must not turn idle vibration into a harsh-event label or remove
+true maneuver evidence without review.
+
+Checks: eight presentation-helper regressions passed, covering code-only iPhone
+names, saved groups, absent metadata and historical Android names. The focused
+backend collection/iPhone-upload suite passed 58 tests. The complete backend
+suite passed 1,801 tests (13,660 assertions). Scoped Pint, whitespace checks, web
+lint/types and production build passed; web lint retains the pre-existing unused
+`FileCheck` warning. Deploy backend
+and website together; this table fix needs no phone rebuild. No hosted deployment
+or live-record annotation was performed here.
+
+
+### iPhone collection start evidence binding correction — 2026-12-14
+
+The operator reported a failed Agree & start recording action after the five-second
+motorcycle stillness check completed. A synthetic tilted-device capture reproduced
+unequal Foundation JSON serialization after an otherwise numerically equivalent
+JavaScript JSON round trip. The native staging guard compared the complete
+preflight JSON text and could reject valid measured summaries because decimal
+representation changed. This was a startup binding defect, not evidence that the
+stillness threshold or motorcycle sensor readings should be changed.
+
+`IosRecordingStore.bindCollection` now verifies current consent, session/mount and
+profile, then matches the supplied preflight's ID, mount ID, clock identity and
+consent version against the completed native result. It stages the full original
+native evidence, never caller-supplied floating-point summaries. Mismatched IDs,
+mounts, profiles and missing native evidence still fail. Measurements, thresholds,
+calibration acceptance, originals, the RC model and transfer contracts are unchanged.
+`IosResearchRecorderModule.stageCollection` retains authorization, active-check/
+recording and size guards and delegates to that binding helper. No backend change
+is required. Native recording/encryption/recovery/transfer/model-parity tests passed,
+including authoritative-evidence preservation and invalid-binding regressions.
+The signed iPhone Release build compiled and installed successfully; signature
+verification and launch passed. Physical Start/Stop/Save acceptance remains
+separate from the synthetic reproduction and build/install checks.
+
+
 ### Independent motorcycle Admin collection — 2026-12-14
 
 The operator requested the existing RC-style Admin Collect/Recordings workflow for

@@ -1,20 +1,28 @@
-type RecordingName = { name?: string; displayCode?: string | null; surface?: string };
+type RecordingName = { name?: string; displayCode?: string | null; surface?: string;
+  presentation?: { recording_number: number | null; group_name: string | null; slope: string | null } };
 
-// Read the existing native-generated name; never number records from their list position.
-export function recordingPresentation({ name, displayCode, surface }: RecordingName) {
+// Prefer saved metadata; historical Android names retain their original fallback.
+// Never derive a recording/group number from table order or a research session ID.
+export function recordingPresentation({ name, displayCode, surface, presentation }: RecordingName) {
   const recording = name?.match(/^(.+) \u00b7 Recording ([0-9]{1,9})$/);
-  const number = recording ? Number(recording[2]) : 0;
-  if (!recording || number < 1) {
+  const boundCode = name === displayCode ? displayCode?.match(/^S[0-9]{2,}-[A-Z]+-R([0-9]{1,9})$/) : null;
+  const savedNumber = presentation?.recording_number;
+  const number = Number.isInteger(savedNumber) && savedNumber! > 0 && savedNumber! <= 999999999
+    ? savedNumber! : recording ? Number(recording[2]) : boundCode ? Number(boundCode[1]) : 0;
+  if (number < 1) {
     return { title: displayCode ?? name ?? "Unavailable recording", metadata: [] as { label: string; value: string }[] };
   }
 
   const title = `R${String(number).padStart(3, "0")}`;
-  const group = recording[1].match(/^(.+) - (Level|Uphill|Downhill) - Group ([0-9]{1,9})$/i);
+  const groupName = presentation?.group_name || recording?.[1];
+  const group = groupName?.match(/^(.+) - (Level|Uphill|Downhill) - Group ([0-9]{1,9})$/i);
   const shortGroup = group && Number(group[3]) > 0 ? group : null;
-  const metadata = [{ label: "Group", value: shortGroup ? `G${Number(shortGroup[3])}` : recording[1] }];
+  const metadata: { label: string; value: string }[] = [];
+  if (groupName) metadata.push({ label: "Group", value: shortGroup ? `G${Number(shortGroup[3])}` : groupName });
   const recordedSurface = surface || shortGroup?.[1];
   if (recordedSurface) metadata.push({ label: "Surface", value: recordedSurface });
-  if (shortGroup) metadata.push({ label: "Slope", value: shortGroup[2][0].toUpperCase() + shortGroup[2].slice(1).toLowerCase() });
+  const slope = presentation?.slope || shortGroup?.[2];
+  if (slope) metadata.push({ label: "Slope", value: slope[0].toUpperCase() + slope.slice(1).toLowerCase() });
   if (displayCode && displayCode !== title) metadata.push({ label: "Code", value: displayCode });
   return { title, metadata };
 }

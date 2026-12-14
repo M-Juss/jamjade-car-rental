@@ -4,6 +4,7 @@ export type NativeStatistics = { event_count: number; rate_hz: number | null; ma
   startup_gap_ms: number | null; trailing_gap_ms: number | null; duplicate_timestamps: number; backwards_timestamps: number;
   sequence_gaps: number; out_of_interval: number; mean_xyz: number[] | null; std_xyz: number[] | null; rms_magnitude: number | null; peak_magnitude: number | null };
 export type NativeRecording = { id: string; client_recording_id: string; name: string; display_code?: string | null; surface: string;
+  presentation?: { recording_number: number | null; group_name: string | null; slope: 'level' | 'uphill' | 'downhill' | null };
   state: "incomplete" | "verified"; capture_state: "stopped" | "interrupted"; duration_ms: number; started_at: string;
   verified_at: string | null; manifest_sha256: string; expected_chunks: number; received_chunks: number;
   summary: Partial<Record<NativeChannel, NativeStatistics>> | null; annotation_state: "unlabeled" | "reviewed" | "uncertain"; protocol_version: 2 | 3; source: "android_sensor_manager_v2" | "ios_core_motion_v3" };

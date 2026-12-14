@@ -45,3 +45,21 @@ test('short recording and group labels remain searchable with the existing API',
   assert.equal(recordingSearchTerm('g12'), 'Group 12');
   for (const query of ['Tiles', 'Morning trial', 'S03-FSS-R031', 'R000', 'G0']) assert.equal(recordingSearchTerm(query), query);
 });
+
+
+test('iPhone code-only names use saved metadata with the same layout as Android', () => {
+  const result = recordingPresentation({ name: 'S01-SR-R004', displayCode: 'S01-SR-R004', surface: 'Rough concrete',
+    presentation: { recording_number: 4, group_name: 'Rough concrete - Level - Group 01', slope: 'level' } });
+  assert.deepEqual(result, { title: 'R004', metadata: [
+    { label: 'Group', value: 'G1' }, { label: 'Surface', value: 'Rough concrete' },
+    { label: 'Slope', value: 'Level' }, { label: 'Code', value: 'S01-SR-R004' },
+  ] });
+  assert.equal(recordingPresentation({ name: 'S01-SR-R006', displayCode: 'S01-SR-R006', surface: 'Rough concrete',
+    presentation: { recording_number: 6, group_name: 'Morning ride', slope: 'level' } }).title, 'R006');
+});
+
+test('code-only names never invent a group from the session number', () => {
+  const result = recordingPresentation({ name: 'S01-SR-R006', displayCode: 'S01-SR-R006', surface: 'Rough concrete' });
+  assert.equal(result.title, 'R006');
+  assert.equal(result.metadata.some(item => item.label === 'Group'), false);
+});

@@ -159,7 +159,7 @@ it('syncs iPhone collection and observations using the preflight clock separatel
     if ($motorcycle) {
         $manifest['context'] += ['preset_id' => $preset, 'vehicle_kind' => 'motorcycle', 'mount_orientation' => 'portrait'];
     }
-    $manifest['context'] += ['recording_group_id' => $group, 'recording_number' => 1];
+    $manifest['context'] += ['recording_group_id' => $group, 'recording_number' => 1, 'recording_group_name' => 'Tiles - Level - Group 01'];
     $manifest['collection_binding'] = ['contract_version' => 'rc-collection-v1', 'research_session_id' => $sid,
         'mount_version_id' => $mid, 'preflight_id' => $pid, 'clock_context_id' => $clock, 'catalog_version' => $catalog, 'protocol_code' => 'FR', 'protocol_sha256' => $hash];
     $url = '/api/mobile/rc-research/native-recordings';
@@ -191,6 +191,16 @@ it('syncs iPhone collection and observations using the preflight clock separatel
         $this->postJson("$url/$id/context", $wrong)->assertUnprocessable();
     }
     $this->postJson("$url/$id/context", $input)->assertOk()->assertJsonPath('data.context_synced', true);
+    $this->withHeader('Authorization', '')->actingAs($this->admin, 'web');
+    $this->getJson('/admin/rc-research/native-recordings')->assertOk()
+        ->assertJsonPath('data.0.presentation.recording_number', 1)
+        ->assertJsonPath('data.0.presentation.group_name', 'Tiles - Level - Group 01')
+        ->assertJsonPath('data.0.presentation.slope', 'level')
+        ->assertJsonMissingPath('data.0.manifest')->assertJsonMissingPath('data.0.presentation.preflight');
+    $this->getJson("/admin/rc-research/native-recordings/$id")->assertOk()
+        ->assertJsonPath('data.recording.presentation.group_name', 'Tiles - Level - Group 01');
+    $this->withToken($this->token);
+
     $this->postJson("$url/$id/observations", ['id' => (string) Str::uuid(), 'base_revision' => 0, 'reported_at' => now()->toISOString(),
         'completed_as_planned' => true, 'source' => 'operator_report', 'observer_code' => null, 'flags' => [], 'actual_stop_method' => 'brake_applied', 'notes' => null])
         ->assertOk()->assertJsonPath('data.observation_revision', 1);

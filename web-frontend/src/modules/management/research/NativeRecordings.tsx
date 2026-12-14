@@ -135,7 +135,7 @@ export function NativeRecordings({ revision }: { revision: number }) {
             </TableHeader>
             <TableBody>
               {result.recordings.map(record => {
-                const presentation = recordingPresentation({ name: record.name, displayCode: record.display_code, surface: record.surface });
+                const presentation = recordingPresentation({ name: record.name, displayCode: record.display_code, surface: record.surface, presentation: record.presentation });
                 const protocolCode = record.display_code?.split("-")[1];
                 const maneuver = exerciseCatalog.protocols.find(protocol => protocol.code === protocolCode)?.label ?? "Unavailable";
                 return (

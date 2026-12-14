@@ -71,6 +71,18 @@ class RcNativeResearchService
         }
     }
 
+    public function presentationMetadata(RcNativeRecording $record, ?array $manifest = null): array
+    {
+        $collection = $record->collectionContext?->payload ?? [];
+        // Legacy Android names already carry the group name. iPhone originals
+        // store it separately; read only their bounded manifest, never samples.
+        $original = $manifest['context'] ?? ((int) $record->protocol_version === 3 ? $this->manifest($record)['context'] : []);
+
+        return ['recording_number' => $collection['capture_number'] ?? $original['recording_number'] ?? null,
+            'group_name' => $original['recording_group_name'] ?? null,
+            'slope' => $collection['session']['conditions']['slope'] ?? $original['slope'] ?? null];
+    }
+
     public function manifest(RcNativeRecording $record): array
     {
         return json_decode($this->verifiedFile($record->manifest_path, $record->manifest_sha256), true, 32, JSON_THROW_ON_ERROR);

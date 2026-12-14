@@ -200,16 +200,11 @@ public final class IosResearchRecorderModule: Module {
       try self.store!.saveMetadata(id, value: previous)
     }.runOnQueue(queue)
     AsyncFunction("stageCollection") { (value: String) in
-      try self.requireAccess(); guard self.writer == nil, !self.checking, value.utf8.count <= 32768,
+      try self.requireAccess()
+      guard self.writer == nil, !self.checking, value.utf8.count <= 32768,
         let input = try JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any],
-        let collection = input["collection"] as? [String: Any], let evidence = collection["preflight"] as? [String: Any],
-        let checked = self.check?.evidence, try IosRecordingStore.json(evidence) == IosRecordingStore.json(checked),
-        let context = input["context"] as? [String: Any], context["consent"] as? Bool == true,
-        context["gps_consent"] as? Bool == true,
-        let session = collection["session"] as? [String: Any], let mount = collection["mount"] as? [String: Any],
-        session["preset_id"] as? String == self.collectionPreset, mount["preset_id"] as? String == self.collectionPreset,
-        context["preset_id"] as? String == self.collectionPreset else { throw IosRecordingIssue.invalid }
-      self.pendingCollection = input
+        let checked = self.check?.evidence else { throw IosRecordingIssue.invalid }
+      self.pendingCollection = try IosRecordingStore.bindCollection(input, checked: checked, preset: self.collectionPreset)
     }.runOnQueue(queue)
     AsyncFunction("exportManifest") { (id: String) -> String in
       try self.requireAccess(); guard self.writer == nil else { throw IosRecordingIssue.busy }

@@ -52,7 +52,7 @@ export function NativeRecordingReview({ id }: { id: string }) {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [id, revision]);
-  const presentation = inspection ? recordingPresentation({ name: inspection.recording.name, displayCode: inspection.recording.display_code, surface: inspection.recording.surface }) : null;
+  const presentation = inspection ? recordingPresentation({ name: inspection.recording.name, displayCode: inspection.recording.display_code, surface: inspection.recording.surface, presentation: inspection.recording.presentation }) : null;
   return <section className="space-y-5 p-4 sm:p-6 lg:p-8">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 flex-wrap items-center gap-2">

@@ -11,6 +11,7 @@ class RcNativeRecordingResource extends JsonResource
     {
         return ['id' => $this->id, 'client_recording_id' => $this->client_recording_id,
             'name' => $this->name, 'display_code' => $this->whenLoaded('collectionContext', fn () => $this->collectionContext?->reviewCode()), 'surface' => $this->surface, 'state' => $this->state,
+            'presentation' => $this->whenHas('presentation'),
             'capture_state' => $this->capture_state, 'duration_ms' => $this->duration_ms,
             'started_at' => $this->started_at->toISOString(), 'verified_at' => $this->verified_at?->toISOString(),
             'manifest_sha256' => $this->manifest_sha256, 'expected_chunks' => $this->expected_chunks,

@@ -37,6 +37,28 @@ func runIosRecordingTests() throws {
   precondition(motorcycle.evidence?["result"] as? String == "inconclusive")
   close(motorcycle.acceleration.mean[0], -0.4 * 9.80665)
   print("Motorcycle preflight: distinct consent/mount declarations, unchanged timing/SI summary and provisional alignment passed.")
+  let checked = motorcycle.evidence!
+  let sessionId = UUID().uuidString.lowercased()
+  let mountId = checked["mount_version_id"] as! String
+  var supplied = checked
+  // Simulate a JS-normalized/edited decimal: staged measurements must stay native.
+  supplied["measurements"] = ["accelerometer": ["mean": [99.0, 99.0, 99.0]]]
+  let input: [String: Any] = ["context": ["consent": true, "gps_consent": true, "preset_id": "motorcycle_portrait_v1"],
+    "collection": ["preflight": supplied, "session": ["id": sessionId, "preset_id": "motorcycle_portrait_v1"],
+      "mount": ["id": mountId, "research_session_id": sessionId, "preset_id": "motorcycle_portrait_v1"]]]
+  let staged = try IosRecordingStore.bindCollection(input, checked: checked, preset: "motorcycle_portrait_v1")
+  let sealedCheck = (staged["collection"] as! [String: Any])["preflight"] as! [String: Any]
+  let sealedJson = try IosRecordingStore.json(sealedCheck), originalJson = try IosRecordingStore.json(checked)
+  precondition(sealedJson == originalJson)
+  var changed = input, bindingCollection = input["collection"] as! [String: Any]
+  supplied["id"] = UUID().uuidString.lowercased(); bindingCollection["preflight"] = supplied; changed["collection"] = bindingCollection
+  fails { _ = try IosRecordingStore.bindCollection(changed, checked: checked, preset: "motorcycle_portrait_v1") }
+  fails { _ = try IosRecordingStore.bindCollection(input, checked: checked, preset: "mn82s_roof_v1") }
+  bindingCollection = input["collection"] as! [String: Any]
+  bindingCollection["mount"] = ["id": UUID().uuidString.lowercased(), "research_session_id": sessionId, "preset_id": "motorcycle_portrait_v1"]
+  changed["collection"] = bindingCollection
+  fails { _ = try IosRecordingStore.bindCollection(changed, checked: checked, preset: "motorcycle_portrait_v1") }
+  print("Collection start: native evidence retained across JS decimal formatting; stale IDs, mounts and profiles rejected.")
   let root = FileManager.default.temporaryDirectory.appendingPathComponent("jamjade-recording-tests-" + UUID().uuidString)
   try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
   defer { try? FileManager.default.removeItem(at: root) }

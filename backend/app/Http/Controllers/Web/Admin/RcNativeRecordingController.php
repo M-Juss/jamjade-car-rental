@@ -61,8 +61,12 @@ class RcNativeRecordingController extends Controller
                 ->orWhereRaw("surface LIKE ? ESCAPE '!'", [$term])->orWhereIn('id', $legacyMatches));
         }
 
-        return $this->paginated('Native recordings fetched.', $query->latest('started_at')->orderByDesc('id')
-            ->paginate((int) $request->validated('per_page', 10)), RcNativeRecordingResource::class, ['filter_sessions' => $sessions])
+        $page = $query->latest('started_at')->orderByDesc('id')->paginate((int) $request->validated('per_page', 10));
+        foreach ($page as $record) {
+            $record->setAttribute('presentation', $this->research->presentationMetadata($record));
+        }
+
+        return $this->paginated('Native recordings fetched.', $page, RcNativeRecordingResource::class, ['filter_sessions' => $sessions])
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -72,6 +76,7 @@ class RcNativeRecordingController extends Controller
         $record = $this->research->adminRecording($request->user(), $recording)->load(['latestAnnotation', 'collectionContext'])->loadCount('chunks');
 
         $manifest = $this->research->manifest($record);
+        $record->setAttribute('presentation', $this->research->presentationMetadata($record, $manifest));
 
         return $this->success('Native recording fetched.', ['recording' => new RcNativeRecordingResource($record),
             'manifest' => $manifest, 'processing' => null, 'reference' => null,
