@@ -285,3 +285,53 @@ it('trains with the inherited corpus and one addition instead of learning only f
     $service->runNext();
     expect($job->fresh()->state)->toBe('ready')->and($job->fresh()->metrics['examples'])->toBe(22)->and(app(RcModelRegistry::class)->state()['version_id'])->toBeNull();
 });
+
+it('removes only an owned augmentation experiment while preserving RC models and historical artifact access', function () {
+    $vehicle = availableVehicle();
+    $original = modelVersionFixture($this->admin);
+    $experiment = modelVersionFixture($this->admin);
+    $experiment->update(['training_basis' => ['experiment' => ['vehicle_id' => $vehicle->id, 'augmentation' => 'acceleration-scale-5pct-v1']]]);
+    $service = app(RcVehicleModelService::class);
+    $service->assign($this->admin, $vehicle, $experiment);
+    $before = app(RcModelRegistry::class)->state();
+    $files = Storage::disk('local')->allFiles('rc-models');
+
+    $this->artisan('rc:models:motorcycle-experiment', ['vehicle' => $vehicle->id, 'admin' => $this->admin->id, '--remove' => $experiment->id])
+        ->assertSuccessful();
+    $this->assertSoftDeleted('rc_model_versions', ['id' => $experiment->id]);
+    $this->assertDatabaseMissing('rc_vehicle_models', ['model_version_id' => $experiment->id]);
+    expect(RcModelVersion::find($experiment->id))->toBeNull()
+        ->and(RcModelVersion::find($original->id))->not->toBeNull()
+        ->and(app(RcModelRegistry::class)->state())->toBe($before)
+        ->and(app(RcModelRegistry::class)->artifact($experiment->model_sha256)['model_sha256'])->toBe($experiment->model_sha256)
+        ->and(Storage::disk('local')->allFiles('rc-models'))->toBe($files)
+        ->and($service->modelHash(new Booking(['vehicle_id' => $vehicle->id]), true))->toBe(RcDemoInferenceService::MODEL_SHA256);
+    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-versions')
+        ->assertOk()->assertJsonCount(1, 'data.versions')->assertJsonPath('data.versions.0.id', $original->id);
+    expect(fn () => $service->assign($this->admin, $vehicle, $experiment))->toThrow(ModelNotFoundException::class);
+    $this->postJson('/admin/rc-research/model-versions/activate', ['version_id' => $experiment->id, 'base_revision' => 0, 'reviewed' => true])->assertNotFound();
+    $service->removeExperiment($this->admin, $vehicle, $experiment->id);
+    expect(app(RcModelRegistry::class)->state())->toBe($before);
+});
+
+it('refuses to remove ordinary RC versions or another admin’s experiment', function () {
+    $vehicle = availableVehicle();
+    $original = modelVersionFixture($this->admin);
+    $service = app(RcVehicleModelService::class);
+    expect(fn () => $service->removeExperiment($this->admin, $vehicle, $original->id))->toThrow(HttpException::class);
+    $experiment = modelVersionFixture($this->admin);
+    $experiment->update(['training_basis' => ['experiment' => ['vehicle_id' => $vehicle->id, 'augmentation' => 'acceleration-scale-5pct-v1']]]);
+    $other = User::factory()->create(['is_active' => true]);
+    $other->assignRole('admin');
+    expect(fn () => $service->removeExperiment($other, $vehicle, $experiment->id))->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $service->removeExperiment($this->admin, availableVehicle(), $experiment->id))->toThrow(HttpException::class);
+    expect(RcModelVersion::count())->toBe(2);
+});
+
+it('protects queued or running experiments from removal while a worker can still write them', function (string $state) {
+    $vehicle = availableVehicle();
+    $experiment = modelVersionFixture($this->admin, $state);
+    $experiment->update(['training_basis' => ['experiment' => ['vehicle_id' => $vehicle->id, 'augmentation' => 'acceleration-scale-5pct-v1']]]);
+    expect(fn () => app(RcVehicleModelService::class)->removeExperiment($this->admin, $vehicle, $experiment->id))->toThrow(HttpException::class);
+    $this->assertNotSoftDeleted('rc_model_versions', ['id' => $experiment->id]);
+})->with(['queued', 'running']);

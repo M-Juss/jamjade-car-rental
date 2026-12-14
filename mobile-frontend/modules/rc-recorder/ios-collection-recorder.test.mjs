@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { z } from 'zod';
 
+const motorcycleCatalog = JSON.parse(readFileSync(new URL('../../assets/research/motorcycle-exercises-v1.json', import.meta.url)));
 const catalog = JSON.parse(readFileSync(new URL('../../assets/research/rc-exercises-v6.json', import.meta.url)));
 function load(path, deps) {
   const exports = {};
@@ -21,6 +22,8 @@ function harness() {
   let index = '{}', check = null, staged = null, active = null;
   const metadata = new Map(), saved = [];
   const native = {
+    motorcycleCollectionVersion: () => 1,
+    selectCollectionPreset: async preset => { native.preset = preset; check = null; },
     newIdentity: randomUUID, hash: async text => createHash('sha256').update(text).digest('hex'),
     unlock: async () => '{}', lock: async () => { active = null; },
     readLibrary: async () => index, saveLibrary: async value => { index = value; },
@@ -42,7 +45,7 @@ function harness() {
   };
   const adapter = load('./ios-collection-recorder.ts', {
     'expo-sensors': { DeviceMotion: { requestPermissionsAsync: async () => ({ granted: true }) } },
-    'react-native': { AppState: { currentState: 'active' } }, '@/lib/research/collection': { exerciseCatalog: catalog },
+    'react-native': { AppState: { currentState: 'active' } }, '@/lib/research/collection': { collectionCatalog: preset => preset === 'motorcycle_portrait_v1' ? motorcycleCatalog : catalog },
     '@/validation/research/native-recorder': validation, '@/validation/research/collection': collectionValidation,
     '@/services/telematics/background-location-access': { prepareRentalBackgroundAccess: async () => ({ status: 'ready' }) },
     '@/services/telematics/ios-motion-check': { foregroundAfterPermission: async predicate => predicate() },
@@ -51,9 +54,9 @@ function harness() {
   return { adapter, native, metadata, get index() { return JSON.parse(index); }, get check() { return check; } };
 }
 const groupInput = { name: 'Synthetic group', surface: 'Tiles', slope: 'level', mount_method: 'Adjustable screw', recording_kind: 'forward_reference' };
-async function opened(h) {
+async function opened(h, preset) {
   await h.adapter.authorize('7', 60);
-  const group = JSON.parse(await h.adapter.createGroup(JSON.stringify(groupInput)));
+  const group = JSON.parse(await h.adapter.createGroup(JSON.stringify({ ...groupInput, ...(preset ? { preset_id: preset } : {}) })));
   const state = JSON.parse(await h.adapter.collectionAction(JSON.stringify({ action: 'open', group_id: group.id })));
   await h.adapter.beginCheck();
   return { group, state };
@@ -96,4 +99,39 @@ test('stillness polling does not decrypt the saved recording library', async () 
   h.native.status = async () => { throw Error('The library must not be read while checking'); };
   const result = JSON.parse(await h.adapter.status());
   assert.equal(result.checking, true); assert.equal(result.current, null);
+});
+
+test('motorcycle originals keep a separate profile through restart, references and remount without RC inference', async () => {
+  const h = harness(), { group, state } = await opened(h, 'motorcycle_portrait_v1');
+  assert.equal(group.preset_id, 'motorcycle_portrait_v1');
+  assert.equal(state.session.preset_id, 'motorcycle_portrait_v1');
+  assert.equal(state.mount.preset_id, 'motorcycle_portrait_v1');
+  assert.equal(h.native.preset, 'motorcycle_portrait_v1');
+  await assert.rejects(h.adapter.start(input(group, h.check, 'FSS')), /forward reference/);
+  await h.adapter.start(input(group, h.check)); await h.adapter.stop();
+  const first = JSON.parse(await h.adapter.collectionPage(0, 'current')).records[0];
+  assert.equal(first.collection.catalog_version, 'motorcycle-exercises-v1');
+  assert.equal(first.context.vehicle_kind, 'motorcycle');
+  assert.equal(first.context.mount_orientation, 'portrait');
+  assert.equal(first.context.rc_model, undefined);
+  assert.equal(first.collection.protocol_snapshot.expected_stop_method, 'not_applicable');
+  const resumed = JSON.parse(await h.adapter.collectionAction(JSON.stringify({ action: 'open', group_id: group.id })));
+  assert.equal(resumed.session.id, state.session.id);
+  assert.equal(resumed.forward_reference_recorded, true);
+  await h.adapter.beginCheck();
+  await h.adapter.start(input(group, h.check, 'MD')); await h.adapter.stop();
+  await assert.rejects(h.adapter.startDriveMonitoring(input(group, h.check, 'MD'), '{}'), /without the RC classifier/);
+  await h.adapter.beginCheck();
+  await assert.rejects(h.adapter.start(input(group, h.check, 'RSS')), /unavailable/);
+  const remount = JSON.parse(await h.adapter.collectionAction('{"action":"mount","reason":"repositioned"}'));
+  assert.equal(remount.mount.preset_id, 'motorcycle_portrait_v1');
+  assert.equal(remount.forward_reference_recorded, false);
+  assert.equal(first.collection.mount.id, state.mount.id);
+});
+
+test('old iPhone binaries cannot allocate a motorcycle group', async () => {
+  const h = harness(); await h.adapter.authorize('7', 60);
+  delete h.native.motorcycleCollectionVersion;
+  await assert.rejects(h.adapter.createGroup(JSON.stringify({ ...groupInput, preset_id: 'motorcycle_portrait_v1' })), /updated iPhone app/);
+  assert.equal(h.index.groups?.length ?? 0, 0);
 });

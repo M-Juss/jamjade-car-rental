@@ -1,5 +1,67 @@
 # Telematics and RC Research: central implementation guide
 
+### Independent motorcycle Admin collection — 2026-12-14
+
+The operator requested the existing RC-style Admin Collect/Recordings workflow for
+actual motorcycle data, collected and later tested with the iPhone. This replaces
+the earlier proposed extra session-purpose/checklist UI. Collection is implemented;
+a motorcycle trainer, model activation and measured riding accuracy are not.
+The original RC catalogs, dataset and classifier are unchanged.
+
+The updated iPhone native adapter advertises `motorcycleCollectionVersion=1`.
+Only that capability adds Motorcycle beside existing research choices. Android RC
+recording and configured real-vehicle previews remain unchanged. Motorcycle uses
+its own `motorcycle_portrait_v1` group/session/mount preset and
+`motorcycle-exercises-v1` protocol snapshots, with the existing maneuver identities,
+reference-first sequence, observation form, encrypted originals, recovery and
+explicit resumable upload. No training/evaluation mode selector was added.
+Groups are filtered by profile; Continue/another recording restores the corresponding
+group. Session and recording counters remain durable and are never reconstructed
+from list positions. Remounts retain the session but require fresh check/reference
+evidence, with no automatic direction acceptance.
+
+The declared holder is fixed portrait, screen toward rider, approximately 20–30°
+from upright matching the operator's confirmed sketch. The exact angle is unmeasured
+and stays null; no 110° interpretation or calculated orientation is fabricated.
+Setup runs parked with the engine off using the unchanged provisional five-second
+native stability checks. Native evidence uses `motorcycle-preflight-v1`,
+`portrait_mount_confirmed` and `vehicle_still`, rather than claiming the RC roof's
+phone-top-forward confirmation. Native staging checks both exact measured evidence
+and preset binding. iOS original protocol 3, timestamps, channel units, samples,
+background permission/consent, ten-minute cap and transfer integrity stay unchanged.
+There is no added synthetic noise, filtering, threshold relaxation or model fitting.
+
+Motorcycle instructions use normal braked stopping instead of RC lever/neutral
+instructions. Reference and ordinary maneuver choices use the existing forms;
+reverse start-stop is excluded for the motorcycle profile. Harsh-attempt/swerve
+protocols require a separately agreed supervised closed-course procedure, never
+aggressive public-road collection. Mixed Drive saves original readings only and
+does not start RC feature inference or upload an RC monitoring session. The native
+adapter and Laravel forward-reference service also reject that RC inference path.
+
+Laravel accepts the paired motorcycle preset/catalog/consent, requires the original
+protocol-3 manifest's motorcycle/portrait profile, preserves sealed bindings and
+rejects profile relabeling. Historical RC session catalog upgrades remain valid.
+The existing website inspector shows Motorcycle in recording Details and retains
+original-window inspection, preparation, observations and labels. The RC model
+freezer still rejects motorcycle presets: collection readiness does not make the
+RC trainer a motorcycle trainer or mix either corpus. A later independent trainer
+must preserve session-level evaluation separation and its own reviewed labels.
+
+Sources: mobile `RcNativeCollectionPanel`, `CollectionSetupForm`,
+`CollectionMountSetup`, `ExerciseGuide`, `ios-collection-recorder`,
+`IosResearchPreflight`, `IosResearchRecorderModule` and collection Zod contracts;
+Laravel `RcNativeProtocol`, `StoreRcCollectionContextRequest`, `RcCollectionService`
+and `DriveMonitoringReferenceService`; the motorcycle catalog copies in backend
+resources and mobile assets; web `RecordingChecks` and native inspection types.
+
+Rollout requires the updated Laravel contract/resources, website build for the
+provenance label, and a new iPhone native build. No server rollout, phone install,
+permission acceptance, real sensor recording or motorcycle collection has been
+performed by implementing this change. Physical mounted capture, lock/background,
+stop/reopen/upload and actual orientation/reference quality remain acceptance gates.
+
+
 ### Independent GPS and motion pause controls — 2026-12-13
 
 Customer and assigned-Driver Telematics Activity now places Pause GPS / Resume
@@ -52,6 +114,77 @@ bundle exports passed. The full mobile run passed 604/606 checks; the unchanged 
 research vehicle-choice count tests failed. Physical Android/iPhone pause/resume,
 background indicator and mounted stationary-resume acceptance remain pending.
 
+
+Verification: the focused collection/iPhone-upload/training-source suite passed
+68 tests (710 assertions). The complete backend suite passed 1,800 tests (13,643
+assertions); the subsequently added RC-corpus exclusion regression passed with
+its 11-test source suite (44 assertions). Scoped Pint and whitespace checks passed.
+Mobile lint and TypeScript passed. The broader mobile checks passed 599/600; the
+remaining pre-existing browse vehicle-image fixture expects 7 mappings but finds
+42 and was not changed. Native iOS recorder/encryption/transfer/pipeline tests,
+including motorcycle evidence, passed; the iOS Release device-target compilation
+and Android JavaScript export passed. Web lint had no errors (one pre-existing
+unused `FileCheck` warning), TypeScript and the production build passed. No phone
+installation or physical Android/iPhone collection smoke test was performed.
+
+### Removal of the motorcycle augmentation experiment — 2026-12-13
+
+The operator requested removal of the augmented motorcycle experiment after
+reporting inconsistent harsh detections while walking. This is an operator report,
+not a reviewed recording or a measured motorcycle false-positive rate. The original
+RC baseline and its development recordings remain retained.
+
+The existing experiment command adds `--remove=<version-id>`, restricted to an
+active technical Admin's own `acceleration-scale-5pct-v1` experiment for the exact
+vehicle. It rejects ordinary RC versions, the shared baseline hash, a globally
+selected version and queued/running jobs. Removal clears matching assignments and
+soft-deletes only that version in one transaction with an audit entry. Repeating
+the same removal is safe. Removed versions disappear from the existing Models
+list and training/assignment/activation selection. Their encrypted model artifact
+and tombstoned row remain readable by the existing registry for previously pinned
+sessions, preserving pending transfer and historical verification. Existing events,
+reports and original recordings are not deleted or reclassified. An active phone
+capture must be paused separately; assignment removal affects future segments.
+Future unassigned segments retain the existing shared RC selection, which is not a
+validated motorcycle fallback.
+
+Apply `2026_12_13_000002_add_soft_deletes_to_rc_model_versions.php` before serving
+the updated backend. No web/mobile DTO, native change or phone build is required
+for removal. Hosted removal is an explicit server command, using that database's
+vehicle/Admin/version IDs; no local result implies hosted deletion.
+
+```sh
+php artisan rc:models:motorcycle-experiment <vehicle-id> <admin-id> --remove=<augmentation-version-id>
+```
+
+Sources: `RcModelVersion`, `RcModelRegistry::artifact`,
+`RcVehicleModelService::removeExperiment`, `TrainMotorcycleExperiment` and
+`RcModelVersionsTest.php`.
+
+Local execution applied only the removal migration and removed augmentation
+version `01a26ee2-3f83-717e-9b1b-c7a3521c2562` for local vehicle 5 and its owning
+Admin. Verification confirmed that the visible model and assignment were removed,
+the original RC selection was identical, and the removed artifact still validated.
+The hosted version has a different ID; no hosted mutation was performed here.
+The focused model/source/rental suite passed 64 tests (797 assertions), and
+scoped Pint and whitespace checks passed. The complete backend suite passed
+1,798 tests (13,622 assertions). No mobile/native source or installed app changed
+in this removal.
+
+### Requested real motorcycle training preparation — design pending
+
+The operator intends to train a separate model from actual motorcycle recordings.
+This is a requested workflow, not implemented collection or proven riding accuracy.
+The recording/session/preset and reviewed training pipeline were RC-only when
+requested. The 2026-12-14 collection increment above supersedes that collection
+limitation; the independent motorcycle trainer remains pending. Motorcycle
+collection provenance, mounting/reference requirements, reviewed event labels,
+normal riding and non-driving evaluation examples, whole-session training/evaluation
+separation and explicit validation/assignment must be agreed before extending the
+native, mobile, backend and website contracts. The existing RC dataset/model must
+remain separate. Whether the operator will use the website trainer or import an
+externally trained artifact is still unresolved. No motorcycle model is fitted or
+automatically activated as part of removing the rejected experiment.
 
 ### Vehicle-specific motorcycle augmentation experiment — 2026-12-13
 

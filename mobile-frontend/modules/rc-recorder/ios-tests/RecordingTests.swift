@@ -21,6 +21,22 @@ func runIosRecordingTests() throws {
   moving.receive("gyroscope", timestamp: 1, values: [1, 0, 0], now: 1_020_000_000)
   precondition(moving.evidence == nil && moving.moving)
   print("iOS preflight: five-second stable delivery, SI summaries, provisional outcome and movement reset passed.")
+  precondition(preflight.evidence?["consent_version"] as? String == "rc-preflight-v1")
+  precondition(preflight.evidence?["phone_top_forward"] as? Bool == true)
+  var motorcycle = IosResearchPreflight(mount: UUID().uuidString.lowercased(), clock: UUID().uuidString.lowercased(),
+    consentedAt: "2026-12-14T00:00:00Z", consentNs: 1_000_000_000, preset: "motorcycle_portrait_v1")
+  for index in 1...252 {
+    let now = 1_000_000_000 + UInt64(index) * 20_000_000
+    motorcycle.receive("accelerometer", timestamp: Double(index) * 0.02, values: [0.4, 0.8, -0.4472135955], now: now)
+    motorcycle.receive("gyroscope", timestamp: Double(index) * 0.02, values: [0, 0, 0], now: now + 1000)
+  }
+  precondition(motorcycle.evidence?["consent_version"] as? String == "motorcycle-preflight-v1")
+  precondition(motorcycle.evidence?["portrait_mount_confirmed"] as? Bool == true)
+  precondition(motorcycle.evidence?["vehicle_still"] as? Bool == true)
+  precondition(motorcycle.evidence?["phone_top_forward"] == nil && motorcycle.evidence?["rc_still"] == nil)
+  precondition(motorcycle.evidence?["result"] as? String == "inconclusive")
+  close(motorcycle.acceleration.mean[0], -0.4 * 9.80665)
+  print("Motorcycle preflight: distinct consent/mount declarations, unchanged timing/SI summary and provisional alignment passed.")
   let root = FileManager.default.temporaryDirectory.appendingPathComponent("jamjade-recording-tests-" + UUID().uuidString)
   try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
   defer { try? FileManager.default.removeItem(at: root) }

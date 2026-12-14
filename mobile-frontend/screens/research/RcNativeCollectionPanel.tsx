@@ -20,7 +20,7 @@ import { CollectionSessionForm, CollectionSetupForm } from '@/forms/research/Col
 import { NativeCollectionGroupForm } from '@/forms/research/NativeRecordingForm';
 import { VehicleSetupPreview } from '@/forms/research/VehicleSetupPreview';
 import { ObservationForm } from '@/forms/research/ObservationForm';
-import { exerciseCatalog, recordingDisplay, reviewExerciseCode, type CollectionState, type CollectionStatus, type ExerciseProtocol } from '@/lib/research/collection';
+import { collectionCatalog, recordingDisplay, reviewExerciseCode, type CollectionState, type CollectionStatus, type ExerciseProtocol } from '@/lib/research/collection';
 import { NATIVE_MOUNT_METHOD, type NativeRecorderState, type NativeRecording, type NativeCollectionGroup, type NativeGroupCatalog } from '@/lib/research/native-recorder';
 import { canRecordTestVehicle, previousVehiclePreviewStep, TEST_VEHICLES, type TestVehicle, type VehiclePreviewStep } from '@/lib/research/collection-workflow';
 import { useAuth } from '@/providers/AuthProvider';
@@ -45,10 +45,12 @@ export function RcNativeCollectionPanel({ active, mode, onCollect, onRecordingCh
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
-    void getResearchVehicleTypes(controller.signal).then(choices => { setVehicleChoices(choices); setVehicleChoicesError(null); }).catch(() => { if (!controller.signal.aborted) setVehicleChoicesError("Unable to load vehicle types."); });
+    void getResearchVehicleTypes(controller.signal).then(choices => { setVehicleChoices(nativeRecorder.motorcycleAvailable ? [...choices, { id: 'motorcycle', label: 'Motorcycle' }] : choices); setVehicleChoicesError(null); }).catch(() => { if (!controller.signal.aborted) setVehicleChoicesError("Unable to load vehicle types."); });
     return () => controller.abort();
   }, [active]);
   const [testVehicle, setTestVehicle] = useState<TestVehicle | null>(null);
+  const presetId = testVehicle === 'motorcycle' ? 'motorcycle_portrait_v1' : 'mn82s_roof_v1';
+  const selectedGroups = groups ? { ...groups, groups: groups.groups.filter(group => group.preset_id === presetId) } : null;
   const [sessionStage, setSessionStage] = useState<'group' | 'session'>('group');
   const [previewStep, setPreviewStep] = useState<VehiclePreviewStep>('road');
   const [reviewedMount, setReviewedMount] = useState<string | null>(null);
@@ -135,23 +137,23 @@ export function RcNativeCollectionPanel({ active, mode, onCollect, onRecordingCh
   const createGroup = async (values: NativeCollectionGroupInput) => {
     if (!canRecordTestVehicle(testVehicle)) return null;
     let result: NativeCollectionGroup | null = null;
-    await run(async () => { result = await nativeRecorder.createGroup(values); setSessionGroupId(result.id); setGroups(await nativeRecorder.groups()); setGroupForm(false); setSessionForm(true); setSessionStage('session'); });
+    await run(async () => { result = await nativeRecorder.createGroup(testVehicle === 'motorcycle' ? { ...values, preset_id: 'motorcycle_portrait_v1' } : values); setSessionGroupId(result.id); setGroups(await nativeRecorder.groups()); setGroupForm(false); setSessionForm(true); setSessionStage('session'); });
     return result;
   };
   const start = async (code: ExerciseCode) => {
     if (!canRecordTestVehicle(testVehicle) || reviewedMount !== collection.mount?.id) return;
     const session = collection.session, evidence = state?.setup_check;
-    if (!session || !evidence || !user) return;
-    const protocol = exerciseCatalog.protocols.find(p => p.code === code)!;
+    if (!session || !evidence || !user || session.preset_id !== presetId) return;
+    const protocol = collectionCatalog(session.preset_id).protocols.find(p => p.code === code)!;
     const capture = () => run(async () => {
       const values = { recording_group_id: session.recording_group_id, surface: session.conditions.surface, slope: session.conditions.slope,
         mount_method: NATIVE_MOUNT_METHOD, recording_kind: protocol.recording_kind as 'maneuver_trial' | 'stationary_reference' | 'forward_reference',
         protocol_code: code, preflight_id: evidence.id, consent: true as const };
-      if (code === 'MD' && collection.mount) await startDriveMonitoring(user.id, values, session.id, collection.mount.id);
+      if (code === 'MD' && testVehicle !== 'motorcycle' && collection.mount) await startDriveMonitoring(user.id, values, session.id, collection.mount.id);
       else await nativeRecorder.start(user.id, values);
       setSelected(null);
     });
-    if (code === 'MD') Alert.alert('Start Drive Monitoring?', 'Keep the phone fixed in the same mount as your prepared forward reference. Motion feature windows will be sent to your private Admin monitoring view. Capture continues with the screen locked; use Stop to end it.', [
+    if (code === 'MD' && testVehicle !== 'motorcycle') Alert.alert('Start Drive Monitoring?', 'Keep the phone fixed in the same mount as your prepared forward reference. Motion feature windows will be sent to your private Admin monitoring view. Capture continues with the screen locked; use Stop to end it.', [
       { text: 'Cancel', style: 'cancel' }, { text: 'Start monitoring', onPress: () => void capture() },
     ]);
     else await capture();
@@ -244,7 +246,7 @@ export function RcNativeCollectionPanel({ active, mode, onCollect, onRecordingCh
       });
       return;
     }
-    const groupName = groups?.groups.find(group => group.id === groupId)?.name ?? 'Selected group';
+    const groupName = selectedGroups?.groups.find(group => group.id === groupId)?.name ?? 'Selected group';
     Alert.alert('Create a new session?', `${groupName}\nStarts a new collection block. Saved recordings stay in their original sessions.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Create session', onPress: () => void run(async () => {
@@ -290,19 +292,19 @@ export function RcNativeCollectionPanel({ active, mode, onCollect, onRecordingCh
         </SectionCard>}
         {vehicleChoicesError && <Text accessibilityRole="alert" className="font-sans text-caption text-destructive">{vehicleChoicesError}</Text>}
         {mode === 'collect' && !state?.active && !selected && !testVehicle && <TestVehicleSelection choices={vehicleChoices} disabled={navigationBlocked || loading} onSelect={vehicle => {
-          setTestVehicle(vehicle); setSessionForm(true); setSessionStage('group'); setPreviewStep('road'); setMonitoringSetup(false); setReviewedMount(null);
+          setSessionGroupId(null); setTestVehicle(vehicle); setSessionForm(true); setSessionStage('group'); setPreviewStep('road'); setMonitoringSetup(false); setReviewedMount(null);
         }} />}
         {mode === 'collect' && !state?.active && !selected && testVehicle && !canRecordTestVehicle(testVehicle) && <VehicleSetupPreview key={testVehicle} step={previewStep} onStepChange={setPreviewStep} />}
-        {mode === 'collect' && !state?.active && !selected && canRecordTestVehicle(testVehicle) && groups && nativeRecorder.collectionAvailable && <>
-          {groupForm ? <NativeCollectionGroupForm disabled={busy} catalog={groups} onCreate={async values => { await createGroup(values); }} />
-            : !collection.session || !collection.mount || sessionForm ? <CollectionSessionForm key={`${sessionStage}-${sessionGroupId}`} stage={sessionStage} onSelectGroup={id => { setSessionGroupId(id); setSessionStage('session'); }} catalog={groups} collection={collection} initialGroupId={sessionGroupId} busy={busy} onNewSession={newSession} onMonitoring={async id => {
+        {mode === 'collect' && !state?.active && !selected && canRecordTestVehicle(testVehicle) && selectedGroups && nativeRecorder.collectionAvailable && <>
+          {groupForm ? <NativeCollectionGroupForm disabled={busy} catalog={selectedGroups} onCreate={async values => { await createGroup(values); }} />
+            : !collection.session || !collection.mount || sessionForm ? <CollectionSessionForm key={`${sessionStage}-${sessionGroupId}`} stage={sessionStage} onSelectGroup={id => { setSessionGroupId(id); setSessionStage('session'); }} catalog={selectedGroups} collection={collection} initialGroupId={sessionGroupId} busy={busy} onNewSession={newSession} onMonitoring={async id => {
               if (!canRecordTestVehicle(testVehicle)) return;
               await run(async () => { const next = await nativeRecorder.collectionAction({ action: 'open', group_id: id }); setCollection(next); setSessionGroupId(id); setMonitoringSetup(true); setSessionForm(false); setReviewedMount(null); });
             }} onOpen={async id => {
               if (!canRecordTestVehicle(testVehicle)) return;
               setMonitoringSetup(false); await run(async () => { setCollection(await nativeRecorder.collectionAction({ action: 'open', group_id: id })); setSessionGroupId(id); setSessionForm(false); setReviewedMount(null); });
             }} onNewGroup={() => setGroupForm(true)} />
-              : mountOpened && collection.mount ? <CollectionMountSetup mountNumber={collection.mount.mount_number} disabled={busy} onContinue={() => { if (collection.mount) setReviewedMount(collection.mount.id); }} />
+              : mountOpened && collection.mount ? <CollectionMountSetup mountNumber={collection.mount.mount_number} disabled={busy} motorcycle={testVehicle === 'motorcycle'} onContinue={() => { if (collection.mount) setReviewedMount(collection.mount.id); }} />
               : <CollectionSetupForm key={collection.mount?.id} collection={collection} groupName={group?.name ?? 'Group unavailable'} nextNumber={group?.next_recording_number ?? 1} initialExercise={initialExercise} busy={busy} checking={state?.checking ?? false} evidence={state?.setup_check} stillness={state?.setup_progress} checkError={state?.setup_check_error} phonePower={state?.phone_power}
                 onNotes={() => setNotes(true)} onCheck={async () => { if (canRecordTestVehicle(testVehicle) && reviewedMount === collection.mount?.id) await run(() => nativeRecorder.beginCheck()); }}
                 onCancelCheck={async () => { await run(() => nativeRecorder.cancelCheck()); }} onStart={start} />}
@@ -345,19 +347,22 @@ export function RcNativeCollectionPanel({ active, mode, onCollect, onRecordingCh
       error={error}
       progress={progress?.id === afterSave?.record.recording_id ? progress?.label : undefined}
       onClose={() => setAfterSave(null)}
-      onAnother={() => {
-        setTestVehicle('rc_pilot');
+      onAnother={() => void run(async () => {
         const saved = afterSave?.record.collection;
+        if (!saved) return;
+        setCollection(await nativeRecorder.collectionAction({ action: 'open', group_id: saved.session.recording_group_id }));
+        setSessionGroupId(saved.session.recording_group_id);
+        setTestVehicle(saved?.session.preset_id === 'motorcycle_portrait_v1' ? 'motorcycle' : 'rc_pilot');
         setRepeatExercise(saved?.protocol_snapshot.recording_kind === 'maneuver_trial'
           ? { sessionId: saved.session.id, mountId: saved.mount.id, code: reviewExerciseCode(saved) } : null);
         setAfterSave(null); setSelected(null); setDetails(false); setDirty(false); setSessionForm(false); setGroupForm(false);
         if (mode !== 'collect') { continueCollection.current = true; onCollect(); }
-      }}
+      })}
       onUpload={() => { if (afterSave) void performUpload(afterSave.record).then(ok => {
         if (ok && mounted.current) setAfterSave(value => value?.record.recording_id === afterSave.record.recording_id ? { ...value, uploaded: true } : value);
       }); }} />
-    <ExerciseGuide protocol={guide} onClose={() => setGuide(null)} onStop={state?.active ? stop : undefined} />
-    <ResearchNotes visible={notes} onClose={() => setNotes(false)} onReset={!busy && !state?.active && !state?.checking ? () => {
+    <ExerciseGuide motorcycle={(current?.collection?.session.preset_id ?? collection.session?.preset_id) === 'motorcycle_portrait_v1'} protocol={guide} onClose={() => setGuide(null)} onStop={state?.active ? stop : undefined} />
+    <ResearchNotes motorcycle={testVehicle === 'motorcycle' || current?.collection?.session.preset_id === 'motorcycle_portrait_v1'} visible={notes} onClose={() => setNotes(false)} onReset={!busy && !state?.active && !state?.checking ? () => {
       Alert.alert('Delete local research data?', 'Permanently deletes this account’s recordings, observations, groups and sessions on this phone. Server copies are separate. This cannot be undone.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Delete permanently', style: 'destructive', onPress: () => void run(async () => {

@@ -9,7 +9,7 @@ const recordingKind = z.enum(['maneuver_trial', 'stationary_reference', 'forward
 const conditions = {
   surface: text('the surface'), mount_method: z.literal(NATIVE_MOUNT_METHOD), slope: z.enum(['level', 'uphill', 'downhill']),
 };
-export const nativeCollectionGroupSchema = z.object({ name: text('a group name'), ...conditions, recording_kind: recordingKind }).strict();
+export const nativeCollectionGroupSchema = z.object({ name: text('a group name'), ...conditions, recording_kind: recordingKind, preset_id: z.enum(['mn82s_roof_v1', 'motorcycle_portrait_v1']).optional() }).strict();
 export const nativeCollectionGroupFormSchema = nativeCollectionGroupSchema.omit({ name: true });
 export type NativeCollectionGroupInput = z.infer<typeof nativeCollectionGroupFormSchema>;
 export const nativeRecordingSchema = z.object({

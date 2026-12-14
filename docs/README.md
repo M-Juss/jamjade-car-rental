@@ -1,5 +1,11 @@
 # JamJade documentation map
 
+For the separate iPhone motorcycle Admin collection increment, see the
+[central contract](telematics-master-plan.md#independent-motorcycle-admin-collection--2026-12-14).
+It reuses Collect/Recordings with separate motorcycle provenance and preserves the
+RC dataset/model; motorcycle training and physical acceptance remain pending.
+
+
 The shared iOS calibration/monitoring integration now uses the existing frozen
 35-feature model through the Customer/Driver workflow. Protocol 5 explicitly
 identifies canonical Core Motion; Android protocols remain unchanged. Backend

@@ -1,5 +1,14 @@
 # Project status and roadmap
 
+Independent motorcycle collection — **2026-12-14**: mobile Admin Research now
+supports a capability-gated iPhone motorcycle profile through the existing
+Collect/Recordings flow. Portrait mounting, separate provenance and raw Mixed
+Drive capture preserve RC dataset/model separation; no noise is added. Motorcycle
+training/activation and physical capture acceptance remain pending. The rejected
+augmentation experiment has a scoped removal command; hosted removal is separate.
+See the [collection contract](telematics-master-plan.md#independent-motorcycle-admin-collection--2026-12-14).
+
+
 Motorcycle demo experiment — **2026-12-13**: a separate RC candidate trained with
 original plus ±5% acceleration variants is assigned locally to the selected Avanza
 booking vehicle. The operator intends to ride a 125cc motorcycle during these demo

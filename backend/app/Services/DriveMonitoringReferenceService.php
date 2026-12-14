@@ -27,6 +27,7 @@ class DriveMonitoringReferenceService
         $record = RcNativeRecording::where('user_id', $owner->id)->where('state', 'verified')
             ->where('capture_state', 'stopped')->findOrFail($run->recording_id);
         $manifest = $this->research->manifest($record);
+        abort_if(($manifest['context']['vehicle_kind'] ?? null) === 'motorcycle', 422, 'Motorcycle research records originals without the RC classifier.');
         abort_unless(($manifest['context']['recording_kind'] ?? null) === 'forward_reference'
             && ($manifest['collection_binding']['research_session_id'] ?? null) === $session
             && ($manifest['collection_binding']['mount_version_id'] ?? null) === $mount, 422,

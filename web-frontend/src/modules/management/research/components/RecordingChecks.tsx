@@ -50,7 +50,7 @@ export function RecordingDetailsDialog({ inspection, annotationState }: { inspec
       <DialogHeader><DialogTitle>Recording details</DialogTitle></DialogHeader>
       <DetailsList items={[
         ['Purpose', humanize(manifest.context.recording_kind)], ['Surface', manifest.context.surface], ['Slope', humanize(manifest.context.slope)],
-        ['Phone', manifest.device?.model ?? 'Not recorded'], ['RC model', manifest.context.rc_model ?? 'Not recorded'],
+        ['Phone', manifest.device?.model ?? 'Not recorded'], [manifest.context.vehicle_kind === 'motorcycle' ? 'Vehicle' : 'RC model', manifest.context.vehicle_kind === 'motorcycle' ? 'Motorcycle' : manifest.context.rc_model ?? 'Not recorded'],
         ['Mount method', manifest.context.mount_method], ['Orientation', humanize(manifest.context.mount_orientation)],
         ['Setup check', review.collection ? `${humanize(review.collection.preflight_result)} · pilot only` : 'Not recorded'],
         ['Interval labels', humanize(annotationState)], ['Source', manifest.source === 'ios_core_motion_v3' ? 'Apple Core Motion' : 'Android SensorManager'],

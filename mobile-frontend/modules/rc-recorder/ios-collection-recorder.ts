@@ -1,7 +1,7 @@
 import { DeviceMotion } from 'expo-sensors';
 import { AppState } from 'react-native';
 
-import { exerciseCatalog, type CollectionState, type RecordingCollection } from '@/lib/research/collection';
+import { collectionCatalog, type CollectionState, type RecordingCollection } from '@/lib/research/collection';
 import type { NativeCollectionGroup, NativeGroupCatalog, NativeRecording, NativeRecorderState } from '@/lib/research/native-recorder';
 import { nativeCollectionGroupSchema, nativeRecordingSchema } from '@/validation/research/native-recorder';
 import { observationInputSchema, sessionSchema } from '@/validation/research/collection';
@@ -14,6 +14,8 @@ type Block = { session: NonNullable<CollectionState['session']>; mount: NonNulla
 type Library = { device: string; next: number; generation: number; groups: NativeCollectionGroup[]; selected: string | null; blocks: Record<string, Block> };
 type Metadata = { context: NativeRecording['context']; collection: RecordingCollection; transfer?: NativeRecording['transfer']; observations?: RecordingCollection['observations']; sync?: RecordingCollection['sync'] };
 const preset: NativeGroupCatalog['preset'] = { id: 'mn82s_roof_v1', label: 'MN-82S roof mount', rc_model: 'MN-82S Supertourer', mount_orientation: 'tilted', mount_location: 'upper_roof', screen_facing: 'up' };
+const motorcyclePreset: NativeGroupCatalog['preset'] = { id: 'motorcycle_portrait_v1', label: 'Motorcycle portrait mount', rc_model: 'Motorcycle', mount_orientation: 'portrait', mount_location: 'fixed_holder', screen_facing: 'rider' };
+const profile = (id?: string) => id === motorcyclePreset.id ? motorcyclePreset : preset;
 const json = JSON.stringify;
 const uuid = () => moduleOrThrow().newIdentity();
 const date = () => new Date().toISOString();
@@ -74,7 +76,7 @@ async function state(value: Library): Promise<CollectionState> {
     group_sessions: Object.fromEntries(Object.entries(value.blocks).map(([id, b]) => [id, { session: b.session, session_has_recordings: b.used }])) };
 }
 function mount(block: Pick<Block, 'session'>, number: number, reason: NonNullable<CollectionState['mount']>['reason']): NonNullable<CollectionState['mount']> {
-  return { id: uuid(), research_session_id: block.session.id, mount_number: number, reason, created_at: date(), preset_id: 'mn82s_roof_v1', alignment_status: 'pending' };
+  return { id: uuid(), research_session_id: block.session.id, mount_number: number, reason, created_at: date(), preset_id: block.session.preset_id, alignment_status: 'pending' };
 }
 async function collectionAction(config: string) {
   const input = JSON.parse(config) as { action: string; group_id: string; reason: NonNullable<CollectionState['mount']>['reason']; confirmation?: string };
@@ -101,7 +103,7 @@ async function collectionAction(config: string) {
     if (!block || (input.action === 'new_session' && block.used)) {
       if (value.next > 999999999) throw new Error('Research session limit reached.');
       const session: NonNullable<CollectionState['session']> = { id: uuid(), device_profile_id: value.device, session_number: value.next++, recording_group_id: group.id,
-        opened_at: date(), conditions: { surface: group.defaults.surface, slope: group.defaults.slope }, preset_id: 'mn82s_roof_v1', catalog_version: 'rc-exercises-v6', operator_code: 'OP01' };
+        opened_at: date(), conditions: { surface: group.defaults.surface, slope: group.defaults.slope }, preset_id: group.preset_id as NonNullable<CollectionState['session']>['preset_id'], catalog_version: collectionCatalog(group.preset_id).catalog_version as NonNullable<CollectionState['session']>['catalog_version'], operator_code: 'OP01' };
       block = { session, mount: mount({ session }, 1, 'initial'), generation: value.generation, used: false }; value.blocks[group.id] = block;
     } else if (block.generation !== value.generation) {
       block.mount = mount(block, block.mount.mount_number + 1, 'suspected_shift'); block.generation = value.generation;
@@ -120,6 +122,7 @@ async function permission(current: () => boolean, background: boolean) {
   if (!current() || AppState.currentState !== 'active') throw new Error('Open Data Collection before starting.');
 }
 const adapter: RcRecorderNative = {
+  motorcycleCollectionVersion() { return native?.motorcycleCollectionVersion?.() ?? 0; },
   modelRegistryVersion() { return native?.modelRegistryVersion?.() ?? 0; },
   async authorize(id, seconds) { await moduleOrThrow().unlock(id, seconds); owner = id; return null; },
   invalidateAccess() { epoch++; owner = null; },
@@ -129,24 +132,32 @@ const adapter: RcRecorderNative = {
   async createGroup(config) {
     const input = nativeCollectionGroupSchema.parse(JSON.parse(config)), value = await library();
     if (value.groups.length >= 50 || value.groups.some(g => g.name.toLowerCase() === input.name.toLowerCase())) throw new Error('Choose a new group name.');
-    const { name, ...defaults } = input;
-    const group: NativeCollectionGroup = { id: uuid(), name, defaults, preset_id: preset.id, created_at_utc: date(), next_recording_number: 1 };
+    const { name, preset_id, ...defaults } = input;
+    const selectedPreset = profile(preset_id);
+    if (selectedPreset.id === motorcyclePreset.id && native?.motorcycleCollectionVersion?.() !== 1) throw new Error('Install the updated iPhone app for motorcycle collection.');
+    const group: NativeCollectionGroup = { id: uuid(), name, defaults, preset_id: selectedPreset.id, created_at_utc: date(), next_recording_number: 1 };
     value.groups.unshift(group); value.selected = group.id; await save(value); return json(group);
   },
   async beginCheck() {
     const e = epoch, id = owner, value = await library(), block = value.selected ? value.blocks[value.selected] : null;
     if (!block) throw new Error('Select a session first.');
     if (!id) throw new Error('Research access changed.');
-    await permission(() => e === epoch && id === owner, false); await moduleOrThrow().collectionCheck(block.mount.id); return null;
+    await permission(() => e === epoch && id === owner, false);
+    if (block.session.preset_id === motorcyclePreset.id && native?.motorcycleCollectionVersion?.() !== 1) throw new Error('Install the updated iPhone app for motorcycle collection.');
+    await native?.selectCollectionPreset?.(block.session.preset_id);
+    await moduleOrThrow().collectionCheck(block.mount.id); return null;
   },
   async cancelCheck() { await moduleOrThrow().cancelCheck(); return null; },
   async start(config) {
     const input = nativeRecordingSchema.parse(JSON.parse(config)), value = await library();
     const block = value.blocks[input.recording_group_id], group = value.groups.find(g => g.id === input.recording_group_id);
-    const protocol = exerciseCatalog.protocols.find(p => p.code === input.protocol_code);
+    const selectedPreset = profile(group?.preset_id);
+    const catalog = collectionCatalog(selectedPreset.id);
+    const protocol = catalog.protocols.find(p => p.code === input.protocol_code);
     const checked: Pick<NativeRecorderState, 'setup_check'> = JSON.parse(await moduleOrThrow().checkStatus());
     const preflight = checked.setup_check;
-    if (!block || !group || !protocol || !preflight || preflight.id !== input.preflight_id || preflight.mount_version_id !== block.mount.id || preflight.result === 'failed') throw new Error('Repeat setup checks before recording.');
+    if (!block || !group || value.selected !== group.id || block.session.preset_id !== group.preset_id || !protocol || !preflight || preflight.id !== input.preflight_id || preflight.mount_version_id !== block.mount.id || preflight.result === 'failed') throw new Error('Repeat setup checks before recording.');
+    if (selectedPreset.id === motorcyclePreset.id && (native?.motorcycleCollectionVersion?.() !== 1 || protocol.code === 'RSS')) throw new Error('This exercise is unavailable for motorcycle collection.');
     if (protocol.recording_kind === 'maneuver_trial' && !(await state(value)).forward_reference_recorded) throw new Error('Capture a forward reference for this session and mount first.');
     const e = epoch, id = owner;
     if (!id) throw new Error('Research access changed.');
@@ -155,11 +166,11 @@ const adapter: RcRecorderNative = {
     if (number > 999999999) throw new Error('Recording limit reached.');
     block.used = true; await save(value); // Allocate before start; failed starts never reuse numbers.
     const collection = { contract_version: 'rc-collection-v1', session: block.session, mount: block.mount, preflight, recording_id: '', capture_number: number,
-      protocol_code: protocol.code, catalog_version: 'rc-exercises-v6', protocol_snapshot: protocol,
+      protocol_code: protocol.code, catalog_version: catalog.catalog_version, protocol_snapshot: protocol,
       protocol_sha256: await moduleOrThrow().hash(canonical(protocol)), capture_stage: 'pilot',
       display_code: `S${String(block.session.session_number).padStart(2, '0')}-${protocol.code}-R${String(number).padStart(3, '0')}` };
-    const context = { ...input, preset_id: preset.id, phone_top_toward_rc_front: true, name: collection.display_code, recording_number: number, recording_group_name: group.name, gps_consent: true,
-      rc_model: preset.rc_model, mount_orientation: preset.mount_orientation, mount_location: preset.mount_location, screen_facing: preset.screen_facing };
+    const context = { ...input, preset_id: selectedPreset.id, ...(selectedPreset.id === motorcyclePreset.id ? { vehicle_kind: 'motorcycle', declared_tilt_from_upright: 'approximately_20_30_degrees', measured_tilt_degrees: null } : { phone_top_toward_rc_front: true }), name: collection.display_code, recording_number: number, recording_group_name: group.name, gps_consent: true,
+      ...(selectedPreset.id === preset.id ? { rc_model: preset.rc_model } : {}), mount_orientation: selectedPreset.mount_orientation, mount_location: selectedPreset.mount_location, screen_facing: selectedPreset.screen_facing };
     await moduleOrThrow().stageCollection(json({ context, collection }));
     const result = iosResearchStatusSchema.parse(JSON.parse(await moduleOrThrow().start(true, true)));
     lastId = result.active?.id ?? null;
@@ -168,7 +179,9 @@ const adapter: RcRecorderNative = {
   },
   async driveStartIdentity(config) { return moduleOrThrow().driveStartIdentity(config); },
   async clearDriveStartIdentity() { await moduleOrThrow().clearDriveStartIdentity(); return null; },
-  async startDriveMonitoring(config, runtime) { await adapter.start(config); await moduleOrThrow().startResearchMonitoring(runtime); return null; },
+  async startDriveMonitoring(config, runtime) { const value = await library();
+    if (value.selected && value.blocks[value.selected]?.session.preset_id === motorcyclePreset.id) throw new Error('Motorcycle collection saves originals without the RC classifier.');
+    await adapter.start(config); await moduleOrThrow().startResearchMonitoring(runtime); return null; },
   async configureDriveUpload(config) { await moduleOrThrow().configureDriveUpload(config); return null; },
   async driveUploadStatus() { return moduleOrThrow().driveUploadStatus(); },
   async stop() { const status = iosResearchStatusSchema.parse(JSON.parse(await moduleOrThrow().status())); if (status.active) { lastId = status.active.id; await moduleOrThrow().stop(lastId); } return null; },

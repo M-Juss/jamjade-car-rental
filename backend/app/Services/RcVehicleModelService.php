@@ -25,6 +25,28 @@ class RcVehicleModelService
         return $model->model_sha256;
     }
 
+    public function removeExperiment(User $actor, Vehicle $vehicle, string $versionId): void
+    {
+        abort_unless($actor->is_active && $actor->hasRole('admin') && app(RcResearchAccessService::class)->enabled(), 403);
+        DB::transaction(function () use ($actor, $vehicle, $versionId) {
+            Vehicle::whereKey($vehicle->id)->lockForUpdate()->firstOrFail();
+            $model = RcModelVersion::withTrashed()->where('user_id', $actor->id)->lockForUpdate()->findOrFail($versionId);
+            abort_unless(($model->training_basis['experiment']['vehicle_id'] ?? null) === $vehicle->id
+                && ($model->training_basis['experiment']['augmentation'] ?? null) === 'acceleration-scale-5pct-v1',
+                422, 'Only this vehicle’s experimental augmentation model can be removed here.');
+            abort_if($model->model_sha256 === RcDemoInferenceService::MODEL_SHA256
+                || DB::table('rc_model_state')->where('active_version_id', $model->id)->exists(),
+                422, 'The shared RC model cannot be removed.');
+            abort_if(in_array($model->state, ['queued', 'running'], true), 409, 'Wait for training to finish before removing this experiment.');
+            DB::table('rc_vehicle_models')->where('model_version_id', $model->id)->delete();
+            if (! $model->trashed()) {
+                $model->delete();
+                activity()->causedBy($actor)->performedOn($vehicle)->event('rc_model_experiment_removed')
+                    ->withProperties(['model_version_id' => $model->id])->log('Experimental augmentation model removed from use.');
+            }
+        });
+    }
+
     public function assign(User $actor, Vehicle $vehicle, ?RcModelVersion $model): void
     {
         abort_unless($actor->is_active && $actor->hasRole('admin') && app(RcResearchAccessService::class)->enabled(), 403);

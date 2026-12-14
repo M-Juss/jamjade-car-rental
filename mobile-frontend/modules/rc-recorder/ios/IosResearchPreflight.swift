@@ -19,6 +19,7 @@ struct IosRestStatistics {
 
 struct IosResearchPreflight {
   let mount: String, clock: String, consentedAt: String, consentNs: UInt64
+  var preset = "mn82s_roof_v1"
   var acceleration = IosRestStatistics(), rotation = IosRestStatistics()
   var last: [String: UInt64] = [:]
   var source: [String: Double] = [:]
@@ -47,10 +48,12 @@ struct IosResearchPreflight {
     let start = min(acceleration.first, rotation.first), end = max(acceleration.last, rotation.last)
     let consentDate = ISO8601DateFormatter().date(from: consentedAt) ?? Date()
     evidence = ["id": UUID().uuidString.lowercased(), "mount_version_id": mount, "clock_context_id": clock,
-      "consent_version": "rc-preflight-v1", "consented_at": consentedAt,
+      "consent_version": preset == "motorcycle_portrait_v1" ? "motorcycle-preflight-v1" : "rc-preflight-v1", "consented_at": consentedAt,
       "started_at": ISO8601DateFormatter().string(from: consentDate.addingTimeInterval(Double(start - consentNs) / 1e9)),
       "start_elapsed_ns": String(start), "end_elapsed_ns": String(end), "window_ms": Double(end - start) / 1e6,
-      "summary_method_version": "rest-welford-v1", "criteria_version": NSNull(), "holder_locked": true, "phone_top_forward": true, "rc_still": true,
+      "summary_method_version": "rest-welford-v1", "criteria_version": NSNull(), "holder_locked": true,
+      (preset == "motorcycle_portrait_v1" ? "portrait_mount_confirmed" : "phone_top_forward"): true,
+      (preset == "motorcycle_portrait_v1" ? "vehicle_still" : "rc_still"): true,
       "measurements": ["accelerometer": acceleration.json, "gyroscope": rotation.json],
       "checks": ["sensors": "passed", "timing": "inconclusive", "orientation": "inconclusive", "stability": "inconclusive"], "result": "inconclusive"]
   }

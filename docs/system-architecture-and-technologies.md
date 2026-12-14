@@ -443,3 +443,26 @@ preserving the existing default motion cutoff for released clients. The native
 collectors, authorization and calibration owners are unchanged; no dependency or
 migration is added. See the [central control contract](telematics-master-plan.md#independent-gps-and-motion-pause-controls--2026-12-13)
 for source paths, iOS background-support behavior and verification.
+
+
+### Experimental model removal — 2026-12-13
+
+RC model versions now use Laravel soft deletion. The vehicle experiment command
+removes only the requested owned augmentation version and its assignments;
+registry artifact reads retain deleted versions for pinned historical sessions.
+Normal list/training/activation selection excludes them. This adds one timestamp
+migration and no package or mobile contract. See the [central removal contract](telematics-master-plan.md#removal-of-the-motorcycle-augmentation-experiment--2026-12-13)
+for rollout, verification and the separate requested motorcycle-training preparation.
+
+
+### Independent iPhone motorcycle collection — 2026-12-14
+
+The existing Admin research UI and encrypted native iOS protocol-3 recorder now
+support a separate motorcycle group/session/mount preset and maneuver catalog.
+Native capability gating excludes unsupported binaries/Android from that path;
+Laravel binds motorcycle context to the original portrait iPhone manifest. The
+website inspector displays motorcycle provenance. Mixed Drive stores originals
+without RC inference, and the existing RC training freezer rejects this preset.
+No noise injection, new sensor library or motorcycle trainer is introduced.
+See the [central contract](telematics-master-plan.md#independent-motorcycle-admin-collection--2026-12-14)
+for lifecycle, rollout, verification and physical-acceptance limits.

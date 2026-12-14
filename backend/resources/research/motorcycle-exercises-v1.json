@@ -1,0 +1,697 @@
+{
+  "contract_version": "rc-collection-v1",
+  "catalog_version": "motorcycle-exercises-v1",
+  "status": "provisional",
+  "preset": {
+    "preset_id": "motorcycle_portrait_v1",
+    "vehicle_kind": "motorcycle",
+    "phone_model": "iPhone",
+    "mount_method": "Adjustable screw",
+    "mount_location": "fixed_holder",
+    "screen_facing": "rider",
+    "orientation": "portrait",
+    "mount_angle_degrees": null,
+    "tilt_description": "Approximately 20–30 degrees from upright; operator declared, not measured"
+  },
+  "preflight_thresholds": {
+    "criteria_version": null,
+    "orientation_tolerance_degrees": null,
+    "acceleration_std_limit_mps2": null,
+    "gyroscope_rms_limit_radps": null,
+    "cadence_tolerance_percent": null
+  },
+  "protocols": [
+    {
+      "code": "FSS",
+      "label": "Forward Start-Stop",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "normal",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "straight_start_stop",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm the holder is locked, orientation is correct, the course is clear and the applicable setup checks are complete."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Ride forward gradually in a clear straight path, then brake smoothly to a normal stop. Do not operate the phone while riding."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Confirm what actually happened and select any unusual observations. Uncertain answers are allowed."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "HA",
+      "label": "Harsh Acceleration Attempt",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "harsh_attempt",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "straight_start_stop",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm the holder is locked, orientation is correct, the course is clear and the applicable setup checks are complete."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Record acceleration only under a separately agreed supervised closed-course protocol. Do not deliberately accelerate aggressively on public roads. Review determines severity; the attempt is not a harsh label."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Confirm what actually happened and select any unusual observations. Uncertain answers are allowed."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "HB",
+      "label": "Harsh Braking Attempt",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "harsh_attempt",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "straight_start_stop",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm the holder is locked, orientation is correct, the course is clear and the applicable setup checks are complete."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Record braking only under a separately agreed supervised closed-course protocol. Do not deliberately perform emergency braking on public roads. Review determines severity; the attempt is not a harsh label."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Confirm what actually happened and select any unusual observations. Uncertain answers are allowed."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "LT",
+      "label": "Left Turn",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "normal",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "left_turn",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm the holder is locked, orientation is correct, the course is clear and the applicable setup checks are complete."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Make one ordinary left turn in a clear permitted area, then return to straight riding and stop safely."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Confirm what actually happened and select any unusual observations. Uncertain answers are allowed."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "HLT",
+      "label": "Harsh Left Turn Attempt",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "harsh_attempt",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "left_turn",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm the holder is locked, orientation is correct, the course is clear and the applicable setup checks are complete."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Record only under a separately agreed supervised closed-course turning protocol. Do not attempt an aggressive turn on public roads. Review determines severity."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Confirm what actually happened and select any unusual observations. Uncertain answers are allowed."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "RT",
+      "label": "Right Turn",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "normal",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "right_turn",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm the holder is locked, orientation is correct, the course is clear and the applicable setup checks are complete."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Make one ordinary right turn in a clear permitted area, then return to straight riding and stop safely."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Confirm what actually happened and select any unusual observations. Uncertain answers are allowed."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "HRT",
+      "label": "Harsh Right Turn Attempt",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "harsh_attempt",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "right_turn",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm the holder is locked, orientation is correct, the course is clear and the applicable setup checks are complete."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Record only under a separately agreed supervised closed-course turning protocol. Do not attempt an aggressive turn on public roads. Review determines severity."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Confirm what actually happened and select any unusual observations. Uncertain answers are allowed."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "RSS",
+      "label": "Reverse Start-Stop",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "normal",
+      "planned_direction": "reverse",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "straight_start_stop",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm the holder is locked, orientation is correct, the course is clear and the applicable setup checks are complete."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Do not attempt powered reverse riding. This RC maneuver is unavailable for the motorcycle profile."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Confirm what actually happened and select any unusual observations. Uncertain answers are allowed."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "LC",
+      "label": "Lane Change",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "normal",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "lane_change",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm the holder is locked, orientation is correct, the course is clear and the applicable setup checks are complete."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Make one gradual permitted lane change in a controlled clear area, then return to steady riding. Record the actual direction afterward."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Confirm what actually happened and select any unusual observations. Uncertain answers are allowed."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "SWL",
+      "label": "Swerve Left",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "normal",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "swerve_obstacle_avoidance",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm setup, lock the holder and rehearse at low speed. Mark one obstacle in the starting lane and leave room to pass it, return to that lane and stop."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Record a left deviation and recovery only under a separately agreed supervised closed-course protocol. Do not create or approach an obstacle for collection on public roads."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Record which way the motorcycle first moved. Mark whether it cleared the obstacle and returned to the starting lane. Note any contact or unexpected movement."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "HSWL",
+      "label": "Swerve Left — Harsh Attempt",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "harsh_attempt",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "swerve_obstacle_avoidance",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm setup, lock the holder and rehearse at low speed. Mark one obstacle in the starting lane and leave room to pass it, return to that lane and stop."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Record only under a separately agreed supervised closed-course protocol. Do not deliberately swerve aggressively on public roads. Review determines severity."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Record which way the motorcycle first moved. Mark whether it cleared the obstacle and returned to the starting lane. Note any contact or unexpected movement."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "SWR",
+      "label": "Swerve Right",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "normal",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "swerve_obstacle_avoidance",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm setup, lock the holder and rehearse at low speed. Mark one obstacle in the starting lane and leave room to pass it, return to that lane and stop."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Record a right deviation and recovery only under a separately agreed supervised closed-course protocol. Do not create or approach an obstacle for collection on public roads."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Record which way the motorcycle first moved. Mark whether it cleared the obstacle and returned to the starting lane. Note any contact or unexpected movement."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "HSWR",
+      "label": "Swerve Right — Harsh Attempt",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "harsh_attempt",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "swerve_obstacle_avoidance",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm setup, lock the holder and rehearse at low speed. Mark one obstacle in the starting lane and leave room to pass it, return to that lane and stop."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Record only under a separately agreed supervised closed-course protocol. Do not deliberately swerve aggressively on public roads. Review determines severity."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Record which way the motorcycle first moved. Mark whether it cleared the obstacle and returned to the starting lane. Note any contact or unexpected movement."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "MD",
+      "label": "Mixed Drive",
+      "recording_kind": "maneuver_trial",
+      "planned_assessment": "unspecified",
+      "planned_direction": "forward",
+      "expected_stop_method": "brake_applied",
+      "layout_key": "mixed_drive",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Rehearse the planned sequence at low speed. Leave enough room to straighten and stop."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "Record ordinary riding with starts, stops and turns. Park safely before touching the phone. Saves original readings only; no model classification is run."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop and save the recording within 30 seconds."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Note the actual maneuver order, any contact, and any unexpected movement."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Upload the recording for review."
+        }
+      ]
+    },
+    {
+      "code": "SR",
+      "label": "Stationary Reference",
+      "recording_kind": "stationary_reference",
+      "planned_assessment": "not_applicable",
+      "planned_direction": "not_applicable",
+      "expected_stop_method": "not_applicable",
+      "layout_key": "stationary",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": false,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm the holder is locked, orientation is correct, the course is clear and the applicable setup checks are complete."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "With the motorcycle parked securely and engine off, leave the mounted phone untouched for a stationary reference."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Confirm what actually happened and select any unusual observations. Uncertain answers are allowed."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    },
+    {
+      "code": "FR",
+      "label": "Forward Reference",
+      "recording_kind": "forward_reference",
+      "planned_assessment": "not_applicable",
+      "planned_direction": "forward",
+      "expected_stop_method": "not_applicable",
+      "layout_key": "forward_reference",
+      "validation_status": "provisional",
+      "quiet_time_guidance_ms": 5000,
+      "requires_course_rehearsal": true,
+      "steps": [
+        {
+          "stage": "precheck",
+          "instruction": "Confirm the holder is locked, orientation is correct, the course is clear and the applicable setup checks are complete."
+        },
+        {
+          "stage": "initial_rest",
+          "instruction": "While parked securely, start recording and keep the mounted phone untouched for about five seconds. Run setup checks with the engine off."
+        },
+        {
+          "stage": "exercise",
+          "instruction": "With the engine off, capture quiet rest first. Then make one controlled straight forward start and normal braked stop in a clear area, park securely and capture final rest. This is reference evidence, not accepted alignment."
+        },
+        {
+          "stage": "final_rest",
+          "instruction": "Park safely, then keep the mounted phone untouched for about five seconds before saving. Note engine vibration and any mount movement."
+        },
+        {
+          "stage": "save",
+          "instruction": "Stop recording and save the original immediately."
+        },
+        {
+          "stage": "observe",
+          "instruction": "Confirm what actually happened and select any unusual observations. Uncertain answers are allowed."
+        },
+        {
+          "stage": "upload",
+          "instruction": "Explicitly upload when connected. Keep the phone original after server verification."
+        }
+      ]
+    }
+  ]
+}

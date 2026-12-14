@@ -1,8 +1,10 @@
+import motorcycleCatalog from '@/assets/research/motorcycle-exercises-v1.json';
 import catalog from '@/assets/research/rc-exercises-v6.json';
 import { recordingPresentation } from './recording-presentation';
 import type { CollectionContextInput, ObservationInput, ResearchSession } from '@/validation/research/collection';
 
 export const exerciseCatalog = catalog;
+export function collectionCatalog(preset?: string) { return preset === 'motorcycle_portrait_v1' ? motorcycleCatalog : catalog; }
 export type ExerciseProtocol = typeof catalog.protocols[number];
 export type ObservationRevision = Omit<ObservationInput, 'base_revision'> & { id: string; revision: number; reported_at: string };
 export type CollectionState = { session?: ResearchSession; mount?: CollectionContextInput['mount']; session_has_recordings?: boolean;

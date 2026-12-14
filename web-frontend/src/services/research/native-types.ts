@@ -17,7 +17,7 @@ export type NativeReview = {
 };
 export type NativeInspection = { recording: NativeRecording; processing: null; reference: null; review: NativeReview;
   manifest: { started_elapsed_ns: string; source: "android_sensor_manager_v2" | "ios_core_motion_v3"; coordinate_frame: "android_device_natural" | "core_motion_device";
-    context: { recording_kind: string; recording_group_id?: string; recording_group_name?: string; surface: string; slope: string; rc_model?: string; mount_method: string; mount_orientation: string };
+    context: { recording_kind: string; recording_group_id?: string; recording_group_name?: string; surface: string; slope: string; vehicle_kind?: 'motorcycle'; preset_id?: string; rc_model?: string; mount_method: string; mount_orientation: string };
     device?: { model?: string; native_adapter_version?: string };
     channels: Record<NativeChannel, { availability: string; unit: string; sampling_period_us: number; value_layout: string[] }> } };
 export type NativeWindow = { unit?: string; signal_space?: string; channel: NativeChannel; start_ms: number; end_ms: number; events: NativeEvent[] };

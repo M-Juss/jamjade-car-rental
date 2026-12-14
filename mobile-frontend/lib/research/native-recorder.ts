@@ -29,7 +29,7 @@ export type NativeRecording = {
   recording_id: string; protocol_version: 2 | 3; source: 'android_sensor_manager_v2' | 'ios_core_motion_v3';
   state: 'preparing' | 'recording' | 'stopping' | 'stopped' | 'interrupted' | 'unavailable';
   started_at_utc: string | null; ended_at_utc: string | null; duration_ms: number | null;
-  context: { name?: string; recording_kind?: string; surface?: string; rc_model?: string;
+  context: { name?: string; recording_kind?: string; surface?: string; rc_model?: string; vehicle_kind?: 'motorcycle'; preset_id?: string;
     recording_group_id?: string; recording_group_name?: string; recording_number?: number; mount_method?: string; mount_orientation?: string };
   device?: { model?: string; manufacturer?: string };
   phone_power?: { start: NativePhonePower; latest: NativePhonePower; end: NativePhonePower | null };
@@ -46,7 +46,7 @@ export type NativeCollectionGroup = {
     recording_kind: 'maneuver_trial' | 'stationary_reference' | 'forward_reference' };
 };
 export type NativeGroupCatalog = { groups: NativeCollectionGroup[]; selected_group_id: string | null;
-  preset: { id: string; label: string; rc_model: string; mount_orientation: 'tilted'; mount_location: 'upper_roof'; screen_facing: 'up' } };
+  preset: { id: string; label: string; rc_model: string; mount_orientation: 'tilted' | 'portrait'; mount_location: 'upper_roof' | 'fixed_holder'; screen_facing: 'up' | 'rider' } };
 export type NativeSetupProgress = { phase: 'waiting' | 'moving' | 'steady'; steady_ms: number; required_ms: number };
 export type NativeRecorderState = { monitoring?: boolean; monitoring_session_id?: string | null; monitoring_paired?: number; monitoring_gaps?: number; setup_check?: SetupEvidence | null; checking?: boolean; setup_progress?: NativeSetupProgress | null; setup_check_error?: string | null; active: boolean; preparing: boolean; error: string | null; current: NativeRecording | null; phone_power?: NativePhonePower };
 export const NATIVE_RECORDING_PURPOSES = [

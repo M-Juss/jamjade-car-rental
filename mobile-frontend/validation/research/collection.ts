@@ -5,7 +5,8 @@ const time = z.iso.datetime({ offset: true });
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 export const directionalSwerveCodes = ['SWL', 'HSWL', 'SWR', 'HSWR'] as const;
 export const exerciseCodeSchema = z.enum(['FSS', 'HA', 'HB', 'LT', 'HLT', 'RT', 'HRT', 'RSS', 'LC', 'SW', ...directionalSwerveCodes, 'MD', 'SR', 'FR']);
-const catalogVersion = z.enum(['rc-exercises-v1', 'rc-exercises-v2', 'rc-exercises-v3', 'rc-exercises-v4', 'rc-exercises-v5', 'rc-exercises-v6']);
+const catalogVersion = z.enum(['rc-exercises-v1', 'rc-exercises-v2', 'rc-exercises-v3', 'rc-exercises-v4', 'rc-exercises-v5', 'rc-exercises-v6', 'motorcycle-exercises-v1']);
+const presetId = z.enum(['mn82s_roof_v1', 'motorcycle_portrait_v1']);
 const ns = z.string().regex(/^[1-9][0-9]{0,18}$/).refine(v => BigInt(v) <= 9223372036854775807n);
 const stats = z.object({ count: z.number().int().min(2).max(100000), rejected_count: z.literal(0),
   mean: z.array(z.number().min(-100000).max(100000)).length(3), std: z.array(z.number().min(0).max(100000)).length(3),
@@ -13,25 +14,34 @@ const stats = z.object({ count: z.number().int().min(2).max(100000), rejected_co
 }).strict();
 export const sessionSchema = z.object({ id: uuid, device_profile_id: uuid, session_number: z.number().int().min(1).max(999999999),
   recording_group_id: uuid, opened_at: time, conditions: z.object({ surface: z.string().min(1).max(100), slope: z.enum(['level', 'uphill', 'downhill']) }).strict(),
-  preset_id: z.literal('mn82s_roof_v1'), catalog_version: catalogVersion, operator_code: z.string().regex(/^OP[0-9]{2,4}$/),
+  preset_id: presetId, catalog_version: catalogVersion, operator_code: z.string().regex(/^OP[0-9]{2,4}$/),
 }).strict();
 const mountSchema = z.object({ id: uuid, research_session_id: uuid, mount_number: z.number().int().min(1).max(999999),
   reason: z.enum(['initial', 'remounted', 'repositioned', 'suspected_shift']), created_at: time,
-  preset_id: z.literal('mn82s_roof_v1'), alignment_status: z.literal('pending'),
+  preset_id: presetId, alignment_status: z.literal('pending'),
 }).strict();
-const preflightSchema = z.object({ id: uuid, mount_version_id: uuid, clock_context_id: uuid, consent_version: z.literal('rc-preflight-v1'),
+const preflightBase = z.object({ id: uuid, mount_version_id: uuid, clock_context_id: uuid, consent_version: z.enum(['rc-preflight-v1', 'motorcycle-preflight-v1']),
   consented_at: time, started_at: time, start_elapsed_ns: ns, end_elapsed_ns: ns, window_ms: z.number().min(5000).max(30000),
-  summary_method_version: z.literal('rest-welford-v1'), criteria_version: z.null(), holder_locked: z.literal(true), phone_top_forward: z.literal(true), rc_still: z.literal(true),
+  summary_method_version: z.literal('rest-welford-v1'), criteria_version: z.null(), holder_locked: z.literal(true),
   measurements: z.object({ accelerometer: stats, gyroscope: stats }).strict(),
   checks: z.object({ sensors: z.literal('passed'), timing: z.literal('inconclusive'), orientation: z.literal('inconclusive'), stability: z.literal('inconclusive') }).strict(),
   result: z.literal('inconclusive'),
 }).strict();
+const preflightSchema = z.discriminatedUnion('consent_version', [
+  preflightBase.extend({ consent_version: z.literal('rc-preflight-v1'), phone_top_forward: z.literal(true), rc_still: z.literal(true) }),
+  preflightBase.extend({ consent_version: z.literal('motorcycle-preflight-v1'), portrait_mount_confirmed: z.literal(true), vehicle_still: z.literal(true) }),
+]);
 export const collectionContextSchema = z.object({ contract_version: z.literal('rc-collection-v1'), recording_id: uuid, manifest_sha256: hash,
   session: sessionSchema, mount: mountSchema, preflight: preflightSchema, capture_number: z.number().int().min(1).max(999999999),
   protocol_code: exerciseCodeSchema, catalog_version: catalogVersion, protocol_sha256: hash,
 }).strict().superRefine((v, ctx) => {
   const version = catalogVersion.options.indexOf(v.catalog_version) + 1;
-  const supported = v.protocol_code === 'MD' ? version === 6
+  const motorcycle = v.session.preset_id === 'motorcycle_portrait_v1';
+  if (v.mount.preset_id !== v.session.preset_id || (v.session.catalog_version === 'motorcycle-exercises-v1') !== (v.catalog_version === 'motorcycle-exercises-v1')
+    || motorcycle !== (v.catalog_version === 'motorcycle-exercises-v1') || motorcycle !== (v.preflight.consent_version === 'motorcycle-preflight-v1')) {
+    ctx.addIssue({ code: 'custom', path: ['session', 'preset_id'], message: 'Vehicle profile, mount, setup check and catalog must match.' });
+  }
+  const supported = v.catalog_version === 'motorcycle-exercises-v1' ? !['RSS', 'SW'].includes(v.protocol_code) : v.protocol_code === 'MD' ? version === 6
     : directionalSwerveCodes.some(code => code === v.protocol_code) ? version >= 5
     : v.protocol_code === 'SW' ? version < 5
     : v.protocol_code === 'LC' ? version >= 4

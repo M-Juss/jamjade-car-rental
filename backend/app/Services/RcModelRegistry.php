@@ -26,7 +26,8 @@ class RcModelRegistry
 
     public function artifact(string $hash): array
     {
-        $model = RcModelVersion::where('model_sha256', $hash)->where('state', 'ready')->firstOrFail();
+        // Historical and pending sessions retain access to their exact removed model.
+        $model = RcModelVersion::withTrashed()->where('model_sha256', $hash)->where('state', 'ready')->firstOrFail();
         try {
             $json = Crypt::decryptString(Storage::disk('local')->get($model->artifact_path));
             abort_unless(hash_equals($model->runtime_sha256, hash('sha256', $json)), 503, 'The model could not be verified.');

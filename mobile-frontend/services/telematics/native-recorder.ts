@@ -49,6 +49,7 @@ export async function ensureMotionNotificationPermission(purpose: 'recording' | 
 }
 
 export const nativeRecorder = {
+  motorcycleAvailable: nativeModule?.motorcycleCollectionVersion?.() === 1,
   available: nativeModule !== null && typeof nativeModule.groups === 'function' && typeof nativeModule.createGroup === 'function',
   collectionAvailable: nativeModule !== null && typeof nativeModule.collectionAction === 'function' && typeof nativeModule.beginCheck === 'function',
   pagingAvailable: nativeModule !== null && typeof nativeModule.collectionPage === 'function',
@@ -111,6 +112,7 @@ export const nativeRecorder = {
   async groups(): Promise<NativeGroupCatalog> { return JSON.parse(await moduleOrThrow().groups()); },
   async createGroup(values: NativeCollectionGroupInput): Promise<NativeCollectionGroup> {
     const conditions = nativeCollectionGroupFormSchema.parse(values);
+    if (conditions.preset_id === 'motorcycle_portrait_v1' && !this.motorcycleAvailable) throw new NativeRecorderError('Install the updated iPhone app for motorcycle collection.');
     const revision = accessRevision;
     return mutate(async () => {
       checkRevision(revision);

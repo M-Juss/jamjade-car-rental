@@ -17,6 +17,8 @@ class StoreRcCollectionContextRequest extends BaseFormRequest
 
     public function rules(): array
     {
+        $motorcycle = $this->input('session.preset_id') === RcNativeProtocol::MOTORCYCLE_PRESET;
+        $confirmationFields = $motorcycle ? ['holder_locked', 'portrait_mount_confirmed', 'vehicle_still'] : ['holder_locked', 'phone_top_forward', 'rc_still'];
         $rules = [
             'contract_version' => ['required', 'in:rc-collection-v1'],
             'recording_id' => ['required', 'uuid'], 'manifest_sha256' => ['required', 'regex:/^[a-f0-9]{64}$/D'],
@@ -26,19 +28,19 @@ class StoreRcCollectionContextRequest extends BaseFormRequest
             'session.recording_group_id' => ['required', 'uuid'], 'session.opened_at' => ['required', 'date'],
             'session.conditions' => ['required', 'array:surface,slope'],
             'session.conditions.surface' => ['required', 'string', 'max:100'], 'session.conditions.slope' => ['required', 'in:level,uphill,downhill'],
-            'session.preset_id' => ['required', 'in:mn82s_roof_v1'], 'session.catalog_version' => ['required', Rule::in(RcNativeProtocol::EXERCISE_CATALOGS)],
+            'session.preset_id' => ['required', Rule::in(['mn82s_roof_v1', RcNativeProtocol::MOTORCYCLE_PRESET])], 'session.catalog_version' => ['required', Rule::in(RcNativeProtocol::EXERCISE_CATALOGS)],
             'session.operator_code' => ['required', 'regex:/^OP[0-9]{2,4}$/D'],
             'mount' => ['required', 'array:id,research_session_id,mount_number,reason,created_at,preset_id,alignment_status'],
             'mount.id' => ['required', 'uuid'], 'mount.research_session_id' => ['required', 'uuid'],
             'mount.mount_number' => ['required', 'integer', 'between:1,999999'],
             'mount.reason' => ['required', 'in:initial,remounted,repositioned,suspected_shift'], 'mount.created_at' => ['required', 'date'],
-            'mount.preset_id' => ['required', 'in:mn82s_roof_v1'], 'mount.alignment_status' => ['required', 'in:pending'],
+            'mount.preset_id' => ['required', Rule::in(['mn82s_roof_v1', RcNativeProtocol::MOTORCYCLE_PRESET])], 'mount.alignment_status' => ['required', 'in:pending'],
             'capture_number' => ['required', 'integer', 'between:1,999999999'],
             'protocol_code' => ['required', Rule::in(RcNativeProtocol::EXERCISE_CODES)],
             'catalog_version' => ['required', Rule::in(RcNativeProtocol::EXERCISE_CATALOGS)], 'protocol_sha256' => ['required', 'regex:/^[a-f0-9]{64}$/D'],
-            'preflight' => ['required', 'array:id,mount_version_id,clock_context_id,consent_version,consented_at,started_at,start_elapsed_ns,end_elapsed_ns,summary_method_version,criteria_version,holder_locked,phone_top_forward,rc_still,window_ms,measurements,checks,result'],
+            'preflight' => ['required', 'array:id,mount_version_id,clock_context_id,consent_version,consented_at,started_at,start_elapsed_ns,end_elapsed_ns,summary_method_version,criteria_version,window_ms,measurements,checks,result,'.implode(',', $confirmationFields)],
             'preflight.id' => ['required', 'uuid'], 'preflight.mount_version_id' => ['required', 'uuid'], 'preflight.clock_context_id' => ['required', 'uuid'],
-            'preflight.consent_version' => ['required', 'in:rc-preflight-v1'], 'preflight.consented_at' => ['required', 'date'],
+            'preflight.consent_version' => ['required', $motorcycle ? 'in:motorcycle-preflight-v1' : 'in:rc-preflight-v1'], 'preflight.consented_at' => ['required', 'date'],
             'preflight.started_at' => ['required', 'date'], 'preflight.summary_method_version' => ['required', 'in:rest-welford-v1'],
             'preflight.criteria_version' => ['present', 'prohibited'],
             'preflight.window_ms' => ['required', 'numeric', 'between:5000,30000'],
@@ -49,7 +51,7 @@ class StoreRcCollectionContextRequest extends BaseFormRequest
             'preflight.checks.stability' => ['required', 'in:inconclusive'], 'preflight.result' => ['required', 'in:inconclusive'],
             'preflight.measurements' => ['required', 'array:accelerometer,gyroscope'],
         ];
-        foreach (['holder_locked', 'phone_top_forward', 'rc_still'] as $field) {
+        foreach ($confirmationFields as $field) {
             $rules["preflight.$field"] = ['required', 'accepted'];
         }
         foreach (['accelerometer', 'gyroscope'] as $channel) {
@@ -77,6 +79,11 @@ class StoreRcCollectionContextRequest extends BaseFormRequest
             }
             if (! RcNativeProtocol::exerciseSupported($this->input('protocol_code'), $this->input('catalog_version'))) {
                 $validator->errors()->add('protocol_code', 'This exercise requires an updated exercise catalog.');
+            }
+            if ($this->input('mount.preset_id') !== $this->input('session.preset_id')
+                || (($this->input('session.catalog_version') === RcNativeProtocol::MOTORCYCLE_CATALOG) !== ($this->input('catalog_version') === RcNativeProtocol::MOTORCYCLE_CATALOG))
+                || (($this->input('session.preset_id') === RcNativeProtocol::MOTORCYCLE_PRESET) !== ($this->input('catalog_version') === RcNativeProtocol::MOTORCYCLE_CATALOG))) {
+                $validator->errors()->add('session.preset_id', 'The vehicle profile, mount and exercise catalog must match.');
             }
             $p = $this->input('preflight');
             $start = $p['start_elapsed_ns'];

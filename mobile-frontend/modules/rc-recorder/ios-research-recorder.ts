@@ -21,6 +21,8 @@ export const iosResearchStatusSchema = z.object({
 export type IosSavedRecording = z.infer<typeof iosSavedRecordingSchema>;
 export type IosResearchStatus = z.infer<typeof iosResearchStatusSchema>;
 export default requireOptionalNativeModule<{
+  motorcycleCollectionVersion?(): number;
+  selectCollectionPreset?(preset: string): Promise<void>;
   modelRegistryVersion?(): number;
   newIdentity(): string;
   hash(value: string): Promise<string>;

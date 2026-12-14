@@ -58,6 +58,14 @@ class RcCollectionService
         }
         $manifest = app(RcNativeResearchService::class)->manifest($record);
         $original = $manifest['context'];
+        if ($input['session']['preset_id'] === RcNativeProtocol::MOTORCYCLE_PRESET
+            && (($manifest['protocol_version'] ?? null) !== 3 || ($original['preset_id'] ?? null) !== RcNativeProtocol::MOTORCYCLE_PRESET
+                || ($original['vehicle_kind'] ?? null) !== 'motorcycle' || ($original['mount_orientation'] ?? null) !== 'portrait')) {
+            throw ValidationException::withMessages(['session.preset_id' => 'Motorcycle collection requires its original iPhone capture profile.']);
+        }
+        if ($input['session']['preset_id'] !== RcNativeProtocol::MOTORCYCLE_PRESET && ($original['preset_id'] ?? null) === RcNativeProtocol::MOTORCYCLE_PRESET) {
+            throw ValidationException::withMessages(['session.preset_id' => 'Motorcycle recordings cannot be relabeled as RC.']);
+        }
         $p = $input['preflight'];
         $binding = ['contract_version' => 'rc-collection-v1', 'research_session_id' => $input['session']['id'],
             'mount_version_id' => $input['mount']['id'], 'preflight_id' => $p['id'], 'clock_context_id' => $p['clock_context_id'],

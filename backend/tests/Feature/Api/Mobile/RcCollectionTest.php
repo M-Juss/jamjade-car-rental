@@ -441,3 +441,17 @@ it('syncs harsh turns from v3 and v4 in an existing session and rejects older bi
         ->and($saved['protocol_snapshot']['planned_assessment'])->toBe('harsh_attempt')
         ->and($saved['course_snapshot']['layout_key'])->toBe($layout);
 })->with([['HLT', 'left_turn', 'rc-exercises-v3'], ['HRT', 'right_turn', 'rc-exercises-v4']]);
+
+it('rejects motorcycle metadata on RC originals and keeps ordinary RC session catalog upgrades', function () {
+    $input = $this->input;
+    $input['session']['preset_id'] = $input['mount']['preset_id'] = RcNativeProtocol::MOTORCYCLE_PRESET;
+    $input['session']['catalog_version'] = $input['catalog_version'] = RcNativeProtocol::MOTORCYCLE_CATALOG;
+    $protocol = collect(app(RcCollectionService::class)->catalog(RcNativeProtocol::MOTORCYCLE_CATALOG)['protocols'])->firstWhere('code', 'FSS');
+    $input['protocol_sha256'] = hash('sha256', RcNativeProtocol::canonical($protocol));
+    unset($input['preflight']['phone_top_forward'], $input['preflight']['rc_still']);
+    $input['preflight'] += ['portrait_mount_confirmed' => true, 'vehicle_still' => true];
+    $input['preflight']['consent_version'] = 'motorcycle-preflight-v1';
+    $this->postJson($this->contextUrl, $input)->assertUnprocessable();
+    expect(RcCollectionContext::count())->toBe(0);
+    $this->postJson($this->contextUrl, $this->input)->assertOk();
+});

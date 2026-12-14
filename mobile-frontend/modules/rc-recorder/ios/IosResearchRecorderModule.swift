@@ -14,6 +14,7 @@ private struct IosRecorderStatus: Encodable {
 
 // Deliberately separate from JamJadeRcRecorder and rental/calibration capability.
 public final class IosResearchRecorderModule: Module {
+  private var collectionPreset = "mn82s_roof_v1"
   private let motion = CMMotionManager()
   private let queue = DispatchQueue(label: "com.jamjade.ios-research-recording")
   private let callbacks = OperationQueue()
@@ -204,7 +205,10 @@ public final class IosResearchRecorderModule: Module {
         let collection = input["collection"] as? [String: Any], let evidence = collection["preflight"] as? [String: Any],
         let checked = self.check?.evidence, try IosRecordingStore.json(evidence) == IosRecordingStore.json(checked),
         let context = input["context"] as? [String: Any], context["consent"] as? Bool == true,
-        context["gps_consent"] as? Bool == true else { throw IosRecordingIssue.invalid }
+        context["gps_consent"] as? Bool == true,
+        let session = collection["session"] as? [String: Any], let mount = collection["mount"] as? [String: Any],
+        session["preset_id"] as? String == self.collectionPreset, mount["preset_id"] as? String == self.collectionPreset,
+        context["preset_id"] as? String == self.collectionPreset else { throw IosRecordingIssue.invalid }
       self.pendingCollection = input
     }.runOnQueue(queue)
     AsyncFunction("exportManifest") { (id: String) -> String in
@@ -215,6 +219,12 @@ public final class IosResearchRecorderModule: Module {
       try self.requireAccess(); guard self.writer == nil else { throw IosRecordingIssue.busy }
       return try self.store!.exportChunk(id, channel: channel, index: index)
     }.runOnQueue(queue)
+    Function("motorcycleCollectionVersion") { 1 }
+    AsyncFunction("selectCollectionPreset") { (preset: String) in
+      try self.requireAccess()
+      guard self.writer == nil, !self.checking, ["mn82s_roof_v1", "motorcycle_portrait_v1"].contains(preset) else { throw IosRecordingIssue.invalid }
+      self.check = nil; self.collectionPreset = preset
+    }.runOnQueue(queue)
     AsyncFunction("collectionCheck") { (mount: String, promise: Promise) in
       guard UIApplication.shared.applicationState == .active, CMPedometer.authorizationStatus() == .authorized,
         UUID(uuidString: mount) != nil else { promise.reject(IosRecordingIssue.unavailable); return }
@@ -223,7 +233,7 @@ public final class IosResearchRecorderModule: Module {
         guard self.writer == nil, !self.checking, self.motion.isAccelerometerAvailable, self.motion.isGyroAvailable else { throw IosRecordingIssue.busy }
         try IosMotionRuntime.acquire("recording")
         self.generation += 1; let current = self.generation
-        self.check = IosResearchPreflight(mount: mount, clock: self.clockContext, consentedAt: Self.date(), consentNs: self.clockNs())
+        self.check = IosResearchPreflight(mount: mount, clock: self.clockContext, consentedAt: Self.date(), consentNs: self.clockNs(), preset: self.collectionPreset)
         self.checking = true; self.lastError = nil; self.motion.accelerometerUpdateInterval = 0.02; self.motion.gyroUpdateInterval = 0.02
         self.motion.startAccelerometerUpdates(to: self.callbacks) { [weak self] value, error in
           self?.receiveCheck("accelerometer", generation: current, timestamp: value?.timestamp, values: value.map { [$0.acceleration.x, $0.acceleration.y, $0.acceleration.z] }, error: error)

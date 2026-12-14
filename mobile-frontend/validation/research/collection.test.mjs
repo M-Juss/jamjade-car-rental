@@ -138,3 +138,28 @@ test('v6 adds Mixed Drive while preserving prior protocol definitions', () => {
   assert.equal(collectionContextSchema.safeParse({ ...input, protocol_code: 'HSWR' }).success, true);
   assert.equal(collectionContextSchema.safeParse({ ...input, protocol_code: 'SW' }).success, false);
 });
+
+test('motorcycle context uses its own preset consent and catalog without accepting RC confirmations', () => {
+  const input = fixture();
+  input.session.preset_id = input.mount.preset_id = 'motorcycle_portrait_v1';
+  input.session.catalog_version = input.catalog_version = 'motorcycle-exercises-v1';
+  input.preflight.consent_version = 'motorcycle-preflight-v1';
+  delete input.preflight.phone_top_forward; delete input.preflight.rc_still;
+  input.preflight.portrait_mount_confirmed = input.preflight.vehicle_still = true;
+  assert.equal(collectionContextSchema.safeParse(input).success, true);
+  input.mount.preset_id = 'mn82s_roof_v1';
+  assert.equal(collectionContextSchema.safeParse(input).success, false);
+  input.mount.preset_id = 'motorcycle_portrait_v1';
+  input.protocol_code = 'RSS';
+  assert.equal(collectionContextSchema.safeParse(input).success, false);
+});
+
+test('motorcycle catalog preserves maneuver identities but has no RC lever instructions', () => {
+  const mobile = readFileSync(new URL('../../assets/research/motorcycle-exercises-v1.json', import.meta.url), 'utf8');
+  assert.equal(mobile, readFileSync(new URL('../../../backend/resources/research/motorcycle-exercises-v1.json', import.meta.url), 'utf8'));
+  const motor = JSON.parse(mobile);
+  const rc = JSON.parse(readFileSync(new URL('../../assets/research/rc-exercises-v6.json', import.meta.url)));
+  assert.deepEqual(motor.protocols.map(p => p.code), rc.protocols.map(p => p.code));
+  assert.equal(mobile.includes('opposite lever'), false);
+  assert.equal(mobile.includes('neutral_release'), false);
+});

@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import iosCollectionRecorder from './ios-collection-recorder';
 
 export type RcRecorderNative = {
+  motorcycleCollectionVersion?(): number;
   modelRegistryVersion?(): number;
   invalidateAccess?(): void;
   rentalMonitoringDiscardStart?(): Promise<null>;

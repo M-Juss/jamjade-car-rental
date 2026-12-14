@@ -145,18 +145,23 @@ it('shows canonical previews with gap markers but refuses processing across an i
         ->toThrow(HttpException::class);
 });
 
-it('syncs iPhone collection and observations using the preflight clock separately from source-relative sensor time', function () {
+it('syncs iPhone collection and observations using the preflight clock separately from source-relative sensor time', function (string $preset) {
+    $motorcycle = $preset === RcNativeProtocol::MOTORCYCLE_PRESET;
+    $catalog = $motorcycle ? RcNativeProtocol::MOTORCYCLE_CATALOG : 'rc-exercises-v6';
     [$manifest, $payloads] = iosOriginalFixture();
     $sid = (string) Str::uuid();
     $mid = (string) Str::uuid();
     $pid = (string) Str::uuid();
     $clock = (string) Str::uuid();
     $group = (string) Str::uuid();
-    $protocol = collect(app(RcCollectionService::class)->catalog('rc-exercises-v6')['protocols'])->firstWhere('code', 'FR');
+    $protocol = collect(app(RcCollectionService::class)->catalog($catalog)['protocols'])->firstWhere('code', 'FR');
     $hash = hash('sha256', RcNativeProtocol::canonical($protocol));
+    if ($motorcycle) {
+        $manifest['context'] += ['preset_id' => $preset, 'vehicle_kind' => 'motorcycle', 'mount_orientation' => 'portrait'];
+    }
     $manifest['context'] += ['recording_group_id' => $group, 'recording_number' => 1];
     $manifest['collection_binding'] = ['contract_version' => 'rc-collection-v1', 'research_session_id' => $sid,
-        'mount_version_id' => $mid, 'preflight_id' => $pid, 'clock_context_id' => $clock, 'catalog_version' => 'rc-exercises-v6', 'protocol_code' => 'FR', 'protocol_sha256' => $hash];
+        'mount_version_id' => $mid, 'preflight_id' => $pid, 'clock_context_id' => $clock, 'catalog_version' => $catalog, 'protocol_code' => 'FR', 'protocol_sha256' => $hash];
     $url = '/api/mobile/rc-research/native-recordings';
     $id = $this->withToken($this->token)->postJson($url, ['manifest_json' => json_encode($manifest)])->assertOk()->json('data.id');
     foreach ($payloads as $channel => $payload) {
@@ -166,16 +171,27 @@ it('syncs iPhone collection and observations using the preflight clock separatel
     $stats = ['count' => 251, 'rejected_count' => 0, 'mean' => [0, 0, 9.80665], 'std' => [0.01, 0.01, 0.01], 'rms' => 9.80665, 'rate_hz' => 50, 'max_gap_ms' => 20];
     $input = ['contract_version' => 'rc-collection-v1', 'recording_id' => $manifest['recording_id'], 'manifest_sha256' => RcNativeRecording::findOrFail($id)->manifest_sha256,
         'session' => ['id' => $sid, 'device_profile_id' => (string) Str::uuid(), 'session_number' => 1, 'recording_group_id' => $group,
-            'opened_at' => now()->subSeconds(20)->toISOString(), 'conditions' => ['surface' => 'Tiles', 'slope' => 'level'], 'preset_id' => 'mn82s_roof_v1', 'catalog_version' => 'rc-exercises-v6', 'operator_code' => 'OP01'],
-        'mount' => ['id' => $mid, 'research_session_id' => $sid, 'mount_number' => 1, 'reason' => 'initial', 'created_at' => now()->subSeconds(19)->toISOString(), 'preset_id' => 'mn82s_roof_v1', 'alignment_status' => 'pending'],
+            'opened_at' => now()->subSeconds(20)->toISOString(), 'conditions' => ['surface' => 'Tiles', 'slope' => 'level'], 'preset_id' => $preset, 'catalog_version' => $catalog, 'operator_code' => 'OP01'],
+        'mount' => ['id' => $mid, 'research_session_id' => $sid, 'mount_number' => 1, 'reason' => 'initial', 'created_at' => now()->subSeconds(19)->toISOString(), 'preset_id' => $preset, 'alignment_status' => 'pending'],
         'preflight' => ['id' => $pid, 'mount_version_id' => $mid, 'clock_context_id' => $clock, 'consent_version' => 'rc-preflight-v1',
             'consented_at' => now()->subSeconds(15)->toISOString(), 'started_at' => now()->subSeconds(14)->toISOString(), 'start_elapsed_ns' => '1000000000', 'end_elapsed_ns' => '6000000000', 'window_ms' => 5000,
             'summary_method_version' => 'rest-welford-v1', 'criteria_version' => null, 'holder_locked' => true, 'phone_top_forward' => true, 'rc_still' => true,
             'measurements' => ['accelerometer' => $stats, 'gyroscope' => [...$stats, 'mean' => [0, 0, 0], 'rms' => 0.001]],
             'checks' => ['sensors' => 'passed', 'timing' => 'inconclusive', 'orientation' => 'inconclusive', 'stability' => 'inconclusive'], 'result' => 'inconclusive'],
-        'capture_number' => 1, 'protocol_code' => 'FR', 'catalog_version' => 'rc-exercises-v6', 'protocol_sha256' => $hash];
+        'capture_number' => 1, 'protocol_code' => 'FR', 'catalog_version' => $catalog, 'protocol_sha256' => $hash];
+    if ($motorcycle) {
+        unset($input['preflight']['phone_top_forward'], $input['preflight']['rc_still']);
+        $input['preflight'] += ['portrait_mount_confirmed' => true, 'vehicle_still' => true];
+        $input['preflight']['consent_version'] = 'motorcycle-preflight-v1';
+        $wrong = $input;
+        $wrong['mount']['preset_id'] = 'mn82s_roof_v1';
+        $this->postJson("$url/$id/context", $wrong)->assertUnprocessable()->assertJsonValidationErrors('session.preset_id');
+        $wrong = $input;
+        $wrong['preflight']['phone_top_forward'] = true;
+        $this->postJson("$url/$id/context", $wrong)->assertUnprocessable();
+    }
     $this->postJson("$url/$id/context", $input)->assertOk()->assertJsonPath('data.context_synced', true);
     $this->postJson("$url/$id/observations", ['id' => (string) Str::uuid(), 'base_revision' => 0, 'reported_at' => now()->toISOString(),
         'completed_as_planned' => true, 'source' => 'operator_report', 'observer_code' => null, 'flags' => [], 'actual_stop_method' => 'brake_applied', 'notes' => null])
         ->assertOk()->assertJsonPath('data.observation_revision', 1);
-});
+})->with(['RC' => ['mn82s_roof_v1'], 'motorcycle' => [RcNativeProtocol::MOTORCYCLE_PRESET]]);

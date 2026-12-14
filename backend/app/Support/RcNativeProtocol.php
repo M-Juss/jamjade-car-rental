@@ -15,7 +15,11 @@ class RcNativeProtocol
 
     public const CURRENT_EXERCISE_CATALOG = 'rc-exercises-v6';
 
-    public const EXERCISE_CATALOGS = ['rc-exercises-v1', 'rc-exercises-v2', 'rc-exercises-v3', 'rc-exercises-v4', 'rc-exercises-v5', self::CURRENT_EXERCISE_CATALOG];
+    public const MOTORCYCLE_PRESET = 'motorcycle_portrait_v1';
+
+    public const MOTORCYCLE_CATALOG = 'motorcycle-exercises-v1';
+
+    public const EXERCISE_CATALOGS = [self::MOTORCYCLE_CATALOG, 'rc-exercises-v1', 'rc-exercises-v2', 'rc-exercises-v3', 'rc-exercises-v4', 'rc-exercises-v5', self::CURRENT_EXERCISE_CATALOG];
 
     public const DIRECTIONAL_SWERVE_CODES = ['SWL', 'HSWL', 'SWR', 'HSWR'];
 
@@ -26,6 +30,7 @@ class RcNativeProtocol
     public static function exerciseSupported(string $code, string $catalog): bool
     {
         return match (true) {
+            $catalog === self::MOTORCYCLE_CATALOG => in_array($code, self::EXERCISE_CODES, true) && ! in_array($code, ['SW', 'RSS'], true),
             $code === 'MD' => $catalog === 'rc-exercises-v6',
             in_array($code, self::DIRECTIONAL_SWERVE_CODES, true) => in_array($catalog, ['rc-exercises-v5', 'rc-exercises-v6'], true),
             $code === 'SW' => ! in_array($catalog, ['rc-exercises-v5', 'rc-exercises-v6'], true),

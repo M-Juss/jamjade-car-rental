@@ -15,6 +15,7 @@ use App\Services\RcModelTrainingService;
 use App\Services\RcModelTrainingSourceService;
 use App\Services\RcMotionProcessing;
 use App\Services\RcPilotTrainingService;
+use App\Support\RcNativeProtocol;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -129,4 +130,14 @@ it('keeps an experimental augmented model out of ordinary inherited RC training'
     expect(fn () => app(RcModelTrainingSourceService::class)->resolve($this->actor, $model->id))->toThrow(ValidationException::class);
     $this->actingAs($this->actor, 'web')->getJson('/admin/rc-research/model-versions/recordings?base_model_id='.$model->id)
         ->assertUnprocessable()->assertJsonValidationErrors('base_model_id');
+});
+
+it('rejects a reviewed motorcycle recording from the RC training corpus', function () {
+    $record = sourceRecording($this->actor);
+    $context = $record->collectionContext;
+    $payload = $context->payload;
+    $payload['session']['preset_id'] = RcNativeProtocol::MOTORCYCLE_PRESET;
+    $context->update(['payload' => $payload]);
+    expect(fn () => app(RcModelDatasetService::class)->freeze($this->actor, [$record->id], partial: true))
+        ->toThrow(ValidationException::class);
 });

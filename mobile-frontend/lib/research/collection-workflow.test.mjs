@@ -3,8 +3,10 @@ import test from 'node:test';
 
 import { canRecordTestVehicle, previousVehiclePreviewStep, TEST_VEHICLES, VEHICLE_PREVIEW_STEPS } from './collection-workflow.ts';
 
-test('only RC Pilot enables collection across every offered vehicle category', () => {
-  assert.equal(TEST_VEHICLES.length, 4);
+test('RC and the explicit motorcycle profile enable collection; catalog vehicle previews stay disabled', () => {
+  assert.equal(TEST_VEHICLES.length, 1);
+  assert.equal(canRecordTestVehicle('motorcycle'), true);
+  assert.equal(canRecordTestVehicle('vehicle_type:motorcycle'), false);
   for (const vehicle of TEST_VEHICLES) {
     assert.equal(canRecordTestVehicle(vehicle.id), vehicle.id === 'rc_pilot');
   }
