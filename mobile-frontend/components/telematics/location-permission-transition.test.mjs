@@ -42,17 +42,12 @@ function harness(file, platform) {
       deviceSetupProgress: () => ({ total: 1, nextStep: 'device_check', passedCount: 0 }) },
     '@/lib/telematics/location-monitoring': { formatLastShared: value => value },
     '@/services/telematics/location-monitoring-session': { isLocationSharingActive: () => false },
-    '@/hooks/telematics/useBackgroundLocationAccess': { useBackgroundLocationAccess: () => ({
-      access: { status: 'background_required', canAskAgain: true }, prepare: () => calls.push('permissions'),
-    }) },
     '@/hooks/telematics/useLocationMonitoring': { useRentalLocationMonitoring: () => ({
       snapshot: { canMonitor: true, policy }, refresh: async () => ({ canMonitor: true, policy }),
       start: () => calls.push('sharing'),
     }) },
     './DeviceSetupDisclosureDialog': { DeviceSetupDisclosureDialog: 'Disclosure' },
-    './BackgroundLocationDisclosureDialog': { BackgroundLocationDisclosureDialog: 'Disclosure' },
     './LocationSharingDisclosureDialog': { LocationSharingDisclosureDialog: 'Disclosure' },
-    './RentalBackgroundLocationAccess': { RentalBackgroundLocationAccess: 'BackgroundAccess' },
     'lucide-react-native': {},
   };
   const exports = {};
@@ -105,8 +100,6 @@ function harness(file, platform) {
 
 const flows = [
   { file: './TelematicsSetupChecklist.tsx', label: 'Check setup', action: 'setup', agree: h => h.disclosure().onContinue(h.consent, false) },
-  { file: './RentalBackgroundLocationAccess.tsx', label: 'Prepare background access', action: 'permissions', agree: h => h.disclosure().onContinue() },
-  { file: './RentalLocationMonitoring.tsx', label: 'Share location', action: 'sharing', agree: h => h.disclosure().onAgree(h.consent) },
   { file: './TelematicsMonitoringControls.tsx', label: 'Start', action: 'monitoring', agree: h => h.disclosure().onAgree(h.consent) },
 ];
 

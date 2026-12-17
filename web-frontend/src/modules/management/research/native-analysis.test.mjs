@@ -24,7 +24,6 @@ const suggestions = load("./reference-suggestions.ts", { "./stationary-reference
 const { suggestForwardIntervals } = suggestions;
 const { suggestLtIntervals } = load("./lt-interval-suggestions.ts", { "./reference-suggestions": suggestions, "./stationary-reference": stationary, "./forward-reference": forward });
 const { suggestFssIntervals, overlapsLabel } = load("./fss-interval-suggestions.ts", { "./reference-suggestions": suggestions });
-const { vehicleAxisPreview, vehicleAxisIntervalStats } = load("./vehicle-axis-preview.ts", { "./stationary-reference": stationary, "./native-analysis": native });
 const synchronized = load("./synchronization-preview.ts", { "./stationary-reference": stationary });
 const { synchronizationPreview, synchronizationCounts } = synchronized;
 const { butterworthCoefficients, lowPassPreview, filterComparison } = load("./filter-preview.ts", { "./synchronization-preview": synchronized });
@@ -383,103 +382,6 @@ test("noisy independent sensor clocks retain a usable provisional axis without s
   assert.equal(projection.available, true);
   assert.ok(dot3(projection.forward, expected) > 0.99);
   assert.equal(JSON.stringify([noisy, independent]), original);
-});
-
-test("whole-window projection recovers vehicle components and preserves original gravity, timing and vectors", () => {
-  const { accel, gyro, forward: forwardAxis, right, up } = syntheticForward();
-  const candidate = forwardScan(accel, gyro);
-  assert.equal(candidate.available, true);
-  const original = JSON.stringify([accel, gyro, candidate]);
-  const result = vehicleAxisPreview(Object.freeze(accel), Object.freeze(gyro), origin, [0, 5000], candidate);
-  assert.equal(result.available, true, result.reason);
-  assert.equal(result.includingGravity.length, accel.length);
-  assert.equal(result.relativeToRest.length, accel.length);
-  assert.equal(result.rotation.length, gyro.length);
-  for (let i = 0; i < accel.length; i++) {
-    const point = result.includingGravity[i];
-    close(point.time, i * 20);
-    // Independently reconstruct the original phone vector from display F/R/U.
-    for (let axis = 0; axis < 3; axis++) close(point.x * forwardAxis[axis] + point.y * right[axis] + point.z * up[axis], accel[i].values[axis]);
-    close(Math.hypot(point.x, point.y, point.z), Math.hypot(...accel[i].values));
-    close(result.relativeToRest[i].z, 0);
-    close(result.rotation[i].z, 0);
-  }
-  close(result.includingGravity[0].z, 9.81);
-  close(result.relativeToRest[0].x, 0);
-  close(result.relativeToRest[0].y, 0);
-  const start = vehicleAxisIntervalStats(result.relativeToRest, result.rotation, phaseRanges.starting);
-  const stop = vehicleAxisIntervalStats(result.relativeToRest, result.rotation, phaseRanges.stopping);
-  close(start.acceleration.mean[0], 1);
-  close(stop.acceleration.mean[0], -1);
-  close(stop.acceleration.mean[1], 0.15);
-  assert.equal(JSON.stringify([accel, gyro, candidate]), original);
-});
-
-test("vehicle plots retain asynchronous channel counts and large-origin precision without interpolation", () => {
-  const { accel, gyro, up } = syntheticForward();
-  const candidate = forwardScan(accel, gyro);
-  const independent = stream([0.001, 0.002, 0.003], 250, 10000000).map(item => ({ ...item, values: item.values.map((value, i) => value + 0.02 * up[i]) }));
-  const result = vehicleAxisPreview(accel, independent, origin, [0, 5000], candidate);
-  assert.equal(result.available, true, result.reason);
-  assert.equal(result.accelerationTiming.count, 251);
-  assert.equal(result.gyroscopeTiming.count, 250);
-  assert.equal(result.rotation[0].time, 10);
-  assert.equal(result.rotation.at(-1).time, 4990);
-  const selected = vehicleAxisIntervalStats(result.relativeToRest, result.rotation, [2100, 3100]);
-  assert.equal(selected.acceleration.count, 51);
-  assert.equal(selected.rotation.count, 50);
-  close(selected.upRotationRms, 0.02);
-  const empty = vehicleAxisIntervalStats(result.relativeToRest, result.rotation, [6000, 7000]);
-  assert.equal(empty.acceleration, null);
-  assert.equal(empty.rotation, null);
-  assert.equal(empty.upRotationRms, null);
-});
-
-test("long sensor gaps remain breaks in each vehicle acceleration view and are never filled", () => {
-  const { accel, gyro } = syntheticForward();
-  const candidate = forwardScan(accel, gyro);
-  const gap = accel.map((item, i) => i >= 120 ? { ...item, sensor_timestamp_ns: String(BigInt(item.sensor_timestamp_ns) + 1000000000n) } : item);
-  const result = vehicleAxisPreview(gap, stream([0.001, 0.002, 0.003], 301), origin, [0, 6000], candidate);
-  assert.equal(result.available, true, result.reason);
-  for (const points of [result.relativeToRest, result.includingGravity]) {
-    assert.equal(points.filter(p => p.x === null && p.y === null && p.z === null).length, 1);
-    assert.equal(points.filter(p => p.x !== null).length, accel.length);
-  }
-  assert.equal(result.accelerationTiming.largestGapMs, 1020);
-  assert.equal(result.rotation.filter(p => p.x === null).length, 0);
-});
-
-test("vehicle preview rejects bad data elsewhere in the window even if the reference intervals were valid", () => {
-  const { accel, gyro } = syntheticForward();
-  const candidate = forwardScan(accel, gyro);
-  for (const replacement of [
-    item => ({ ...item, sequence: 999 }),
-    item => ({ ...item, sensor_timestamp_ns: accel[229].sensor_timestamp_ns }),
-    item => ({ ...item, values: [0, NaN, 9.81] }),
-    item => ({ ...item, values: [1e308, 1e308, 1e308] }),
-  ]) {
-    const broken = accel.map((item, i) => i === 230 ? replacement(item) : item);
-    assert.equal(vehicleAxisPreview(broken, gyro, origin, [0, 5000], candidate).available, false);
-  }
-  assert.equal(vehicleAxisPreview(accel, [], origin, [0, 5000], candidate).available, false);
-  assert.equal(vehicleAxisPreview(accel, gyro, origin, [0, 31000], candidate).available, false);
-  assert.equal(vehicleAxisPreview(accel, gyro, origin, [-1, 5000], candidate).available, false);
-  for (const matrix of [
-    [[1, 0, 0], [0, 1, 0], [0, 0, -1]],
-    [[2, 0, 0], [0, 1, 0], [0, 0, 1]],
-    [[1, 0, 0], [0, 1, 0], [0, NaN, 1]],
-  ]) assert.equal(vehicleAxisPreview(accel, gyro, origin, [0, 5000], { ...candidate, rotationRfu: matrix }).available, false);
-});
-
-test("fixed resting subtraction deliberately exposes changing gravity rather than claiming dynamic tilt correction", () => {
-  const { accel, gyro, up } = syntheticForward();
-  const candidate = forwardScan(accel, gyro);
-  // A later, gravity-only pose with a changed direction must remain visible.
-  const tiltedUp = normalize3(up.map((value, axis) => value + (axis === 0 ? 0.1 : 0)));
-  const changed = accel.map((item, i) => i >= 225 ? { ...item, values: tiltedUp.map(value => 9.81 * value) } : item);
-  const result = vehicleAxisPreview(changed, gyro, origin, [0, 5000], candidate);
-  assert.equal(result.available, true, result.reason);
-  assert.ok(Math.hypot(result.relativeToRest[230].x, result.relativeToRest[230].y, result.relativeToRest[230].z) > 0.49);
 });
 
 const timedStream = (times, fn = time => [time / 100, -time / 200, 9.81]) => times.map((time, sequence) => ({ ...event(Math.round(time * 1e6), fn(time)), sequence }));

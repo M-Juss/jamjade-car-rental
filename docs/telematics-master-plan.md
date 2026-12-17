@@ -195,6 +195,141 @@ and Android JavaScript export passed. Web lint had no errors (one pre-existing
 unused `FileCheck` warning), TypeScript and the production build passed. No phone
 installation or physical Android/iPhone collection smoke test was performed.
 
+### Original RC model: external real-car pilot — 2026-12-17
+
+The operator authorized an offline evaluation of only the original frozen RC
+forest on Escottá and Beccaro's [Driving Events Dataset](https://zenodo.org/records/6570972)
+(DOI 10.5281/zenodo.6570972, CC BY 4.0). The source contains one driver/car setup
+and three trips; its [paper](https://www.mdpi.com/1424-8220/22/11/4226) describes
+nominal 400 Hz linear acceleration in m/s² and gyro in rad/s. No RC recordings,
+labels, forest weights, thresholds, assignments or live phone code were changed.
+No Froude or magnitude multiplier was applied, and no classifier was fitted.
+
+Trip 1 was reserved for coordinate alignment, with no model predictions used to
+select the frame: signed turn-event mean gyro defines up; acceleration-minus-
+braking mean projected perpendicular to up defines forward; forward cross up
+supplies right. The proper orthonormal frame agreed with all 29 calibration-turn
+signs. Trips 2 and 3 were held out for scoring. An earlier notebook-axis
+interpretation was rejected during physical inspection before dataset predictions;
+Trip 2 readings had been inspected for compatibility, so this is an adapted pilot,
+not a preregistered blinded study. Stationary offsets were fixed at zero because
+independent stationary calibration evidence was unavailable.
+
+Temporary read-only adapters reused `RcMotionProcessing` (20 ms grid, maximum
+60 ms interpolation gap, causal 5 Hz filtering and one-second preceding context),
+`DriveMonitoringFeatureService` (unchanged 35 features) and
+`RcRuntimeForestService` (checksum/identity-verified original 300-tree forest).
+The original model hash is
+`4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18`.
+No evaluator was added to production endpoints or training commands.
+
+| Held-out evaluation | Result |
+| --- | ---: |
+| Compatible winning-class predictions, before score gate | 26/52 (50.00%) |
+| Four-category macro F1 | 49.64% |
+| Acceleration / braking / cornering class recall | 1/12; 5/7; 6/19 |
+| Non-aggressive class recall | 14/14 |
+| Harsh candidates satisfying existing winner + 0.65 rule | 0/96 |
+| Source-aggressive events qualifying as harsh candidates | 0/82 |
+
+The compatible subset maps source aggressive turns to harsh cornering and groups
+the model's three non-harsh classes as non-aggressive. The other 44 held-out
+aggressive lane changes are excluded from that class comparison; they are not
+harsh-swerve ground truth. The secondary binary comparison includes all 96 events:
+14.58% accuracy, 12.73% macro F1, and 0/14 false harsh candidates among annotated
+non-aggressive events. All 12 harsh winning predictions scored below 0.65
+(range 0.4077–0.6375). These results do not establish real-car transfer accuracy
+or explain the separately reported motorcycle event count.
+
+This scored complete annotated intervals, without chronological multi-window
+search, event merging or final review rules. Nine intervals exceed the unchanged
+5.6-second live maximum (longest 9.423 s). The source labels, estimated alignment,
+missing stationary reference, source sampling and post-resampling filtering differ
+from original collection. Unlabeled periods were not assumed normal. This does
+not validate seven-class performance, harsh swerving, walking rejection, motorcycle
+accuracy or standard vehicles generally; it is not directly comparable to the
+seven-class RC cross-validation percentage.
+
+Verification completed: all nine source CSV publisher MD5 checks; synthetic tilted
+frame and PHP preparation/features/original-model bridge checks; PHP syntax;
+Python compilation; all 96 outcomes' finite 35-feature vectors, normalized scores,
+class winners, held-out split and script/protocol fingerprints. Reports retain
+per-event scores/features, confusion matrices, source hashes and calibration
+provenance. The dated local report is stored outside the repository under the
+Codex `rc-real-car-evaluation` artifact directory. No application build, server
+command or phone rebuild was required for this offline analysis.
+
+Count clarification — **2026-12-17**: report denominators were audited against
+all three publisher label CSV files. Trip 1 has 73 events (65 compatible-category,
+eight aggressive lane changes), Trip 2 has 38 (28 compatible, ten lane changes),
+and Trip 3 has 58 (24 compatible, 34 lane changes). Reported Trips 2–3 therefore
+contain 96 events: the exact-category subset of 52 comprises 14 normal, 12
+acceleration, seven braking and 19 turns; the broad binary comparison additionally
+includes 44 aggressive lane changes, giving 82 aggressive plus 14 normal events.
+Both external reports now begin with this trip-by-trip inclusion ledger. No metrics
+or original model artifacts were changed by this clarification. A subsequently
+requested positive-forward correction/cutoff experiment has only prepared Trip 1;
+its C formula, two-point fallback definition, normal-event proxy and cutoff-selection
+rule remain awaiting clarification. No correction or new cutoff has been applied.
+
+#### Froude-scaled Zenodo follow-up — 2026-12-17
+
+The operator subsequently requested transforming copies of the Zenodo signals
+and comparing them with the same original frozen RC forest. The source Fox's
+assumed 2,465 mm wheelbase ([2010 specification listing](https://garage.wiki/volkswagen/fox-brazil/first-generation-first-facelift/2010/chassis-specifications.html))
+and the RC's 213 mm wheelbase yield a full-size/RC length ratio of 11.5727699531.
+The equal-gravity inverse transformation uses time ×0.2939553305, acceleration ×1
+and gyro ×3.4018774159. The [USNA Froude notes](https://www.usna.edu/NAOE/_files/documents/Courses/EN455/AY20_Notes/EN455CourseNotesAY20_Chapter4.pdf)
+support the time/acceleration algebra; angular velocity scales inversely with time.
+These are assumed signal transformations, not established dynamic similarity of
+independently designed wheeled vehicles or measured dimensions of the source car.
+
+A separate temporary read-only PHP bridge first repeats the unchanged preparation
+and extracts each original interval, then compresses prepared time, scales gyro
+and linearly resamples within observed support onto a 20 ms grid. Acceleration is
+not multiplied. The unchanged 35 features are recomputed and scored by the same
+original forest. There is no extra filter, extrapolation, factor sweep, relabeling,
+classifier fitting, score adjustment or application/model/assignment mutation.
+Preparation-before-transformation follows the existing prepared-signal experiment
+ordering: the source 5 Hz filter corresponds to about 17.01 Hz after compression.
+This differs from scaling raw timestamps before filtering, which was not tested.
+
+The protocol was fixed before follow-up predictions. Trip 1's saved alignment and
+Trips 2–3's 96 events are unchanged. All recomputed unscaled predictions, scores,
+35-feature vectors and sample counts matched the prior run exactly. Because this
+follow-up was chosen after seeing those results and reuses the same test events,
+it is exploratory adaptation evidence, not fresh independent validation.
+
+| Same original RC forest | Unscaled Zenodo | Froude-scaled Zenodo |
+| --- | ---: | ---: |
+| Compatible winning-class accuracy before score gate | 26/52 (50.00%) | 35/52 (67.31%) |
+| Four-category macro F1 before score gate | 49.64% | 63.25% |
+| Acceleration / braking / cornering correct class | 1/12; 5/7; 6/19 | 3/12; 5/7; 19/19 |
+| Source-normal correct class before score gate | 14/14 | 8/14 |
+| Source-aggressive candidates satisfying existing 0.65 rule | 0/82 | 17/82 |
+| False harsh candidates among source-normal events | 0/14 | 2/14 |
+| Binary candidate accuracy, all 96 events | 14.58% | 30.21% |
+
+After the unchanged score requirement, scaled acceleration/braking/cornering
+correct candidates are 0/12, 4/7 and 13/19. The 19 total candidates comprise
+17 matching source-aggressive maneuvers and two false cornering candidates on
+source-normal events. No candidate qualified on the 44 aggressive lane changes;
+these remain unsupported as harsh-swerving ground truth. 65/82 aggressive events
+still did not qualify. The transformed result does not establish reliable real-car
+or motorcycle monitoring; original seven-class RC cross-validation is a different
+task. Existing source calibration, label, sampling and live replay limitations
+remain. Transformed sequences contain 20–139 samples, without creating independent
+observations or replaying the live multi-window search and event-grouping rules.
+
+Checks completed: all nine input publisher checksums; synthetic time compression,
+unchanged acceleration and gyro factor verification through existing PHP features
+and runtime; PHP syntax and Python compilation; all 96 paired baseline matches;
+scaled sample counts, finite features, normalized scores, winners and frozen
+protocol/script fingerprints. The external artifact directory retains
+`froude-comparison-report.md`, paired event CSV, full JSON, protocol and read-only
+adapters alongside the preserved unscaled report. No application build, server
+command, retraining or phone rebuild was performed or required.
+
 ### Froude-derived RC replacement experiment — 2026-12-17
 
 The operator requested replacing the ×86 candidate with a separate Froude-derived
@@ -286,6 +421,20 @@ artifacts, original model protection and failure-before-readiness preservation.
 Actual local training completed with 100-vector PHP/Python forest parity. Hosted
 training/replacement, physical motorcycle trials and live-window acceptance were
 not performed. No phone rebuild was needed or performed for this backend change.
+
+Hosted artifact-read recovery — **2026-12-17**: hosted Froude candidate
+`01a2828a-df0e-7081-b1d8-a9d815c93a97` trained and assigned successfully under
+`user_6`, but mobile start returned the registry's “The model could not be
+verified.” error. `www-data` belongs to the existing `berrypanel` group; the
+private model namespace already allowed that group. The operator applied group
+ownership/read/traverse permissions only to this candidate directory and encrypted
+forest, preserving owner/world permission bits and all artifact contents. A direct
+Laravel bootstrap and `RcModelRegistry::artifact` call as `www-data` then returned
+“Model verified for PHP worker.” This verifies decryption, stored checksum and
+forest contract under the web worker account. Phone start acceptance remains a
+separate check. No rebuild, retraining, key rotation or integrity bypass was used.
+New CLI-trained candidate directories still require the same worker-access policy;
+this repair did not change artifact-publication code or the global private disk.
 
 ### Separate ×86 training experiment — 2026-12-16
 
