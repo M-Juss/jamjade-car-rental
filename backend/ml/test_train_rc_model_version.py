@@ -2,7 +2,7 @@ import sys, unittest
 
 import numpy as np
 from unittest.mock import patch
-from train_rc_model_version import train, augment_acceleration, EXPERIMENT, SCALE_EXPERIMENT
+from train_rc_model_version import train, augment_acceleration, EXPERIMENT, SCALE_EXPERIMENT, FROUDE_EXPERIMENT
 from train_pilot_v2 import CLASSES
 class TrainingTests(unittest.TestCase):
     def payload(self):
@@ -89,6 +89,26 @@ class TrainingTests(unittest.TestCase):
         self.assertFalse(result['validation']['live_scaling'])
         self.assertEqual(result['forest']['model_sha256'], train(p)['forest']['model_sha256'])
         p['examples'][0]['scaled_features'][32] *= 86
+        with self.assertRaises(ValueError): train(p)
+
+    def test_froude_recipe_scores_original_and_transformed_heldout_without_extra_training_rows(self):
+        p = self.payload(); p['augmentation'] = FROUDE_EXPERIMENT
+        factor = (1312 / 213) ** .5
+        for row in p['examples']:
+            # Synthetic paired inputs: real duration/phase recomputation is covered in PHP.
+            derived = np.array(row['features']); derived[15:30] /= factor
+            derived[33:35] *= factor
+            row['scaled_features'] = derived.tolist()
+        a = train(p); b = train(p)
+        self.assertEqual(a['forest']['model_sha256'], b['forest']['model_sha256'])
+        self.assertEqual(a['validation']['original_examples'], 42)
+        self.assertEqual(a['validation']['fit_examples'], 42)
+        self.assertEqual(a['validation']['factors']['acceleration'], 1)
+        self.assertAlmostEqual(a['validation']['factors']['gyroscope'], 1 / factor)
+        self.assertFalse(a['validation']['live_scaling'])
+        self.assertIn('scaled_input_comparison', a['validation'])
+        self.assertEqual(len(a['parity']), 42)
+        p['examples'][0]['scaled_features'][0] = float('nan')
         with self.assertRaises(ValueError): train(p)
 
     def test_rejects_unknown_augmentation(self):

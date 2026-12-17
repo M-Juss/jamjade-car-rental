@@ -72,6 +72,10 @@ class RcModelTrainingSourceService
         }
         abort_unless(hash_equals(RcBaselineTrainingService::SNAPSHOT_SHA256, $basis['baseline_snapshot_sha256']), 409, 'The baseline snapshot changed.');
 
+        if (($basis['experiment']['augmentation'] ?? null) === RcFroudeTrainingService::RECIPE) {
+            return app(RcFroudeTrainingService::class)->examples();
+        }
+
         return ($basis['experiment']['augmentation'] ?? null) === RcModelTrainingService::SCALE_EXPERIMENT
             ? $this->baseline->examples(true) : $this->baseline->examples();
     }

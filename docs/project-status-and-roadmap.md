@@ -1,5 +1,14 @@
 # Project status and roadmap
 
+**2026-12-17 Froude replacement experiment:** a separate wheelbase-derived
+Giorno+ candidate now replaces the local ×86 selection. Prepared acceleration is
+unchanged, gyro scales by 0.402924 and time by 2.481859 before 50 Hz resampling.
+Original RC data/model and live inputs remain unchanged. Grouped accuracy is
+94.62% on synthetic derived RC intervals and 76.49% on original RC intervals;
+neither is motorcycle accuracy. Some transformed intervals exceed the unchanged
+live windows. Hosted replacement and physical validation remain pending. See the
+[central experiment contract](telematics-master-plan.md#froude-derived-rc-replacement-experiment--2026-12-17).
+
 **2026-12-16 matched-scale recalculation:** using ×86 copies for held-out
 validation now reproduces the unscaled comparator's 94.05% accuracy / 90.60%
 macro F1 and class recalls on the same session folds. This is separately saved

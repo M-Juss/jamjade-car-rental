@@ -20,6 +20,14 @@ The trainer also saves matching-scale held-out metrics separately; guarded
 matches the saved artifact. It replaces no forest or live-input contract.
 See the [results and limitations](telematics-master-plan.md#separate-86-training-experiment--2026-12-16).
 
+2026-12-17 Froude experiment: `RcFroudeTrainingService` derives time-stretched,
+linearly resampled 50 Hz prepared signals from the locked RC development source.
+The existing registry stores a separate 35-feature forest with original-input and
+derived-input grouped metrics. `TrainFroudeExperiment` atomically replaces the
+same vehicle/Admin's ×86 assignment after candidate readiness, retaining historical
+artifacts. The app/native feature pipeline and original RC model remain unchanged.
+See the [central Froude contract](telematics-master-plan.md#froude-derived-rc-replacement-experiment--2026-12-17).
+
 ## RC model versioning — 2026-12-05
 
 2026-12-13 experimental extension: Laravel now supports an audited model

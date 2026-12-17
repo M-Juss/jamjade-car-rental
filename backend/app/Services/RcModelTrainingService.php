@@ -22,7 +22,7 @@ class RcModelTrainingService
 
     public function recipeHash(): string
     {
-        $files = ['app/Services/RcModelDatasetService.php', 'app/Services/RcModelTrainingSourceService.php', 'app/Services/RcBaselineTrainingService.php', 'app/Services/DriveMonitoringFeatureService.php', 'app/Services/RcPilotFeatureService.php', 'app/Services/RcPilotDatasetExportService.php', 'app/Services/RcMotionProcessing.php', 'ml/train_rc_model_version.py', 'ml/train_pilot_v2.py', 'ml/requirements.txt'];
+        $files = ['app/Services/RcModelDatasetService.php', 'app/Services/RcModelTrainingSourceService.php', 'app/Services/RcBaselineTrainingService.php', 'app/Services/RcFroudeTrainingService.php', 'app/Services/DriveMonitoringFeatureService.php', 'app/Services/RcPilotFeatureService.php', 'app/Services/RcPilotDatasetExportService.php', 'app/Services/RcMotionProcessing.php', 'ml/train_rc_model_version.py', 'ml/train_pilot_v2.py', 'ml/requirements.txt'];
 
         return hash('sha256', implode('|', array_map(fn ($file) => hash_file('sha256', base_path($file)), $files)));
     }
@@ -38,7 +38,7 @@ class RcModelTrainingService
         abort_unless($this->available(), 503, 'Training is unavailable on this server.');
 
         if ($experimentVehicleId !== null) {
-            abort_unless(in_array($experimentRecipe, ['acceleration-scale-5pct-v1', self::SCALE_EXPERIMENT], true), 422);
+            abort_unless(in_array($experimentRecipe, ['acceleration-scale-5pct-v1', self::SCALE_EXPERIMENT, RcFroudeTrainingService::RECIPE], true), 422);
             Vehicle::findOrFail($experimentVehicleId);
             abort_unless($input['base_model_id'] === 'baseline' && $input['recording_ids'] === [], 422);
         }
@@ -62,6 +62,9 @@ class RcModelTrainingService
             if ($experimentVehicleId !== null) {
                 $basis['experiment'] = ['augmentation' => $experimentRecipe, 'vehicle_id' => $experimentVehicleId,
                     'physical_vehicle' => '125cc motorcycle', 'status' => 'experimental'];
+                if ($experimentRecipe === RcFroudeTrainingService::RECIPE) {
+                    $basis['experiment'] += RcFroudeTrainingService::definition();
+                }
                 if ($experimentRecipe === self::SCALE_EXPERIMENT) {
                     $basis['experiment'] += ['factor' => 86, 'channels' => 'six prepared acceleration/rotation axes',
                         'live_scaling' => false, 'validation_input' => 'unscaled held-out sessions'];

@@ -10,6 +10,7 @@ use App\Models\RcObservationRevision;
 use App\Models\RcProcessingRun;
 use App\Models\User;
 use App\Services\RcBaselineTrainingService;
+use App\Services\RcFroudeTrainingService;
 use App\Services\RcModelDatasetService;
 use App\Services\RcModelTrainingService;
 use App\Services\RcModelTrainingSourceService;
@@ -156,4 +157,19 @@ it('freezes a separate x86 candidate from the baseline without additions or live
     $this->baseline->shouldReceive('examples')->once()->with(true)->andReturn([['synthetic' => true]]);
     expect(app(RcModelTrainingSourceService::class)->examples($candidate->training_basis))->toBe([['synthetic' => true]]);
     expect(fn () => $service->request($this->actor, ['name' => 'Invalid', 'base_model_id' => 'new', 'recording_ids' => []], $vehicle->id, RcModelTrainingService::SCALE_EXPERIMENT))->toThrow(HttpException::class);
+});
+
+it('freezes separate Froude provenance and routes only its baseline examples through the transform', function () {
+    $vehicle = availableVehicle();
+    $service = Mockery::mock(RcModelTrainingService::class, [app(RcModelDatasetService::class), app(RcModelTrainingSourceService::class)])->makePartial();
+    $service->shouldReceive('available')->andReturn(true);
+    $candidate = $service->request($this->actor, ['name' => 'Synthetic Froude experiment', 'base_model_id' => 'baseline', 'recording_ids' => []], $vehicle->id, RcFroudeTrainingService::RECIPE);
+    expect($candidate->selection)->toBe([])
+        ->and($candidate->training_basis['baseline_snapshot_sha256'])->toBe(RcBaselineTrainingService::SNAPSHOT_SHA256)
+        ->and($candidate->training_basis['experiment']['source_wheelbase_mm'])->toBe(213)
+        ->and($candidate->training_basis['experiment']['target_wheelbase_mm'])->toBe(1312)
+        ->and($candidate->training_basis['experiment']['live_scaling'])->toBeFalse()
+        ->and($candidate->training_basis['experiment']['physical_similarity_verified'])->toBeFalse();
+    $this->mock(RcFroudeTrainingService::class)->shouldReceive('examples')->once()->andReturn([['derived-synthetic' => true]]);
+    expect(app(RcModelTrainingSourceService::class)->examples($candidate->training_basis))->toBe([['derived-synthetic' => true]]);
 });

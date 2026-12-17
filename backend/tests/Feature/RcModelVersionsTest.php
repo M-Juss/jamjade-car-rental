@@ -14,6 +14,7 @@ use App\Models\VehicleConfigurationOption;
 use App\Services\DriveMonitoringFeatureService;
 use App\Services\RcBaselineTrainingService;
 use App\Services\RcDemoInferenceService;
+use App\Services\RcFroudeTrainingService;
 use App\Services\RcModelDatasetService;
 use App\Services\RcModelRegistry;
 use App\Services\RcModelTrainingService;
@@ -54,7 +55,7 @@ it('binds an experimental candidate only to its intended vehicle and protects th
     expect(app(RcModelRegistry::class)->state()['version_id'])->toBeNull();
     $service->assign($this->admin, $vehicle, null);
     expect($service->modelHash($booking, true))->toBe(RcDemoInferenceService::MODEL_SHA256);
-})->with(['acceleration-scale-5pct-v1', RcModelTrainingService::SCALE_EXPERIMENT]);
+})->with(['acceleration-scale-5pct-v1', RcModelTrainingService::SCALE_EXPERIMENT, RcFroudeTrainingService::RECIPE]);
 
 it('rejects foreign assignments and fails closed for corrupted assigned artifacts', function () {
     $vehicle = availableVehicle();
@@ -400,4 +401,35 @@ it('refuses recalculation for an ordinary RC version before reading or training 
     $this->mock(RcModelTrainingService::class)->shouldNotReceive('train');
     expect(fn () => Artisan::call('rc:models:scale-experiment', ['vehicle' => $vehicle->id, 'admin' => $this->admin->id, '--compare' => $model->id]))->toThrow(HttpException::class);
     expect($model->fresh()->metrics)->toBe($model->metrics);
+});
+
+it('replaces only the owned same-vehicle x86 experiment after a Froude candidate is ready', function () {
+    $vehicle = availableVehicle();
+    $otherVehicle = availableVehicle();
+    $old = modelVersionFixture($this->admin);
+    $old->update(['training_basis' => ['experiment' => ['vehicle_id' => $vehicle->id, 'augmentation' => RcModelTrainingService::SCALE_EXPERIMENT]]]);
+    $unrelated = modelVersionFixture($this->admin);
+    $unrelated->update(['training_basis' => ['experiment' => ['vehicle_id' => $otherVehicle->id, 'augmentation' => RcModelTrainingService::SCALE_EXPERIMENT]]]);
+    app(RcVehicleModelService::class)->assign($this->admin, $vehicle, $old);
+    $new = modelVersionFixture($this->admin);
+    $metrics = $new->metrics;
+    $metrics['validation']['unaugmented_comparison'] = $metrics['validation'];
+    $metrics['validation']['scaled_input_comparison'] = $metrics['validation']['unaugmented_comparison'];
+    $new->update(['metrics' => $metrics, 'training_basis' => ['experiment' => ['vehicle_id' => $vehicle->id, 'augmentation' => RcFroudeTrainingService::RECIPE]]]);
+    $this->artisan('rc:models:froude-experiment', ['vehicle' => $vehicle->id, 'admin' => $this->admin->id, '--assign' => $new->id])->assertSuccessful();
+    expect($old->fresh()->trashed())->toBeTrue()->and($unrelated->fresh()->trashed())->toBeFalse()
+        ->and(app(RcVehicleModelService::class)->modelHash(new Booking(['vehicle_id' => $vehicle->id]), true))->toBe($new->model_sha256)
+        ->and(app(RcModelRegistry::class)->artifact($old->model_sha256)['model_sha256'])->toBe($old->model_sha256)
+        ->and(app(RcModelRegistry::class)->currentHash())->toBe(RcDemoInferenceService::MODEL_SHA256);
+});
+
+it('retains the x86 assignment if the Froude candidate is not ready', function () {
+    $vehicle = availableVehicle();
+    $old = modelVersionFixture($this->admin);
+    $old->update(['training_basis' => ['experiment' => ['vehicle_id' => $vehicle->id, 'augmentation' => RcModelTrainingService::SCALE_EXPERIMENT]]]);
+    app(RcVehicleModelService::class)->assign($this->admin, $vehicle, $old);
+    $new = modelVersionFixture($this->admin, 'failed');
+    $this->artisan('rc:models:froude-experiment', ['vehicle' => $vehicle->id, 'admin' => $this->admin->id, '--assign' => $new->id])->assertFailed();
+    expect($old->fresh()->trashed())->toBeFalse()
+        ->and(app(RcVehicleModelService::class)->modelHash(new Booking(['vehicle_id' => $vehicle->id]), true))->toBe($old->model_sha256);
 });

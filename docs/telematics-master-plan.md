@@ -195,6 +195,98 @@ and Android JavaScript export passed. Web lint had no errors (one pre-existing
 unused `FileCheck` warning), TypeScript and the production build passed. No phone
 installation or physical Android/iPhone collection smoke test was performed.
 
+### Froude-derived RC replacement experiment — 2026-12-17
+
+The operator requested replacing the ×86 candidate with a separate Froude-derived
+experiment for the previously specified Honda Giorno+ 125. The original frozen
+RC model, development originals, reviewed labels and reserved evaluation partition
+remain unchanged. This is an assumed synthetic signal transformation, not proof
+that the four-wheel RC truck and a leaning scooter are dynamically similar.
+
+The characteristic-length assumption uses wheelbase: MN82S 213 mm, Giorno+
+1,312 mm, giving lambda = 6.1596244131. At equal gravity, the synthetic time and
+speed factor is sqrt(lambda) = 2.4818590639, acceleration factor is 1, and gyro
+factor is 1/sqrt(lambda) = 0.4029237657. Sources: the [MN82S retailer listing](https://scalerc.co.za/products/mn82s-1-12-scale-land-cruiser-rock-crawler-supertourer-rtr),
+[Honda Philippines](https://www.hondaph.com/motorcycle/giorno) and the
+[USACE Froude scaling table](https://www.publications.usace.army.mil/Portals/76/Publications/EngineerManuals/EM_1110-2-1204.pdf).
+Wheelbase is an explicitly chosen characteristic length, not an established
+geometric/dynamic similarity between these vehicles.
+
+`RcFroudeTrainingService` reads only the same checksum-bound development corpus:
+353 intervals from 144 recordings across six research sessions. It transforms
+copies of prepared six-axis signals, retains reviewed targets and group identities,
+and recomputes all 35 features. It resets interval-relative time to zero, stretches
+sample support, interpolates linearly onto a 20 ms grid, scales rotation only and
+never extrapolates beyond the final observed source sample. It rejects gaps,
+nonfinite readings, invalid layouts and derived sequences over the existing 1,501
+sample backend feature limit. Originals are not rewritten; label preservation is
+an experimental assumption. Existing prepared RC filtering precedes transformation;
+no engine-vibration model, adaptive noise reduction or walking class is added.
+
+Recipe `giorno-wheelbase-froude-v1` uses the existing deterministic 300-tree forest
+and whole-session five-fold validation. Each development fold fits derived signals;
+validation reports predictions on original held-out intervals and separately on
+derived copies of those same held-out intervals. The unmodified fit on the same
+original folds remains the comparator. Copies add no independent observations.
+Reserved final-evaluation sessions are not used. The final fit uses all 353 derived
+intervals, and existing exported PHP/Python parity checks run before publication.
+
+| Evaluation | Accuracy | Seven-class macro F1 |
+| --- | ---: | ---: |
+| Original fit / original held-out RC | 94.05% | 90.60% |
+| Froude fit / original held-out RC | 76.49% | 49.83% |
+| Froude fit / derived held-out RC | 94.62% | 91.03% |
+
+Derived-input harsh recalls are acceleration 17/18, braking 10/10, cornering
+11/23 and swerving 17/17. These are whole-interval synthetic RC results, not
+motorcycle accuracy or measured live-event recall. The original-input result is
+retained even though it is lower. No walking false-positive evaluation was run.
+
+**Live-window limitation:** transformed examples use up to 1,053 samples / 21.06 s,
+while the unchanged live detector emits windows no longer than 280 samples / 5.6 s.
+105/353 derived intervals exceed that live maximum: 54 normal-motion, 15 lane-change,
+3 cornering, 16 normal-swerve and all 17 harsh-swerve intervals. No sequence was
+silently clipped, discarded or mislabeled as an independently reviewed short window.
+Full-interval validation therefore does not establish live performance. Live-window
+acceptance, engine vibration, mounting, lean and physical similarity remain pending.
+Sampling, five live window lengths, confidence gate 0.65, corner hold, event merging,
+review checks, calibration and GPS are unchanged. Live motion is not transformed.
+
+`rc:models:froude-experiment <vehicle-id> <admin-id>` trains a new candidate from
+the locked baseline only. `--assign=<ready-version-id>` reuses a ready owned
+candidate. Once ready and validated, one transaction assigns the Froude version
+and soft-deletes only the same Admin's ×86 versions intended for that exact demo
+vehicle. Failure before readiness leaves existing assignments intact. The original
+RC version and other vehicles/Admins' experiments are protected. Historical ×86
+artifacts remain readable by pinned sessions and pending uploads; deleted versions
+are excluded from selection. Experimental inheritance/global activation remains
+blocked. The existing ×86 source/reader is retained for persisted provenance and
+historical compatibility, not used in the new candidate.
+
+Local execution created `01a28277-c97a-7330-b3fe-1840bbaeb09b`, assigned it to demo
+vehicle 5 and removed ×86 version `01a27ecf-1008-7308-84d5-dd3a98912f7c` from selection.
+The shared registry remains original RC baseline/revision 0. Original checksum,
+new artifact and old pinned artifact verified successfully. No server/phone model
+assignment is implied by the local mutation; hosted rollout requires deploying the
+backend source and running the command with hosted Admin/vehicle IDs. No schema,
+mobile contract, native source or phone build changes are required for this recipe.
+The app must start a new motion segment after hosted assignment to use its hash.
+
+Sources: `RcFroudeTrainingService`, `RcModelTrainingService`,
+`RcModelTrainingSourceService`, `RcVehicleModelService`, `TrainFroudeExperiment`,
+`ml/train_rc_model_version.py`, `RcFroudeTrainingTest`, model/source regression tests
+and `ml/test_train_rc_model_version.py`.
+
+Verification for the Froude replacement: the focused backend suite passed 47 tests
+(1,268 assertions), seven Python trainer tests passed, and the complete backend
+suite passed 1,814 tests (14,417 assertions). Scoped Pint and `git diff --check`
+passed. Tests cover resampling, gyro/acceleration factors, timing features,
+source provenance, invalid inputs, intended-vehicle assignment, retained historical
+artifacts, original model protection and failure-before-readiness preservation.
+Actual local training completed with 100-vector PHP/Python forest parity. Hosted
+training/replacement, physical motorcycle trials and live-window acceptance were
+not performed. No phone rebuild was needed or performed for this backend change.
+
 ### Separate ×86 training experiment — 2026-12-16
 
 The operator explicitly requested a new candidate using only the original locked
