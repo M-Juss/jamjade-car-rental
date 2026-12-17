@@ -195,6 +195,123 @@ and Android JavaScript export passed. Web lint had no errors (one pre-existing
 unused `FileCheck` warning), TypeScript and the production build passed. No phone
 installation or physical Android/iPhone collection smoke test was performed.
 
+### Separate ×86 training experiment — 2026-12-16
+
+The operator explicitly requested a new candidate using only the original locked
+RC development corpus, with all six prepared motion channels multiplied by 86
+and **unchanged live inputs**. This is a mathematical experiment, not an accepted
+miniature-to-real-vehicle conversion. Original encrypted recordings, the frozen
+snapshot and original RC forest are never overwritten. Reserved final-evaluation
+sessions remain excluded.
+
+`rc:models:scale-experiment <vehicle-id> <admin-id>` queues the separate
+`motion-scale-86-v1` recipe. `RcBaselineTrainingService` copies each prepared
+vehicle-frame sample, multiplies its three linear acceleration and three rotation
+axes, and recomputes the existing 35 features. Time, labels and session membership
+are retained. The first 30 statistics and integrated yaw area scale; phase counts,
+ratios, durations and gaps retain their definitions. There are still 353 intervals
+from 144 recordings, not additional independent observations. Both feature pairs
+are fingerprinted in the saved private training provenance.
+
+`train_rc_model_version.py` splits the six development sessions into five grouped
+folds. Each candidate fold fits scaled training features and predicts **unscaled**
+held-out features. An unscaled fit on the same folds supplies the comparator.
+No reserved samples, augmented sibling leakage or threshold tuning is introduced.
+The final forest fits all 353 scaled intervals. PHP/Python prediction parity on
+100 unchanged feature vectors passes before private artifact publication.
+
+Local result: candidate `01a27ecf-1008-7308-84d5-dd3a98912f7c` is assigned only
+to local Avanza vehicle 5. The shared registry remains RC baseline, revision 0.
+The existing owner/vehicle/ready/artifact guards apply to assignment and removal;
+experimental versions remain excluded from global activation and ordinary model
+inheritance. New segments select the assignment; existing segments keep their
+pinned artifact. Hosted training/assignment is separate and has not been run.
+No mobile contract, sensor scaling, native source or installed app changed.
+
+| Unscaled held-out RC intervals | Unscaled fit | ×86 fit |
+| --- | ---: | ---: |
+| Accuracy | 94.05% | 71.95% |
+| Macro F1 (seven classes) | 90.60% | 11.96% |
+| Harsh acceleration recall | 17/18 | 0/18 |
+| Harsh braking recall | 10/10 | 0/10 |
+| Harsh cornering recall | 11/23 | 0/23 |
+| Harsh swerve recall | 17/17 | 0/17 |
+
+The ×86 candidate predicts normal motion for all 353 held-out intervals;
+71.95% is the 254/353 normal-class share, not successful harsh detection.
+For the earlier reviewed acceleration interval whose original model score was
+81.29%, peak acceleration changes from 3.38819 to 291.38437 m/s² in the derived
+training copy. With the **unchanged** interval, the new forest gives harsh
+acceleration 0% and normal motion 99.49%. Applying the new forest to that scaled
+copy recovers 81.29% as an in-training scale-consistency check only, not validation.
+
+Learned dimensional tree splits increase about 86-fold; there is still no single
+per-maneuver physical threshold. Across forward-maximum split nodes, median
+threshold changes from 2.97428 to 255.78767 m/s²; yaw RMS median split changes
+from 0.59453 to 51.12987 rad/s. These medians summarize branch tests across the
+forest and must not be presented as standalone event thresholds. The winning
+harsh-class score gate remains 0.65, with the existing confirmation/review rules.
+Actual motorcycle/general vehicle accuracy is unmeasured; multiplying acceleration
+and angular velocity by one factor has no established physical transfer basis.
+
+The operator subsequently requested evaluation using matching ×86 copies as well.
+The trainer now also evaluates each scaled development-fold fit on the **scaled
+held-out sessions**, saving `validation.scaled_input_comparison` alongside the
+unchanged unscaled-input result. The comparator still fits/evaluates originals
+using exactly the same session folds. This adds no independent observations and
+does not change training or live inputs.
+
+| Matching-scale held-out RC intervals | Unscaled fit / original inputs | ×86 fit / ×86 copies |
+| --- | ---: | ---: |
+| Accuracy | 94.05% | 94.05% |
+| Macro F1 | 90.60% | 90.60% |
+| Harsh acceleration recall | 17/18 | 17/18 |
+| Harsh braking recall | 10/10 | 10/10 |
+| Harsh cornering recall | 11/23 | 11/23 |
+| Harsh swerve recall | 17/17 | 17/17 |
+
+The exact pooled class/confusion results match on this corpus. This demonstrates
+consistent mathematical scaling of the prepared RC signals, not transfer to real
+motorcycle/car dynamics. The previous 71.95% result remains valid for **unscaled**
+input to the scaled forest; it is retained, not relabeled or replaced by the new
+result. Existing Models UI fields continue to show unscaled-input validation;
+the explicit matched-scale comparison is available through the experiment command.
+
+For an existing owned candidate, use:
+
+```sh
+php artisan rc:models:scale-experiment <vehicle-id> <admin-id> --compare=<experiment-version-id>
+```
+
+`--compare` verifies active technical Admin access, exact vehicle/recipe, frozen
+snapshot, zero additions, ready state and encrypted artifact integrity. It refits
+the deterministic experiment and requires the resulting forest hash to equal the
+saved hash before adding only the matched metrics and comparison-recipe fingerprint.
+It does not overwrite either forest or change assignments, training provenance,
+raw data, original metrics or globally selected model. Local recalculation succeeded
+for the existing candidate; hosted recalculation has not been run.
+
+Matching-scale verification: the six Python trainer tests passed, including
+identical fold/session membership, scaled held-out inputs, unchanged unscaled
+comparison, deterministic forest and class metrics. The focused backend suite
+passed 39 tests (584 assertions), and the complete backend suite passed 1,806 tests
+(13,733 assertions). Scoped Pint and whitespace checks passed. Regression coverage
+verifies that recalculation changes only comparison metadata and refuses ordinary
+RC models before reading data or training. Actual locked-corpus recalculation
+verified the existing experiment hash and produced the matched metrics above.
+
+Sources: `RcBaselineTrainingService`, `RcModelTrainingSourceService`,
+`RcModelTrainingService`, `RcVehicleModelService`, `TrainScaledMotionExperiment`,
+`ml/train_rc_model_version.py` and their model/source/Python regression tests.
+
+Verification: six Python trainer tests passed, including deterministic weights,
+scaled-only fitting and unchanged held-out inputs. The full backend suite passed
+1,803 tests (13,709 assertions); after the final source-boundary test was added,
+the focused model/source suite passed 37 tests (568 assertions). Scoped Pint and
+`git diff --check` passed. The real frozen-corpus training completed successfully,
+including exported PHP/Python parity and original runtime checksum verification.
+No physical motorcycle run, phone installation or hosted deployment was performed.
+
 ### Removal of the motorcycle augmentation experiment — 2026-12-13
 
 The operator requested removal of the augmented motorcycle experiment after

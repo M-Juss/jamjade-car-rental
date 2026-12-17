@@ -38,12 +38,24 @@ class RcBaselineTrainingService
             'reserved_ids' => array_column($reserved, 'recording_id'), 'reserved_sessions' => array_values(array_unique(array_column($reserved, 'session_id')))];
     }
 
-    public function examples(): array
+    public function examples(bool $includeScaled = false): array
     {
         $this->inventory();
         $rows = [];
         foreach ($this->export->streamFrozenDevelopment(self::SNAPSHOT, self::SNAPSHOT_SHA256) as $row) {
-            $rows[] = ['id' => $row['interval_id'], 'group' => $row['session_id'], 'target' => $row['target'], 'features' => $this->features->extract($row['samples'])];
+            $example = ['id' => $row['interval_id'], 'group' => $row['session_id'], 'target' => $row['target'], 'features' => $this->features->extract($row['samples'])];
+            if ($includeScaled) {
+                // Derived prepared signals only: never rewrite originals or scale time.
+                $samples = array_map(function ($sample) {
+                    foreach (range(1, 6) as $axis) {
+                        $sample[$axis] *= 86;
+                    }
+
+                    return $sample;
+                }, $row['samples']);
+                $example['scaled_features'] = $this->features->extract($samples);
+            }
+            $rows[] = $example;
         }
 
         return $rows;

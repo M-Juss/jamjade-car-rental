@@ -10,6 +10,16 @@ The [roadmap](project-status-and-roadmap.md) owns project status. The
 [central telematics guide](telematics-master-plan.md) owns detailed RC workflows,
 processing methods, contracts, experiments, evidence, and the AI delivery plan.
 
+2026-12-16 experiment: the backend-only `motion-scale-86-v1` recipe derives
+scaled prepared samples from the frozen RC development snapshot and trains a
+separate forest. Unscaled grouped validation and an unscaled comparator are saved
+in existing model metrics. The same private registry serves future Avanza segments;
+no client/native pipeline change or global baseline replacement is involved.
+The trainer also saves matching-scale held-out metrics separately; guarded
+`--compare` recalculates them only when the refitted experimental forest hash
+matches the saved artifact. It replaces no forest or live-input contract.
+See the [results and limitations](telematics-master-plan.md#separate-86-training-experiment--2026-12-16).
+
 ## RC model versioning — 2026-12-05
 
 2026-12-13 experimental extension: Laravel now supports an audited model

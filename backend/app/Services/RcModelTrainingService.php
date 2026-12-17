@@ -16,6 +16,8 @@ use Throwable;
 
 class RcModelTrainingService
 {
+    public const SCALE_EXPERIMENT = 'motion-scale-86-v1';
+
     public function __construct(private readonly RcModelDatasetService $datasets, private readonly RcModelTrainingSourceService $sources) {}
 
     public function recipeHash(): string
@@ -30,17 +32,18 @@ class RcModelTrainingService
         return is_executable(base_path('ml/.venv/bin/python'));
     }
 
-    public function request(User $actor, array $input, ?int $experimentVehicleId = null): RcModelVersion
+    public function request(User $actor, array $input, ?int $experimentVehicleId = null, string $experimentRecipe = 'acceleration-scale-5pct-v1'): RcModelVersion
     {
         abort_unless($actor->is_active && $actor->hasRole('admin') && app(RcResearchAccessService::class)->enabled(), 403);
         abort_unless($this->available(), 503, 'Training is unavailable on this server.');
 
         if ($experimentVehicleId !== null) {
+            abort_unless(in_array($experimentRecipe, ['acceleration-scale-5pct-v1', self::SCALE_EXPERIMENT], true), 422);
             Vehicle::findOrFail($experimentVehicleId);
             abort_unless($input['base_model_id'] === 'baseline' && $input['recording_ids'] === [], 422);
         }
 
-        return DB::transaction(function () use ($actor, $input, $experimentVehicleId) {
+        return DB::transaction(function () use ($actor, $input, $experimentVehicleId, $experimentRecipe) {
             User::whereKey($actor->id)->lockForUpdate()->firstOrFail();
             abort_if(RcModelVersion::where('user_id', $actor->id)->whereIn('state', ['queued', 'running'])->exists(), 409, 'Wait for the current training job.');
             abort_if(RcModelVersion::where('user_id', $actor->id)->count() >= 100, 409, 'Model version limit reached.');
@@ -57,8 +60,12 @@ class RcModelTrainingService
             abort_if(count($selection) + $source['basis']['baseline_recording_count'] > 1000, 422, 'The combined recording set exceeds its limit.');
             $basis = [...$source['basis'], 'additional_recording_count' => count($added)];
             if ($experimentVehicleId !== null) {
-                $basis['experiment'] = ['augmentation' => 'acceleration-scale-5pct-v1', 'vehicle_id' => $experimentVehicleId,
+                $basis['experiment'] = ['augmentation' => $experimentRecipe, 'vehicle_id' => $experimentVehicleId,
                     'physical_vehicle' => '125cc motorcycle', 'status' => 'experimental'];
+                if ($experimentRecipe === self::SCALE_EXPERIMENT) {
+                    $basis['experiment'] += ['factor' => 86, 'channels' => 'six prepared acceleration/rotation axes',
+                        'live_scaling' => false, 'validation_input' => 'unscaled held-out sessions'];
+                }
             }
             $datasetHash = hash('sha256', RcNativeProtocol::canonical(['selection' => $selection, 'baseline_snapshot_sha256' => $basis['baseline_snapshot_sha256']]));
             if ($experimentVehicleId !== null) {

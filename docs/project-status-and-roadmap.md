@@ -1,5 +1,20 @@
 # Project status and roadmap
 
+**2026-12-16 matched-scale recalculation:** using ×86 copies for held-out
+validation now reproduces the unscaled comparator's 94.05% accuracy / 90.60%
+macro F1 and class recalls on the same session folds. This is separately saved
+scale-consistency evidence; original models and actual live readings are unchanged.
+The unscaled-input mismatch result remains retained. See the
+[experiment contract](telematics-master-plan.md#separate-86-training-experiment--2026-12-16).
+
+**2026-12-16 separate ×86 experiment:** a new private candidate scales only the
+locked RC development signals; live inputs and the original RC model remain
+unchanged. Local Avanza assignment is experimental. On unchanged held-out RC
+sessions it predicts every interval as normal (71.95% accuracy, 11.96% macro F1),
+versus 94.05% / 90.60% for the unscaled comparator. This does not establish
+motorcycle or real-car validity. Hosted assignment is pending. See the
+[measured experiment](telematics-master-plan.md#separate-86-training-experiment--2026-12-16).
+
 Independent motorcycle collection — **2026-12-14**: mobile Admin Research now
 supports a capability-gated iPhone motorcycle profile through the existing
 Collect/Recordings flow. Portrait mounting, separate provenance and raw Mixed
