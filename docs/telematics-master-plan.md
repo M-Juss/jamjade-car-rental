@@ -332,6 +332,27 @@ command, retraining or phone rebuild was performed or required.
 
 ### Froude-derived RC replacement experiment — 2026-12-17
 
+**Local retirement — 2026-12-18:** the operator requested removing the Froude
+candidate and Avanza-specific assignment and restoring original RC monitoring for
+all vehicles. The existing guarded `rc:models:motorcycle-experiment 5 22 --remove`
+workflow soft-deleted local version `01a28277-c97a-7330-b3fe-1840bbaeb09b` and
+removed its vehicle assignment. The shared registry was already original RC
+baseline/revision 0. Verification found zero remaining vehicle assignments and
+confirmed that all ten local vehicles resolve through `RcVehicleModelService`
+to the original hash `4812bc8090d396b414db06ed9e6373b078ba610d43e4adf5e7fbf54133c14d18`.
+The original runtime verified successfully, and the retired artifact remains
+readable through the historical registry path. Existing session model hashes and
+records were not rewritten. New monitoring segments use original RC; no phone
+build or source-code change is required for the data retirement. Hosted removal
+also completed on 2026-12-18 once the existing Tailscale connection became available:
+`rc:models:motorcycle-experiment 5 46 --remove=01a2828a-df0e-7081-b1d8-a9d815c93a97`
+soft-deleted the hosted candidate and cleared its assignment. Hosted checks found
+zero vehicle overrides, all ten vehicles resolving to original RC, baseline/revision
+0 unchanged, the retired candidate excluded from selection, and both original and
+historical encrypted artifacts readable. Existing sessions were not rewritten.
+The experiment description and offline research reports below remain historical
+evidence, not an active local or hosted model assignment.
+
 The operator requested replacing the ×86 candidate with a separate Froude-derived
 experiment for the previously specified Honda Giorno+ 125. The original frozen
 RC model, development originals, reviewed labels and reserved evaluation partition
@@ -698,6 +719,56 @@ Sources: `backend/app/Console/Commands/TrainMotorcycleExperiment.php`,
 `RcModelRegistry.php`, `RcModelTrainingSourceService.php`,
 `RentalMotionMonitoringService.php`, `backend/ml/train_rc_model_version.py`, and
 the model-version/rental-motion feature checks plus Python augmentation checks.
+
+### Original RC baseline in the Models table — 2026-12-18
+
+Model Explorer's Models tab now renders the shared original RC baseline as the
+first table row alongside ordinary saved versions. The separate “RC models / Active”
+summary card is removed; Refresh and Train remain in a compact unboxed toolbar.
+The row shows “Activated” only when the registry's `active.version_id` is null.
+An ordinary active version receives the same status while baseline shows Ready;
+its existing Activate action restores baseline using null plus the current revision,
+with the established confirmation and server integrity checks. No fake database
+baseline version or activation record is inserted.
+
+The models-library response now includes a safe `baseline` descriptor (id, name,
+original model hash, nullable recording count). `RcBaselineTrainingService::modelSummary`
+reads only bounded checksum-verified frozen selection metadata, counting development
+recordings without loading sensor samples or model weights. Local metadata resolves
+to 144 recordings. Missing/invalid private metadata leaves the installed baseline
+visible with no invented count. Baseline validation F1 and creation date display
+an em dash because the existing library does not provide matching metadata; the
+saved candidates' values and Results dialogs retain their existing meaning.
+
+The bounded Admin-owned version list now excludes experiment metadata as well as
+soft-deleted records. Vehicle-specific experimental forests are not shared-registry
+activation choices; the activation endpoint already rejects them. Other Admins'
+private versions remain excluded. Historical removed-model artifact reads and
+session pins remain unchanged. Actual local and hosted Froude retirement and
+all-vehicle RC verification are recorded above; filtering alone does not retire
+an active vehicle assignment.
+
+The web service maps the descriptor and saved versions into table entries;
+`RcModelVersions` reuses the existing responsive ManagementTable, Badge, buttons,
+loading/error state, training form and activation workflow. Empty saved-version
+lists still show the original baseline row. No new dependency, native change,
+model fitting or phone rebuild is involved. Deploy the additive backend response
+and rebuilt web UI together; the new UI needs the baseline descriptor.
+
+Sources: `RcModelTrainingController`, `RcBaselineTrainingService`,
+`RcModelVersionsTest`, web `services/research/model-training.service.ts` and its
+Node tests, and `research/components/RcModelVersions.tsx`.
+Verification: the complete backend suite passed 1,818 tests / 14,434 assertions;
+49 focused backend tests / 1,280 assertions and three table-entry regression tests
+also passed. Web TypeScript and production build passed. Web lint completed with
+the unchanged unused `FileCheck` warning in Verification; scoped PHP formatting
+and `git diff --check` passed. A real local library-response smoke check returned
+RC baseline, 144 recordings, registry-derived activated=true and zero selectable
+saved versions. Tests cover inactive-baseline state when an ordinary candidate is
+active, missing metadata without invented counts, development-only metadata reads,
+Admin ownership, removed/experimental version filtering and existing restoration/
+historical artifact behavior. Interactive browser acceptance and deployment of
+these UI/API changes remain separate from the completed hosted data retirement.
 
 ### RC model versions and real-vehicle preparation — 2026-12-05
 

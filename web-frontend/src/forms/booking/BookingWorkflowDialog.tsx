@@ -85,7 +85,9 @@ function Requirements({ items }: { items: string[] }) {
         <p>{items[0]}</p>
       ) : (
         <>
-          <p className="font-semibold">Resolve these requirements to continue</p>
+          <p className="font-semibold">
+            Resolve these requirements to continue
+          </p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {items.map((item) => (
               <li key={item}>{item}</li>
@@ -128,18 +130,32 @@ function money(value: number) {
   }).format(value);
 }
 
-function BookingContext({ booking, columns = 2, onChangeDriver }: { booking: BookingRecord; columns?: 2 | 3; onChangeDriver?: () => void }) {
+function BookingContext({
+  booking,
+  columns = 2,
+  onChangeDriver,
+}: {
+  booking: BookingRecord;
+  columns?: 2 | 3;
+  onChangeDriver?: () => void;
+}) {
   return (
     <Card className="gap-0 rounded-xl border border-border bg-background py-3 ring-0">
       <CardContent>
-        <dl className={`grid gap-x-4 gap-y-3 text-xs ${columns === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+        <dl
+          className={`grid gap-x-4 gap-y-3 text-xs ${columns === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
+        >
           <div>
             <dt className="text-muted-foreground">Vehicle</dt>
             <dd className="mt-1 font-semibold text-foreground">
               {[booking.brand, booking.vehicleName, booking.model]
                 .filter(Boolean)
                 .join(" ")}
-              {booking.vehiclePlateNumber ? <span className="mt-1 block text-xs font-normal text-muted-foreground">{booking.vehiclePlateNumber}</span> : null}
+              {booking.vehiclePlateNumber ? (
+                <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                  {booking.vehiclePlateNumber}
+                </span>
+              ) : null}
             </dd>
           </div>
           <div>
@@ -161,9 +177,26 @@ function BookingContext({ booking, columns = 2, onChangeDriver }: { booking: Boo
               <dt className="text-muted-foreground">Assigned Driver</dt>
               <dd className="mt-1 font-semibold text-foreground">
                 {booking.assignedDriver?.name ?? "Not assigned"}
-                {booking.assignedDriver?.email ? <span className="mt-1 block text-xs font-normal text-muted-foreground">{booking.assignedDriver.email}</span> : null}
-                {booking.assignedDriver?.phoneNumber ? <span className="block text-xs font-normal text-muted-foreground">{booking.assignedDriver.phoneNumber}</span> : null}
-                {booking.canReassignDriver && onChangeDriver ? <Button type="button" variant="link" className="h-auto px-0 py-1 text-xs" onClick={onChangeDriver}>Change driver</Button> : null}
+                {booking.assignedDriver?.email ? (
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                    {booking.assignedDriver.email}
+                  </span>
+                ) : null}
+                {booking.assignedDriver?.phoneNumber ? (
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {booking.assignedDriver.phoneNumber}
+                  </span>
+                ) : null}
+                {booking.canReassignDriver && onChangeDriver ? (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto px-0 py-1 text-xs"
+                    onClick={onChangeDriver}
+                  >
+                    Change driver
+                  </Button>
+                ) : null}
               </dd>
             </div>
           ) : ["returned", "completed"].includes(booking.statusKey) ? (
@@ -207,7 +240,8 @@ export function BookingWorkflowDialog({
   const [currentAction, setCurrentAction] =
     useState<BookingWorkflowAction | null>(action);
   const [phase] = useState(() => bookingWorkflowPhase(action));
-  const [reviewAction, setReviewAction] = useState<BookingWorkflowAction | null>(null);
+  const [reviewAction, setReviewAction] =
+    useState<BookingWorkflowAction | null>(null);
   const [isActing, setIsActing] = useState(false);
   const [formBusy, setFormBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -217,7 +251,8 @@ export function BookingWorkflowDialog({
   );
   const [chargeEntryOpen, setChargeEntryOpen] = useState(false);
   const [editingCharge, setEditingCharge] = useState<AdditionalChargeRecord>();
-  const [deletingCharge, setDeletingCharge] = useState<AdditionalChargeRecord>();
+  const [deletingCharge, setDeletingCharge] =
+    useState<AdditionalChargeRecord>();
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [drivers, setDrivers] = useState<DriverCandidate[]>([]);
   const [driversLoading, setDriversLoading] = useState(true);
@@ -239,17 +274,38 @@ export function BookingWorkflowDialog({
   });
   const busy = isActing || formBusy || refreshing;
   const steps = bookingWorkflowSteps(booking, phase);
-  const previousStep = previousBookingWorkflowStep(booking, phase, reviewAction ?? currentAction);
-  const currentStepLabel = steps.find((step) => step.key === currentAction)?.label
-    ?? (currentAction === "calibration-pending" ? "Setup" : "Booking");
+  const previousStep = previousBookingWorkflowStep(
+    booking,
+    phase,
+    reviewAction ?? currentAction,
+  );
+  const currentStepLabel =
+    steps.find((step) => step.key === currentAction)?.label ??
+    (currentAction === "calibration-pending" ? "Setup" : "Booking");
   const returnToCurrent = () => setReviewAction(null);
   const previous = () => {
     if (!busy && previousStep) setReviewAction(previousStep.key);
   };
-  const previousButton = <Button type="button" variant="outline" disabled={busy || !previousStep} onClick={previous}>Previous</Button>;
-  const returnButton = <Button type="button" disabled={busy} onClick={returnToCurrent}>Back to {currentStepLabel}</Button>;
-  const reviewingDriver = reviewAction === "assign-driver" && booking.statusKey === "confirmed";
-  const driverChanged = selectedDriver !== (booking.assignedDriver ? String(booking.assignedDriver.id) : "");
+  const previousButton = (
+    <Button
+      type="button"
+      variant="outline"
+      disabled={busy || !previousStep}
+      onClick={previous}
+    >
+      Previous
+    </Button>
+  );
+  const returnButton = (
+    <Button type="button" disabled={busy} onClick={returnToCurrent}>
+      Back to {currentStepLabel}
+    </Button>
+  );
+  const reviewingDriver =
+    reviewAction === "assign-driver" && booking.statusKey === "confirmed";
+  const driverChanged =
+    selectedDriver !==
+    (booking.assignedDriver ? String(booking.assignedDriver.id) : "");
   const close = () => {
     if (!busy) onClose();
   };
@@ -262,13 +318,18 @@ export function BookingWorkflowDialog({
       : blockers;
   const calibration = bookingCalibrationProgress(booking);
   const deviceChecksPassed = setupStepsPassed(booking, TELEMATICS_DEVICE_STEPS);
-  const operatorLabel = booking.driverOption === "owners_driver" ? "The assigned driver" : "The customer";
+  const operatorLabel =
+    booking.driverOption === "owners_driver"
+      ? "The assigned driver"
+      : "The customer";
 
   useEffect(() => {
     const visibleContent = contentRef.current?.querySelector<HTMLElement>(
       reviewAction ? "[data-workflow-review]" : "[data-workflow-current]",
     );
-    const body = visibleContent?.querySelector<HTMLElement>("[data-workflow-body]");
+    const body = visibleContent?.querySelector<HTMLElement>(
+      "[data-workflow-body]",
+    );
     if (body) body.scrollTop = 0;
     visibleContent
       ?.querySelector<HTMLHeadingElement>("[data-workflow-heading]")
@@ -313,10 +374,14 @@ export function BookingWorkflowDialog({
     const waitingForRelease =
       currentAction === "start-rental" && booking.statusKey === "confirmed";
     const waitingForInspection =
-      currentAction === "outgoing" && booking.statusKey === "confirmed" &&
+      currentAction === "outgoing" &&
+      booking.statusKey === "confirmed" &&
       !booking.readiness?.outgoingInspectionTimeEligible;
     if (
-      (!waitingForSetup && !waitingForPayment && !waitingForRelease && !waitingForInspection) ||
+      (!waitingForSetup &&
+        !waitingForPayment &&
+        !waitingForRelease &&
+        !waitingForInspection) ||
       savedAction ||
       refreshing ||
       (confirmationOpen && !waitingForRelease)
@@ -327,10 +392,14 @@ export function BookingWorkflowDialog({
       void getBooking(booking.backendId)
         .then((record) => {
           if (ignore) return;
-          const nextAction = phase === "prepare" && record.statusKey !== "confirmed"
-            ? null
-            : nextBookingAction(record);
-          if (currentAction === "start-rental" && nextAction !== "start-rental") {
+          const nextAction =
+            phase === "prepare" && record.statusKey !== "confirmed"
+              ? null
+              : nextBookingAction(record);
+          if (
+            currentAction === "start-rental" &&
+            nextAction !== "start-rental"
+          ) {
             setConfirmationOpen(false);
           }
           onUpdated(record);
@@ -366,7 +435,11 @@ export function BookingWorkflowDialog({
     try {
       const latest = await getBooking(booking.backendId);
       onUpdated(latest);
-      driverForm.reset({ driver_id: latest.assignedDriver ? String(latest.assignedDriver.id) : "" });
+      driverForm.reset({
+        driver_id: latest.assignedDriver
+          ? String(latest.assignedDriver.id)
+          : "",
+      });
       setChargeEntryOpen(false);
       setEditingCharge(undefined);
       setCurrentAction(
@@ -417,10 +490,13 @@ export function BookingWorkflowDialog({
       setConfirmationOpen(false);
       await refreshSaved(currentAction);
     } catch (error) {
-      appToast.error(error instanceof ApiError && error.errors?.booking?.[0]
-        ? error.errors.booking[0]
-        : currentAction === "review-charges" ? "Return processing could not be finalized. Check the requirements and try again."
-          : `${currentAction === "reassign-driver" ? "Reassign Driver" : bookingActionLabels[currentAction]} could not be completed. Check the requirements and try again.`);
+      appToast.error(
+        error instanceof ApiError && error.errors?.booking?.[0]
+          ? error.errors.booking[0]
+          : currentAction === "review-charges"
+            ? "Return processing could not be finalized. Check the requirements and try again."
+            : `${currentAction === "reassign-driver" ? "Reassign Driver" : bookingActionLabels[currentAction]} could not be completed. Check the requirements and try again.`,
+      );
     } finally {
       setIsActing(false);
     }
@@ -501,9 +577,14 @@ export function BookingWorkflowDialog({
       await refreshSaved("review-charges");
     } catch (error) {
       if (error instanceof OwnerVerificationCancelled) return;
-      appToast.error(error instanceof ApiError && error.errors?.charges?.[0]
-        ? error.errors.charges[0] : "The charge could not be deleted. Refresh the booking and try again.");
-    } finally { setIsActing(false); }
+      appToast.error(
+        error instanceof ApiError && error.errors?.charges?.[0]
+          ? error.errors.charges[0]
+          : "The charge could not be deleted. Refresh the booking and try again.",
+      );
+    } finally {
+      setIsActing(false);
+    }
   };
 
   const chargeSummary = (
@@ -524,105 +605,134 @@ export function BookingWorkflowDialog({
         </div>
       </details>
       <LateReturnSummary booking={booking} />
-      <BookingStageContent stage="charges" booking={booking} chargeActions={{
-        disabled: busy,
-        onEdit: (charge) => { setEditingCharge(charge); setChargeEntryOpen(true); },
-        onDelete: setDeletingCharge,
-      }} />
+      <BookingStageContent
+        stage="charges"
+        booking={booking}
+        chargeActions={{
+          disabled: busy,
+          onEdit: (charge) => {
+            setEditingCharge(charge);
+            setChargeEntryOpen(true);
+          },
+          onDelete: setDeletingCharge,
+        }}
+      />
     </section>
   );
 
   const driverContent = (
-      <form
-        className="flex min-h-0 flex-auto flex-col overflow-hidden"
-        onSubmit={(event) => {
-          if (booking.assignedDriver && !driverChanged) {
-            event.preventDefault();
-            if (reviewingDriver) returnToCurrent();
-            else setCurrentAction(nextBookingAction(booking));
-            return;
-          }
-          void assign(event);
-        }}
-        noValidate
+    <form
+      className="flex min-h-0 flex-auto flex-col overflow-hidden"
+      onSubmit={(event) => {
+        if (booking.assignedDriver && !driverChanged) {
+          event.preventDefault();
+          if (reviewingDriver) returnToCurrent();
+          else setCurrentAction(nextBookingAction(booking));
+          return;
+        }
+        void assign(event);
+      }}
+      noValidate
+    >
+      <div
+        data-workflow-body
+        className="min-h-0 flex-auto overflow-y-auto overscroll-contain"
       >
-        <div
-          data-workflow-body
-          className="min-h-0 flex-auto overflow-y-auto overscroll-contain"
-        >
-          <div className="space-y-4 p-4 sm:p-6">
-              <h2
-                data-workflow-heading
-                tabIndex={-1}
-                className={currentAction === "reassign-driver" || reviewingDriver ? "text-sm font-semibold text-foreground" : "sr-only"}
-              >
-                {currentAction === "reassign-driver" || reviewingDriver ? "Reassign Driver" : "Assign Driver"}
-              </h2>
-            {booking.canReassignDriver === false ? <p className="text-xs text-muted-foreground">Driver assignment is locked after Outgoing Inspection.</p> : null}
-            {driverForm.formState.errors.root?.message ? (
-              <p role="alert" className="text-xs text-destructive">
-                {driverForm.formState.errors.root.message}
-              </p>
-            ) : null}
-            <SelectWithLabel
-              id="booking-driver"
-              label="Driver"
-              required
-              disabled={busy || driversLoading || driversError || booking.canReassignDriver === false}
-              placeholder="Select a driver"
-              options={drivers.map((driver) => ({
-                value: String(driver.id),
-                label: driver.name,
-                description: !driver.phoneNumber ? "Contact number required" : undefined,
-                disabled: !driver.phoneNumber,
-              }))}
-              value={selectedDriver}
-              onValueChange={(value) =>
-                driverForm.setValue("driver_id", value, { shouldDirty: true })
-              }
-              error={driverForm.formState.errors.driver_id?.message}
-            />
-            {driversLoading ? (
-              <p role="status" className="text-xs text-muted-foreground">
-                Loading available drivers...
-              </p>
-            ) : driversError ? (
-              <div className="space-y-2">
-                <p role="alert" className="text-xs text-destructive">
-                  Drivers could not be loaded.
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setDriversLoading(true);
-                    setDriversReload((value) => value + 1);
-                  }}
-                >
-                  Retry
-                </Button>
-              </div>
-            ) : drivers.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                No drivers are available.
-              </p>
-            ) : null}
-          </div>
-        </div>
-        <BookingDialogFooter>
-          {previousButton}
-          <Button
-            type="submit"
-            disabled={
-              busy || (booking.canReassignDriver === false && driverChanged) || ((!booking.assignedDriver || driverChanged) && (driversLoading || driversError || drivers.length === 0))
+        <div className="space-y-4 p-4 sm:p-6">
+          <h2
+            data-workflow-heading
+            tabIndex={-1}
+            className={
+              currentAction === "reassign-driver" || reviewingDriver
+                ? "text-sm font-semibold text-foreground"
+                : "sr-only"
             }
           >
-            {isActing ? "Saving..." : booking.assignedDriver && !driverChanged
-              ? `Back to ${reviewingDriver ? currentStepLabel : steps.find((step) => step.key === nextBookingAction(booking))?.label ?? "Booking"}`
+            {currentAction === "reassign-driver" || reviewingDriver
+              ? "Reassign Driver"
+              : "Assign Driver"}
+          </h2>
+          {booking.canReassignDriver === false ? (
+            <p className="text-xs text-muted-foreground">
+              Driver assignment is locked after Outgoing Inspection.
+            </p>
+          ) : null}
+          {driverForm.formState.errors.root?.message ? (
+            <p role="alert" className="text-xs text-destructive">
+              {driverForm.formState.errors.root.message}
+            </p>
+          ) : null}
+          <SelectWithLabel
+            id="booking-driver"
+            label="Driver"
+            required
+            disabled={
+              busy ||
+              driversLoading ||
+              driversError ||
+              booking.canReassignDriver === false
+            }
+            placeholder="Select a driver"
+            options={drivers.map((driver) => ({
+              value: String(driver.id),
+              label: driver.name,
+              description: !driver.phoneNumber
+                ? "Contact number required"
+                : undefined,
+              disabled: !driver.phoneNumber,
+            }))}
+            value={selectedDriver}
+            onValueChange={(value) =>
+              driverForm.setValue("driver_id", value, { shouldDirty: true })
+            }
+            error={driverForm.formState.errors.driver_id?.message}
+          />
+          {driversLoading ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              Loading available drivers...
+            </p>
+          ) : driversError ? (
+            <div className="space-y-2">
+              <p role="alert" className="text-xs text-destructive">
+                Drivers could not be loaded.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setDriversLoading(true);
+                  setDriversReload((value) => value + 1);
+                }}
+              >
+                Retry
+              </Button>
+            </div>
+          ) : drivers.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              No drivers are available.
+            </p>
+          ) : null}
+        </div>
+      </div>
+      <BookingDialogFooter>
+        {previousButton}
+        <Button
+          type="submit"
+          disabled={
+            busy ||
+            (booking.canReassignDriver === false && driverChanged) ||
+            ((!booking.assignedDriver || driverChanged) &&
+              (driversLoading || driversError || drivers.length === 0))
+          }
+        >
+          {isActing
+            ? "Saving..."
+            : booking.assignedDriver && !driverChanged
+              ? `Back to ${reviewingDriver ? currentStepLabel : (steps.find((step) => step.key === nextBookingAction(booking))?.label ?? "Booking")}`
               : "Save & Continue"}
-          </Button>
-        </BookingDialogFooter>
-      </form>
+        </Button>
+      </BookingDialogFooter>
+    </form>
   );
 
   let content: ReactNode;
@@ -631,7 +741,9 @@ export function BookingWorkflowDialog({
       <WorkflowPanel
         footer={
           <>
-            <Button variant="outline" disabled>Previous</Button>
+            <Button variant="outline" disabled>
+              Previous
+            </Button>
             <Button
               disabled={busy}
               onClick={() => void refreshSaved(savedAction)}
@@ -657,9 +769,7 @@ export function BookingWorkflowDialog({
     );
   } else if (!currentAction) {
     content = (
-      <WorkflowPanel
-        footer={previousButton}
-      >
+      <WorkflowPanel footer={previousButton}>
         <div role="status" className="flex items-center gap-3">
           <CheckCircle2 className="size-5 text-success" />
           <h2
@@ -747,15 +857,28 @@ export function BookingWorkflowDialog({
           tabIndex={-1}
           className="text-sm font-semibold text-foreground"
         >
-          {booking.rentalProgress?.outgoingFinalized ? "Outgoing Inspection" : "Rental Preparation"}
+          {booking.rentalProgress?.outgoingFinalized
+            ? "Outgoing Inspection"
+            : "Rental Preparation"}
         </h2>
         <Requirements items={visibleBlockers} />
         {booking.rentalProgress?.outgoingFinalized ? (
           <details className="rounded-xl border border-border p-3 text-xs text-foreground">
-            <summary className="cursor-pointer font-semibold">View finalized Outgoing Inspection</summary>
-            <div className="mt-3"><BookingStageContent stage="outgoing" booking={booking} /></div>
+            <summary className="cursor-pointer font-semibold">
+              View finalized Outgoing Inspection
+            </summary>
+            <div className="mt-3">
+              <BookingStageContent stage="outgoing" booking={booking} />
+            </div>
           </details>
-        ) : <BookingContext booking={booking} onChangeDriver={!busy ? () => setCurrentAction("reassign-driver") : undefined} />}
+        ) : (
+          <BookingContext
+            booking={booking}
+            onChangeDriver={
+              !busy ? () => setCurrentAction("reassign-driver") : undefined
+            }
+          />
+        )}
       </WorkflowPanel>
     );
   } else if (
@@ -820,7 +943,10 @@ export function BookingWorkflowDialog({
         key={editingCharge?.id ?? "new"}
         booking={booking}
         editingCharge={editingCharge}
-        onCancel={() => { setChargeEntryOpen(false); setEditingCharge(undefined); }}
+        onCancel={() => {
+          setChargeEntryOpen(false);
+          setEditingCharge(undefined);
+        }}
         onBusyChange={setFormBusy}
         onSaved={() => refreshSaved("review-charges")}
       />
@@ -831,7 +957,11 @@ export function BookingWorkflowDialog({
         footer={
           <>
             {previousButton}
-            <Button ref={confirmationButtonRef} disabled={busy || blockers.length > 0} onClick={() => setConfirmationOpen(true)}>
+            <Button
+              ref={confirmationButtonRef}
+              disabled={busy || blockers.length > 0}
+              onClick={() => setConfirmationOpen(true)}
+            >
               Finalize Charges &amp; Mark Returned
             </Button>
           </>
@@ -839,9 +969,18 @@ export function BookingWorkflowDialog({
       >
         {chargeSummary}
         <Requirements items={visibleBlockers} />
-        {!booking.returnChargesFinalizedAt ? <Button variant="outline" disabled={busy} onClick={() => { setEditingCharge(undefined); setChargeEntryOpen(true); }}>
-          Add Charges
-        </Button> : null}
+        {!booking.returnChargesFinalizedAt ? (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              setEditingCharge(undefined);
+              setChargeEntryOpen(true);
+            }}
+          >
+            Add Charges
+          </Button>
+        ) : null}
       </WorkflowPanel>
     );
   } else {
@@ -870,7 +1009,13 @@ export function BookingWorkflowDialog({
           </>
         }
       >
-        <div className={currentAction === "start-rental" ? "sr-only" : "flex flex-wrap items-center justify-between gap-2"}>
+        <div
+          className={
+            currentAction === "start-rental"
+              ? "sr-only"
+              : "flex flex-wrap items-center justify-between gap-2"
+          }
+        >
           <h2
             data-workflow-heading
             tabIndex={-1}
@@ -878,8 +1023,14 @@ export function BookingWorkflowDialog({
           >
             {bookingActionLabels[currentAction]}
           </h2>
-          {currentAction === "complete" && booking.statusKey === "returned" && booking.readiness && customerSettlementPending(booking) ? (
-            <Badge role="status" className="ml-auto border-warning-border bg-warning-surface text-warning">
+          {currentAction === "complete" &&
+          booking.statusKey === "returned" &&
+          booking.readiness &&
+          customerSettlementPending(booking) ? (
+            <Badge
+              role="status"
+              className="ml-auto border-warning-border bg-warning-surface text-warning"
+            >
               Awaiting settlement
             </Badge>
           ) : null}
@@ -891,10 +1042,19 @@ export function BookingWorkflowDialog({
               : "Review this rental before confirming release."}
           </p>
         ) : null}
-        <BookingContext booking={booking} columns={currentAction === "start-rental" ? 3 : 2} onChangeDriver={!busy ? () => setCurrentAction("reassign-driver") : undefined} />
+        <BookingContext
+          booking={booking}
+          columns={currentAction === "start-rental" ? 3 : 2}
+          onChangeDriver={
+            !busy ? () => setCurrentAction("reassign-driver") : undefined
+          }
+        />
         <Requirements items={visibleBlockers} />
         {confirmation ? <CustomerBalance booking={booking} /> : null}
-        {(blockers.length > 0 || refreshError) && confirmation && currentAction !== "complete" && currentAction !== "start-rental" ? (
+        {(blockers.length > 0 || refreshError) &&
+        confirmation &&
+        currentAction !== "complete" &&
+        currentAction !== "start-rental" ? (
           <Button
             variant="outline"
             disabled={busy}
@@ -909,31 +1069,85 @@ export function BookingWorkflowDialog({
 
   let reviewContent: ReactNode;
   if (reviewAction) {
-    const reviewLabel = steps.find((step) => step.key === reviewAction)?.label ?? "Booking";
+    const reviewLabel =
+      steps.find((step) => step.key === reviewAction)?.label ?? "Booking";
     let savedDetails: ReactNode;
     if (reviewAction === "outgoing" || reviewAction === "incoming") {
-      savedDetails = <BookingStageContent stage={reviewAction} booking={booking} />;
+      savedDetails = (
+        <BookingStageContent stage={reviewAction} booking={booking} />
+      );
     } else if (reviewAction === "view-setup") {
-      savedDetails = <><BookingStageContent stage="device-setup" booking={booking} /><BookingStageContent stage="calibration" booking={booking} /></>;
+      savedDetails = (
+        <>
+          <BookingStageContent stage="device-setup" booking={booking} />
+          <BookingStageContent stage="calibration" booking={booking} />
+        </>
+      );
     } else if (reviewAction === "review-charges") {
       savedDetails = <BookingStageContent stage="charges" booking={booking} />;
     } else if (reviewAction === "review-late-charge") {
       savedDetails = <LateReturnSummary booking={booking} />;
     } else if (reviewAction === "receive-vehicle") {
-      savedDetails = <dl className="grid gap-3 text-xs sm:grid-cols-2">
-        <div><dt className="text-muted-foreground">Scheduled return</dt><dd className="mt-1 font-semibold text-foreground">{formatReturnDateTime(booking.rentalEndAt)}</dd></div>
-        <div><dt className="text-muted-foreground">Date and time received</dt><dd className="mt-1 font-semibold text-foreground">{formatReturnDateTime(booking.lateReturn?.vehicleReceivedAt)}</dd></div>
-      </dl>;
+      savedDetails = (
+        <dl className="grid gap-3 text-xs sm:grid-cols-2">
+          <div>
+            <dt className="text-muted-foreground">Scheduled return</dt>
+            <dd className="mt-1 font-semibold text-foreground">
+              {formatReturnDateTime(booking.rentalEndAt)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Date and time received</dt>
+            <dd className="mt-1 font-semibold text-foreground">
+              {formatReturnDateTime(booking.lateReturn?.vehicleReceivedAt)}
+            </dd>
+          </div>
+        </dl>
+      );
     } else {
-      const savedTime = reviewAction === "complete" ? booking.completedAt
-          : reviewAction === "assign-driver" ? booking.driverAssignedAt
+      const savedTime =
+        reviewAction === "complete"
+          ? booking.completedAt
+          : reviewAction === "assign-driver"
+            ? booking.driverAssignedAt
             : booking.telematicsHandover?.setup?.releasedAt;
-      savedDetails = <><BookingContext booking={booking} onChangeDriver={!busy ? () => setCurrentAction("reassign-driver") : undefined} />{savedTime ? <p className="text-xs text-muted-foreground">{formatReturnDateTime(savedTime)}</p> : null}</>;
+      savedDetails = (
+        <>
+          <BookingContext
+            booking={booking}
+            onChangeDriver={
+              !busy ? () => setCurrentAction("reassign-driver") : undefined
+            }
+          />
+          {savedTime ? (
+            <p className="text-xs text-muted-foreground">
+              {formatReturnDateTime(savedTime)}
+            </p>
+          ) : null}
+        </>
+      );
     }
-    reviewContent = reviewingDriver ? driverContent : <WorkflowPanel footer={<>{previousButton}{returnButton}</>}>
-      <h2 data-workflow-heading tabIndex={-1} className="text-sm font-semibold text-foreground">{reviewLabel}</h2>
-      {savedDetails}
-    </WorkflowPanel>;
+    reviewContent = reviewingDriver ? (
+      driverContent
+    ) : (
+      <WorkflowPanel
+        footer={
+          <>
+            {previousButton}
+            {returnButton}
+          </>
+        }
+      >
+        <h2
+          data-workflow-heading
+          tabIndex={-1}
+          className="text-sm font-semibold text-foreground"
+        >
+          {reviewLabel}
+        </h2>
+        {savedDetails}
+      </WorkflowPanel>
+    );
   }
 
   return (
@@ -946,17 +1160,20 @@ export function BookingWorkflowDialog({
       <FormDialogContent
         ref={contentRef}
         width={
-          reviewAction === "outgoing" || reviewAction === "incoming" ? "wide"
-            : reviewingDriver ? "compact"
-            : reviewAction ? "default"
-            : savedAction ||
-          !currentAction ||
-          ["assign-driver", "reassign-driver"].includes(currentAction)
-            ? "compact"
-            : ["outgoing", "incoming"].includes(currentAction) &&
-                blockers.length === 0
-              ? "wide"
-              : "default"
+          reviewAction === "outgoing" || reviewAction === "incoming"
+            ? "wide"
+            : reviewingDriver
+              ? "compact"
+              : reviewAction
+                ? "default"
+                : savedAction ||
+                    !currentAction ||
+                    ["assign-driver", "reassign-driver"].includes(currentAction)
+                  ? "compact"
+                  : ["outgoing", "incoming"].includes(currentAction) &&
+                      blockers.length === 0
+                    ? "wide"
+                    : "default"
         }
         onEscapeKeyDown={(event) => {
           if (busy || confirmationOpen) event.preventDefault();
@@ -972,7 +1189,11 @@ export function BookingWorkflowDialog({
           closeDisabled={busy}
           closeLabel="Close booking workflow"
           className="py-3"
-          endContent={<span className="text-sm font-semibold text-foreground">{booking.bookingCode}</span>}
+          endContent={
+            <span className="text-sm font-semibold text-foreground">
+              {booking.bookingCode}
+            </span>
+          }
         />
         <BookingWorkflowProgress
           booking={booking}
@@ -999,20 +1220,44 @@ export function BookingWorkflowDialog({
               : "Booking updates could not be loaded. Refresh to check the latest state."}
           </p>
         ) : null}
-        <div data-workflow-current hidden={Boolean(reviewAction)} className={reviewAction ? "hidden" : "flex min-h-0 flex-auto flex-col"}>
+        <div
+          data-workflow-current
+          hidden={Boolean(reviewAction)}
+          className={
+            reviewAction ? "hidden" : "flex min-h-0 flex-auto flex-col"
+          }
+        >
           {content}
         </div>
-        {reviewAction ? <div data-workflow-review className="flex min-h-0 flex-auto flex-col">{reviewContent}</div> : null}
+        {reviewAction ? (
+          <div data-workflow-review className="flex min-h-0 flex-auto flex-col">
+            {reviewContent}
+          </div>
+        ) : null}
       </FormDialogContent>
-      <AlertDialog open={Boolean(deletingCharge)} onOpenChange={(open) => { if (!open && !busy) setDeletingCharge(undefined); }}>
+      <AlertDialog
+        open={Boolean(deletingCharge)}
+        onOpenChange={(open) => {
+          if (!open && !busy) setDeletingCharge(undefined);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete return charge?</AlertDialogTitle>
-            <AlertDialogDescription>Remove {deletingCharge?.typeLabel} ({money(deletingCharge?.amount ?? 0)}) from this booking?</AlertDialogDescription>
+            <AlertDialogDescription>
+              Remove {deletingCharge?.typeLabel} (
+              {money(deletingCharge?.amount ?? 0)}) from this booking?
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-            <Button variant="destructive" disabled={busy} onClick={() => void deleteCharge()}>{isActing ? "Deleting..." : "Delete Charge"}</Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              onClick={() => void deleteCharge()}
+            >
+              {isActing ? "Deleting..." : "Delete Charge"}
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -1039,12 +1284,22 @@ export function BookingWorkflowDialog({
           </AlertDialogHeader>
           <Requirements items={visibleBlockers} />
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>Back to Review</AlertDialogCancel>
+            <AlertDialogCancel disabled={busy}>
+              Back to Review
+            </AlertDialogCancel>
             <AlertDialogAction
-              disabled={busy || blockers.length > 0 || (currentAction === "start-rental" && refreshError)}
+              disabled={
+                busy ||
+                blockers.length > 0 ||
+                (currentAction === "start-rental" && refreshError)
+              }
               onClick={(event) => {
                 event.preventDefault();
-                if (confirmation) void run(() => confirmation.operation(booking), confirmation.success);
+                if (confirmation)
+                  void run(
+                    () => confirmation.operation(booking),
+                    confirmation.success,
+                  );
               }}
             >
               {isActing ? "Saving..." : confirmation?.confirmLabel}

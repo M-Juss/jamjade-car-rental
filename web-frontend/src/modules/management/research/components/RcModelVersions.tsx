@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, RefreshCcw, BrainCircuit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog } from '@/components/ui/dialog';
 import { FormDialogContent, FormDialogHeader, FormDialogFooter } from '@/components/common/forms/FormDialogLayout';
@@ -16,7 +15,7 @@ import { TablePagination } from '@/components/common/tables/TablePagination';
 import { ManagementTable as Table, ManagementTableCell as TableCell, TableCard } from '@/components/common/tables/ManagementTable';
 import { Table as ScoreTable, TableCell as ScoreCell, TableBody, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { getRcModels, getRcTrainingSources, getRcTrainingRecordings, trainRcModel, activateRcModel, type RcModelLibrary, type RcModelVersion, type RcTrainingSource } from '@/services/research/model-training.service';
+import { getRcModels, getRcModelEntries, getRcTrainingSources, getRcTrainingRecordings, trainRcModel, activateRcModel, type RcModelLibrary, type RcModelVersion, type RcTrainingSource } from '@/services/research/model-training.service';
 import { trainRcModelSchema, type TrainRcModelValues } from '@/validations/research/model-training';
 import { ApiError } from '@/services/http';
 import { appToast } from '@/lib/toast';
@@ -34,6 +33,7 @@ export function RcModelVersions() {
   const pending = library?.versions.some(v => v.state === 'queued' || v.state === 'running');
   useEffect(() => { if (!pending) return; const timer = setInterval(() => void load(), 3000); return () => clearInterval(timer); }, [load, pending]);
   if (!library || error) return <ResearchState loading={!error} error={error} subject="models" onRetry={() => void load()} />;
+  const entries = getRcModelEntries(library);
   const activate = async () => {
     if (!target) return; setBusy(true);
     try { await activateRcModel(target === 'baseline' ? null : target.id, library.active.revision); setTarget(null); await load(); appToast.success('Model activated for future sessions.'); }
@@ -41,21 +41,20 @@ export function RcModelVersions() {
     finally { setBusy(false); }
   };
   return <div className="space-y-4">
-    <Card><CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3"><div className="space-y-1"><CardTitle>RC models</CardTitle><p className="text-sm text-muted-foreground">Active: {library.active.name}</p></div>
-      <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => void load()} aria-label="Refresh models"><RefreshCcw /></Button>
-      {library.active.version_id && <Button variant="outline" onClick={() => setTarget('baseline')}>Restore baseline</Button>}
-      <Button disabled={pending || !library.training_available} onClick={() => setOpen(true)}><Plus />Train new version</Button></div></CardHeader>
-      {!library.training_available && <CardContent><p role="status" className="text-sm text-muted-foreground">Training is unavailable on this server.</p></CardContent>}
-    </Card>
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <Button variant="outline" size="sm" onClick={() => void load()} aria-label="Refresh models"><RefreshCcw /></Button>
+      <Button disabled={pending || !library.training_available} onClick={() => setOpen(true)}><Plus />Train new version</Button>
+    </div>
+    {!library.training_available && <p role="status" className="text-sm text-muted-foreground">Training is unavailable on this server.</p>}
     <TableCard><Table><TableHeader><TableRow><TableHead>Version</TableHead><TableHead>Status</TableHead><TableHead>Validation F1</TableHead><TableHead>Created</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-      <TableBody>{library.versions.length ? library.versions.map(v => <TableRow key={v.id}>
-        <TableCell data-label="Version"><div className="font-medium">{v.name}</div><div className="text-xs text-muted-foreground">{v.recording_count} recordings</div>{Boolean(v.training_source?.inherited_recording_count) && <p className="text-xs text-muted-foreground">From {v.training_source?.model_name} · {v.training_source?.additional_recording_count} added</p>}{v.error && <p role="alert" className="text-sm text-destructive">{v.error}</p>}</TableCell>
-        <TableCell data-label="Status"><Badge variant="outline">{library.active.version_id === v.id ? 'Active' : humanize(v.state)}</Badge></TableCell>
-        <TableCell data-label="Validation F1">{v.metrics ? percent(v.metrics.validation.macro_f1_fixed_seven_classes) : '—'}</TableCell>
-        <TableCell data-label="Created">{formatReturnDateTime(v.created_at)}</TableCell>
-        <TableCell data-label="Actions"><div className="flex flex-wrap justify-end gap-2"><Button size="sm" variant="outline" disabled={!v.metrics} onClick={() => setDetail(v)}>Results</Button>
-          <Button size="sm" disabled={v.state !== 'ready' || library.active.version_id === v.id} onClick={() => setTarget(v)}>Activate</Button></div></TableCell>
-      </TableRow>) : <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">No trained versions yet.</TableCell></TableRow>}</TableBody>
+      <TableBody>{entries.map(entry => <TableRow key={entry.id}>
+        <TableCell data-label="Version"><div className="font-medium">{entry.name}</div>{entry.recording_count !== null && <div className="text-xs text-muted-foreground">{entry.recording_count} recordings</div>}{Boolean(entry.version?.training_source?.inherited_recording_count) && <p className="text-xs text-muted-foreground">From {entry.version?.training_source?.model_name} · {entry.version?.training_source?.additional_recording_count} added</p>}{entry.version?.error && <p role="alert" className="text-sm text-destructive">{entry.version.error}</p>}</TableCell>
+        <TableCell data-label="Status"><Badge variant="outline">{entry.activated ? 'Activated' : entry.version ? humanize(entry.version.state) : 'Ready'}</Badge></TableCell>
+        <TableCell data-label="Validation F1">{entry.version?.metrics ? percent(entry.version.metrics.validation.macro_f1_fixed_seven_classes) : '—'}</TableCell>
+        <TableCell data-label="Created">{entry.version ? formatReturnDateTime(entry.version.created_at) : '—'}</TableCell>
+        <TableCell data-label="Actions"><div className="flex flex-wrap justify-end gap-2">{entry.version && <Button size="sm" variant="outline" disabled={!entry.version.metrics} onClick={() => setDetail(entry.version)}>Results</Button>}
+          <Button size="sm" disabled={entry.activated || Boolean(entry.version && entry.version.state !== 'ready')} onClick={() => setTarget(entry.version ?? 'baseline')}>Activate</Button></div></TableCell>
+      </TableRow>)}</TableBody>
     </Table></TableCard>
     <TrainRcModelDialog open={open} onOpenChange={setOpen} onSaved={load} />
     <AlertDialog open={Boolean(target)} onOpenChange={v => { if (!v && !busy) setTarget(null); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{target === 'baseline' ? 'Restore RC baseline?' : `Activate ${target?.name ?? 'model'}?`}</AlertDialogTitle>

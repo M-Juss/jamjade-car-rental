@@ -17,11 +17,11 @@ function load(path, dependencies) {
   return exports;
 }
 const registry = load('./module-registry.ts', {});
-const visible = (portal, permissions) => Array.from(registry.managementModulesForPortal(portal, new Set(permissions)), module => module.id);
+const visible = (portal, permissions, roles = portal === 'staff' ? ['staff'] : ['owner']) => Array.from(registry.managementModulesForPortal(portal, new Set(permissions), roles), module => module.id);
 
 test('technical Admin sees monitoring and research without business modules', () => {
-  assert.deepEqual(visible('admin', ['view dashboard', 'view fleet tracker', 'view driving analysis', 'manage geofences', 'view research', 'view activity log']),
-    ['errors', 'dashboard', 'geofences', 'fleetTracker', 'drivingAnalysis', 'research', 'modelExplorer', 'driveMonitoring']);
+  assert.deepEqual(visible('admin', ['view dashboard', 'view fleet tracker', 'view driving analysis', 'manage geofences', 'view research', 'view activity log'], ['admin']),
+    ['errors', 'geofences', 'fleetTracker', 'drivingAnalysis', 'research', 'modelExplorer', 'driveMonitoring']);
 });
 
 test('Owner sees business controls without inheriting research from the admin route', () => {
@@ -43,7 +43,19 @@ test('Owner-only accounts and technical Admins use the shared portal while Staff
     '@/services/http': {}, '@/modules/management/shell/config/module-registry': registry,
   });
   assert.equal(auth.getDashboardPathForUser({ roles: ['owner'], permissions: ['view dashboard'] }), '/admin');
-  assert.equal(auth.getDashboardPathForUser({ roles: ['admin'], permissions: ['view dashboard'] }), '/admin');
+  assert.equal(auth.getDashboardPathForUser({ roles: ['admin'], permissions: ['view dashboard', 'view fleet tracker'] }), '/admin/fleet');
   assert.equal(auth.getDashboardPathForUser({ roles: ['staff'], permissions: ['view dashboard'] }), '/staff');
   assert.equal(auth.getDashboardPathForUser({ roles: ['customer'], permissions: [] }), '/login');
+});
+
+
+test('technical Admin landing avoids the dashboard even with stale grants and uses an authorized fallback', () => {
+  const auth = load('../../../../services/auth/auth.service.ts', {
+    '@/services/http': {}, '@/modules/management/shell/config/module-registry': registry,
+  });
+  assert.equal(auth.getDashboardPathForUser({ roles: ['admin'], permissions: ['view dashboard', 'view research'] }), '/admin/research');
+  assert.equal(auth.getDashboardPathForUser({ roles: ['admin'], permissions: ['view dashboard'] }), '/login');
+  assert.equal(auth.getDashboardPathForUser({ roles: ['owner', 'admin'], permissions: ['view dashboard'] }), '/admin');
+  assert.ok(!visible('admin', ['view dashboard'], ['admin']).includes('dashboard'));
+  assert.ok(visible('admin', ['view dashboard'], ['owner', 'admin']).includes('dashboard'));
 });

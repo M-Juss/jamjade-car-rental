@@ -10,6 +10,7 @@ use App\Http\Resources\RcModelVersionResource;
 use App\Http\Resources\RcNativeRecordingResource;
 use App\Models\RcModelVersion;
 use App\Models\RcMountVersion;
+use App\Services\RcBaselineTrainingService;
 use App\Services\RcModelDatasetService;
 use App\Services\RcModelRegistry;
 use App\Services\RcModelTrainingService;
@@ -27,12 +28,15 @@ class RcModelTrainingController extends Controller
         abort_unless(app(RcResearchAccessService::class)->enabled(), 403, 'RC research is unavailable.');
     }
 
-    public function index(Request $request, RcModelRegistry $registry, RcModelTrainingService $training)
+    public function index(Request $request, RcModelRegistry $registry, RcModelTrainingService $training, RcBaselineTrainingService $baseline)
     {
         $this->enabled();
 
-        return $this->success('RC model versions fetched.', ['active' => $registry->state(), 'training_available' => $training->available(),
-            'versions' => RcModelVersionResource::collection(RcModelVersion::where('user_id', $request->user()->id)->latest()->limit(100)->get())])->header('Cache-Control', 'private, no-store');
+        $versions = RcModelVersion::where('user_id', $request->user()->id)->latest()->limit(100)->get()
+            ->reject(fn ($model) => isset($model->training_basis['experiment']))->values();
+
+        return $this->success('RC model versions fetched.', ['active' => $registry->state(), 'baseline' => $baseline->modelSummary(),
+            'training_available' => $training->available(), 'versions' => RcModelVersionResource::collection($versions)])->header('Cache-Control', 'private, no-store');
     }
 
     public function sources(Request $request, RcModelTrainingSourceService $sources)

@@ -14,6 +14,21 @@ class RcBaselineTrainingService
 
     public function __construct(private readonly RcPilotDatasetExportService $export, private readonly DriveMonitoringFeatureService $features) {}
 
+    /** Safe library metadata; do not load original sensor samples or model weights. */
+    public function modelSummary(): array
+    {
+        $recordingCount = null;
+        try {
+            $partitions = $this->export->frozenSelectionInventory(self::SNAPSHOT, self::SNAPSHOT_SHA256);
+            $recordingCount = count(array_filter($partitions, fn ($entry) => $entry['partition'] === 'development'));
+        } catch (\Throwable) {
+            // Missing private training metadata does not hide the installed baseline.
+        }
+
+        return ['id' => 'baseline', 'name' => 'RC baseline', 'recording_count' => $recordingCount,
+            'model_sha256' => RcDemoInferenceService::MODEL_SHA256];
+    }
+
     public function inventory(): array
     {
         if ($this->inventory !== null) {

@@ -170,9 +170,15 @@ export function managementModuleForPath(pathname: string, portal: ManagementPort
   });
 }
 
-export function managementModulesForPortal(portal: ManagementPortal, permissions: ReadonlySet<string> | null) {
+export function managementModulesForPortal(
+  portal: ManagementPortal,
+  permissions: ReadonlySet<string> | null,
+  roles: readonly string[],
+) {
+  const isTechnicalAdmin = roles.includes("admin") && !roles.includes("owner");
   return managementModules.filter((module) => {
     if ((portal === "staff" && module.adminOnly) || !module.permission) return false;
+    if (isTechnicalAdmin && module.id === "dashboard") return false;
 
     return permissions?.has(module.permission) ?? false;
   });

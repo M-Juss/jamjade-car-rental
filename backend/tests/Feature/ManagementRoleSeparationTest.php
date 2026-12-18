@@ -34,7 +34,7 @@ it('allows an Owner-only account to log in and retain business access without Ad
         ->assertJsonPath('data.user.roles', ['owner']);
     $this->getJson('/admin/bookings')->assertOk();
     $this->getJson('/admin/personnel')->assertOk();
-    $this->getJson('/admin/technical-dashboard')->assertForbidden();
+    $this->getJson('/admin/technical-dashboard')->assertNotFound();
     $this->getJson('/admin/rc-research/native-recordings')->assertForbidden();
 });
 
@@ -47,8 +47,7 @@ it('denies obsolete direct business grants to a technical Admin', function (stri
 
 it('keeps technical views available without exposing financial or document access', function () {
     $admin = managementRoleUser('admin');
-    $this->actingAs($admin)->getJson('/admin/technical-dashboard')->assertOk()
-        ->assertJsonPath('data.recordings', 0)->assertJsonMissingPath('data.summary.monthRevenue');
+    $this->actingAs($admin)->getJson('/admin/technical-dashboard')->assertNotFound();
     $this->getJson('/admin/geofences')->assertOk();
     $this->getJson('/admin/fleet-tracker')->assertOk();
     $this->getJson('/admin/driving-analysis')->assertOk();
@@ -64,7 +63,7 @@ it('uses Owner precedence for any retained mixed Owner Admin membership', functi
     $owner->assignRole('admin');
     expect($owner->can('manage bookings'))->toBeTrue()->and($owner->can('view research'))->toBeFalse();
     $this->actingAs($owner)->getJson('/admin/me')->assertOk();
-    $this->getJson('/admin/technical-dashboard')->assertForbidden();
+    $this->getJson('/admin/technical-dashboard')->assertNotFound();
 });
 
 it('lets Staff read only the Driver directory and denies account mutations', function () {
@@ -146,7 +145,7 @@ it('returns only driving-analysis fields to the technical Admin', function () {
     $this->getJson('/admin/bookings/'.$booking->id)->assertForbidden();
 });
 
-it('keeps technical activity and upload counts account-bound and excludes business activity', function () {
+it('keeps technical activity account-bound and excludes business activity', function () {
     $admin = managementRoleUser('admin');
     $other = managementRoleUser('admin');
     foreach ([$admin, $other] as $actor) {
@@ -159,7 +158,7 @@ it('keeps technical activity and upload counts account-bound and excludes busine
         activity()->causedBy($actor)->event('mobile_rc_research_login')->log('Synthetic research sign-in.');
         activity()->causedBy($actor)->event('vehicle_created')->log('Private business details.');
     }
-    $this->actingAs($admin)->getJson('/admin/technical-dashboard')->assertOk()->assertJsonPath('data.recordings', 1);
+    $this->actingAs($admin);
     $response = $this->getJson('/admin/errors')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.total', 2);
     expect(collect($response->json('data'))->pluck('performedBy')->unique()->all())->toBe([$admin->name]);
     expect($response->getContent())->not->toContain('Private business details', 'manifest_path', $other->name);
@@ -202,4 +201,16 @@ it('migrates existing memberships and can restore the saved permission snapshot'
     expect($owner->fresh()->hasRole('admin'))->toBeTrue()
         ->and(Role::findByName('admin')->permissions->pluck('name')->all())->toBe(['manage bookings']);
     $migration->up();
+});
+
+it('removes dashboard permission from technical Admins even when old role and direct grants remain', function () {
+    $admin = managementRoleUser('admin');
+    $admin->givePermissionTo('view dashboard');
+    Role::findByName('admin')->givePermissionTo('view dashboard');
+
+    expect($admin->can('view dashboard'))->toBeFalse();
+    $response = $this->actingAs($admin)->getJson('/admin/me')->assertOk();
+    expect($response->json('data.user.permissions'))->not->toContain('view dashboard');
+    $this->getJson('/admin/dashboard?start=2026-11-01&end=2026-11-30')->assertForbidden();
+    $this->getJson('/admin/technical-dashboard')->assertNotFound();
 });

@@ -95,13 +95,55 @@ This guide defines the implemented Staff/Driver separation and Personnel. Owner,
 
 Accounts remain in `users`, with role membership in the existing Spatie tables. Staff and Driver are fixed, separate roles; neither role name nor its module permissions can be edited through Personnel. Customers continue using their existing mobile workflows.
 
+## Technical Admin dashboard removal — 2026-12-18
+
+The technical Admin dashboard is removed. Admin sign-in and access to the shared
+`/admin` root now lead to `/admin/fleet` (Fleet Monitoring). If that permission is
+unavailable, the existing module registry chooses another authorized module;
+accounts with no authorized module return to sign-in rather than looping through
+the removed dashboard. Owner precedence remains intact for retained mixed
+Owner/Admin membership. Owner and Staff keep their existing dashboards.
+
+The sidebar and route guard both reuse `managementModulesForPortal` with the
+current role list, excluding Dashboard for technical Admins even when an older
+permission response still contains `view dashboard`. `getDashboardPathForUser`
+selects the same role-aware landing route for sign-in and cross-portal redirects.
+The `/admin` page composes only the existing business dashboard, which the guard
+allows for Owners and denies for technical Admins.
+
+Laravel's `management_permissions.php` ceiling excludes `view dashboard` for Admin.
+`ManagementAccess` therefore denies stale role/direct grants and omits the ability
+from the effective authenticated-user permissions. The unused
+`/admin/technical-dashboard` endpoint, controller, web component and dedicated
+service were removed. The retired endpoint returns 404; the business dashboard
+endpoint remains Owner/Staff-only. No research records, counts in other modules,
+personnel data or ordinary mobile contracts were removed. No database migration,
+new dependency or phone rebuild is required; deploy backend configuration/routes
+and the rebuilt web application together, clearing the existing deployment caches.
+
+Sources: `backend/config/management_permissions.php`, `backend/routes/web.php`,
+`ManagementRoleSeparationTest`, web `module-registry.ts`, `auth.service.ts`,
+`ManagementSidebarNav`, `ManagementAccessGuard`, and `src/app/admin/page.tsx`.
+The implementation reuses the existing sidebar/module registry, permission-filtered
+access guard and landing helper; no new visual or navigation pattern was added.
+
+Verification: the complete backend suite passed 1,816 tests / 14,422 assertions;
+22 focused backend tests / 135 assertions and five navigation/auth regression
+tests also passed. Web lint completed with one existing unused `FileCheck` warning
+in Verification; TypeScript and the production build passed. Scoped PHP formatting
+and `git diff --check` passed. Full Pint still flags the pre-existing
+`2026_11_11_210000_add_owner_and_admin_invitations.php` style issue. Tests cover
+retired endpoint reads, stale role/direct grants, effective permissions, login and
+fallback navigation, Owner precedence and preserved Owner/Staff dashboards.
+Interactive browser acceptance and hosted deployment have not been performed.
+
 ## Owner, technical Admin and Staff separation — 2026-11-23
 
 `config/management_permissions.php` defines fixed role permission ceilings. Owner has business authority; Admin has research and monitoring authority; Staff has rental operations plus explicitly permitted Owner-verified financial edits. `ManagementAccess` runs before the Spatie permission check so stale or direct grants cannot bypass a role boundary. `UserResource.permissions` returns only effective permissions. Existing cookie/CSRF web authentication and Customer/Driver bearer-token contracts remain separate.
 
 | Area | Owner | Technical Admin | Staff |
 | --- | --- | --- | --- |
-| Dashboard | Business and financial overview | Research-upload and monitoring counts | Daily rental operations, without aggregate revenue/balances |
+| Dashboard | Business and financial overview | Removed; opens Fleet Monitoring | Daily rental operations, without aggregate revenue/balances |
 | Bookings / History / document verification | Business management | Denied | Operational actions; established state locks remain |
 | Vehicles | Create, edit, delete, catalogs and condition | Denied | Edit existing vehicles/condition; rate changes require Owner code; cannot create/delete/configure |
 | Maintenance | Plans, scheduling and work records | Denied | Schedule and update work records; cannot change plan definitions |
@@ -113,7 +155,7 @@ Accounts remain in `users`, with role membership in the existing Spatie tables. 
 | Data Collection / Model Explorer | Denied | Shared web recording review; account-bound mobile collection and owned model versions | Denied |
 | Activity Log | Business actions and Owner-verification audit | Own research upload/sign-in records | Denied |
 
-The Drive Monitoring research route retains its existing restricted API and remains hidden from the sidebar. Technical views do not imply service uptime checks, model training, or validated physical sensor behavior. Driving Analysis uses a dedicated limited booking Resource and read endpoint; financial totals, documents, internal notes, inspections, customer email and phone are absent. Fleet troubleshooting also excludes emergency contacts and operator contact details for technical Admins.
+The Drive Monitoring research route retains its existing restricted API and remains hidden from the sidebar. Technical views do not imply service uptime checks, model training, or validated physical sensor behavior. Driving Analysis uses a dedicated limited booking Resource and read endpoint; financial totals, documents, internal notes, inspections, customer email and phone are absent. Fleet Monitoring is the exception: every role with `view fleet tracker`, including technical Admins, sees the operator's email and phone and the booking customer's emergency contacts on the rental detail card so they can reach the renter during a monitoring incident (changed 2026-12-18; source `FleetRentalResource`).
 
 The migration `2026_11_23_000001_separate_management_role_permissions.php` snapshots previous role permission names and Owner+Admin membership rows, synchronizes the three fixed roles, and removes Admin membership from existing Owners. It does not move or delete research recordings or other account data. Historical research remains owned by its original account; it is not automatically shared with another Admin. Rollback restores the captured permissions/memberships. New seeded Owners have Owner membership only. Owner precedence also prevents accidental retained dual membership from exposing research through the web portal.
 

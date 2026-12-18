@@ -10,6 +10,14 @@ The [roadmap](project-status-and-roadmap.md) owns project status. The
 [central telematics guide](telematics-master-plan.md) owns detailed RC workflows,
 processing methods, contracts, experiments, evidence, and the AI delivery plan.
 
+2026-12-18 retirement and model-library presentation: the Froude candidate and
+Avanza override are retired locally and on the hosted demo; all ten vehicles in
+each environment resolve to the original RC baseline. The Models table now includes
+a shared baseline descriptor and derives its Activated state from the registry,
+without a separate active-model card. The descriptor reads bounded frozen metadata,
+not sensor samples or forest weights; experimental versions are excluded from the
+shared activation list. See the [table contract](telematics-master-plan.md#original-rc-baseline-in-the-models-table--2026-12-18).
+
 2026-12-16 experiment: the backend-only `motion-scale-86-v1` recipe derives
 scaled prepared samples from the frozen RC development snapshot and trains a
 separate forest. Unscaled grouped validation and an unscaled comparator are saved
@@ -134,7 +142,7 @@ for runtime behavior, source paths and verification limits.
 | --- | --- | --- |
 | Laravel backend | Routes/middleware and authorization control entry; Form Requests validate input; services own domain workflows; Eloquent handles persistence; API Resources shape model responses. | [Routes](../backend/routes), [requests](../backend/app/Http/Requests), [services](../backend/app/Services), [resources](../backend/app/Http/Resources) |
 | Web frontend | Next.js App Router composes management modules. Forms and Zod schemas provide client feedback; domain services use the shared HTTP client for Laravel requests. | [App routes](../web-frontend/src/app), [modules](../web-frontend/src/modules), [forms](../web-frontend/src/forms), [services](../web-frontend/src/services) |
-| Management dashboard | Calendar-centered Next.js module reads the shared Laravel dashboard response. `ReportService` owns calendar/receipt metrics; `DashboardOverviewService` supplies permission-scoped daily operations, balances and fleet/maintenance summaries. | [Dashboard implementation and checks](web-ui-refinement.md#calendar-centered-dashboard--2026-11-11) |
+| Management dashboard | Owner/Staff-only calendar-centered Next.js module reads the shared Laravel dashboard response. Technical Admins land on Fleet Monitoring; their dashboard page/API is retired. `ReportService` owns calendar/receipt metrics; `DashboardOverviewService` supplies permission-scoped daily operations, balances and fleet/maintenance summaries. | [Dashboard implementation and checks](web-ui-refinement.md#calendar-centered-dashboard--2026-11-11) |
 | Management report exports | `ReportAnalyticsService` owns scoped aggregates and record queries. `ReportCsvExportService` streams one sectioned CSV for all permitted report tabs, with summaries, chart data and all matching records. Next.js requests the selected period/filters through its report service. | [Combined CSV](web-ui-refinement.md#combined-report-csv--2026-11-25) |
 | Shared website date controls | `DatePicker` composes the shared Calendar, Popover and form controls. It preserves date-only/Manila datetime values and passes validation and request handling to the existing forms/services. | [Implementation and verification](web-ui-refinement.md#shared-date-pickers--2026-12-07) |
 | Mobile frontend | Expo Router composes shared screens; Android is maintained and iOS foundation code is experimental. Domain services isolate API calls/device behavior; the secure-storage abstraction persists authentication tokens. | [Routes](../mobile-frontend/app), [services](../mobile-frontend/services), [token storage](../mobile-frontend/services/http/auth-storage.ts) |
@@ -484,3 +492,32 @@ without RC inference, and the existing RC training freezer rejects this preset.
 No noise injection, new sensor library or motorcycle trainer is introduced.
 See the [central contract](telematics-master-plan.md#independent-motorcycle-admin-collection--2026-12-14)
 for lifecycle, rollout, verification and physical-acceptance limits.
+
+
+## Source cleanup audit — 2026-12-18
+
+A conservative repository-wide audit checked tracked frontend imports, platform
+variants, route/config/script/test entry points, backend class references and asset
+references before deleting anything. No additional unreachable application files
+were confirmed. A mobile research fixture remains because contract tests use it;
+inspection SVGs with generated filenames and saved thesis diagrams also remain.
+Framework-discovered migrations, native project/generated directories, Laravel
+runtime placeholders, uploads/private storage and historical model readers/artifacts
+were retained. No runtime feature, dependency, API contract or stored data changed.
+
+The cleanup removed 17 empty source folders left by previews, old video-auditing
+paths and unused form/store placeholders; guarded `rmdir` calls skipped symlinks
+or nonempty directories. Empty folders are not Git entries, so these changes clean
+the current workspace without adding placeholder files. The unused `FileCheck`
+import in `VerificationModule.tsx` and the stock
+`backend/tests/Unit/ExampleTest.php` tautology were removed. The backend root HTTP
+smoke test and all meaningful feature/unit tests remain. Existing in-progress
+changes were preserved. The local cleanup audit artifact contains the exact path
+manifest and reference-scan outputs; static reachability is not proof that every
+export or dynamic path is used, so ambiguous files were retained.
+
+Verification: the full backend suite passed 1,817 tests / 14,433 assertions (one
+fewer test solely from removing the tautology). Web and mobile lint and TypeScript
+passed; the web unused-import warning is resolved. The Next.js production build,
+cleanup-manifest checks and `git diff --check` passed. No new tests, dependencies,
+phone build or server deployment were needed for these nonfunctional removals.

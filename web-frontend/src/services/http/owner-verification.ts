@@ -7,14 +7,32 @@ export class OwnerVerificationWait extends Error {
 }
 
 export type OwnerVerificationRequest = {
-  send: (id?: string) => Promise<{ verificationId?: string; resendAvailableAt?: string; verificationRequired?: boolean }>;
+  send: (
+    id?: string,
+  ) => Promise<{
+    verificationId?: string;
+    resendAvailableAt?: string;
+    verificationRequired?: boolean;
+  }>;
   verify: (id: string, code: string) => Promise<Response>;
   resolve: (response: Response) => void;
   reject: () => void;
 };
 
-export function requestOwnerVerification(send: OwnerVerificationRequest["send"], verify: OwnerVerificationRequest["verify"]): Promise<Response> {
+export function requestOwnerVerification(
+  send: OwnerVerificationRequest["send"],
+  verify: OwnerVerificationRequest["verify"],
+): Promise<Response> {
   return new Promise((resolve, reject) => {
-    window.dispatchEvent(new CustomEvent<OwnerVerificationRequest>("owner-verification", { detail: { send, verify, resolve, reject: () => reject(new OwnerVerificationCancelled()) } }));
+    window.dispatchEvent(
+      new CustomEvent<OwnerVerificationRequest>("owner-verification", {
+        detail: {
+          send,
+          verify,
+          resolve,
+          reject: () => reject(new OwnerVerificationCancelled()),
+        },
+      }),
+    );
   });
 }

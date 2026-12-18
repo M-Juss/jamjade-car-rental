@@ -348,3 +348,15 @@ it('returns only the booking customer emergency contact details', function () {
     $this->actingAs(vehicleManagerUser())->getJson('/admin/fleet-tracker')->assertOk()
         ->assertJsonPath('data.0.emergencyContacts', [['name' => 'Emergency person', 'relationship' => 'Sibling', 'phoneNumber' => '09170000000']]);
 });
+
+it('shows the operator and emergency contact details to technical Admins', function () {
+    $booking = fleetBooking(['rental_type' => RentalType::SelfDrive]);
+    $booking->user->update(['phone_number' => '09170000011']);
+    $booking->user->emergencyContacts()->updateOrCreate([], ['name' => 'Emergency person', 'relationship' => 'Sibling', 'phone_number' => '09170000000']);
+    $admin = User::factory()->create(['is_active' => true]);
+    $admin->assignRole('admin');
+    $this->actingAs($admin)->getJson('/admin/fleet-tracker')->assertOk()
+        ->assertJsonPath('data.0.operator.email', $booking->user->email)
+        ->assertJsonPath('data.0.operator.phoneNumber', '09170000011')
+        ->assertJsonPath('data.0.emergencyContacts', [['name' => 'Emergency person', 'relationship' => 'Sibling', 'phoneNumber' => '09170000000']]);
+});

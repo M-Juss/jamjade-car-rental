@@ -433,3 +433,30 @@ it('retains the x86 assignment if the Froude candidate is not ready', function (
     expect($old->fresh()->trashed())->toBeFalse()
         ->and(app(RcVehicleModelService::class)->modelHash(new Booking(['vehicle_id' => $vehicle->id]), true))->toBe($old->model_sha256);
 });
+
+it('lists the original baseline metadata while excluding experimental, removed and other Admin versions', function () {
+    $ordinary = modelVersionFixture($this->admin);
+    $experiment = modelVersionFixture($this->admin);
+    $experiment->update(['training_basis' => ['experiment' => ['augmentation' => RcFroudeTrainingService::RECIPE, 'vehicle_id' => availableVehicle()->id]]]);
+    $removed = modelVersionFixture($this->admin);
+    $removed->delete();
+    modelVersionFixture(User::factory()->create());
+
+    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-versions')->assertOk()
+        ->assertJsonPath('data.active.version_id', null)
+        ->assertJsonPath('data.baseline.id', 'baseline')
+        ->assertJsonPath('data.baseline.model_sha256', RcDemoInferenceService::MODEL_SHA256)
+        ->assertJsonPath('data.baseline.recording_count', null)
+        ->assertJsonCount(1, 'data.versions')->assertJsonPath('data.versions.0.id', $ordinary->id);
+});
+
+it('counts only frozen development metadata for the baseline row without loading sensor examples', function () {
+    $this->mock(RcPilotDatasetExportService::class, function ($mock) {
+        $mock->shouldReceive('frozenSelectionInventory')->once()
+            ->with(RcBaselineTrainingService::SNAPSHOT, RcBaselineTrainingService::SNAPSHOT_SHA256)
+            ->andReturn([['partition' => 'development'], ['partition' => 'development'], ['partition' => 'final_evaluation']]);
+        $mock->shouldNotReceive('streamFrozenDevelopment');
+    });
+    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-versions')->assertOk()
+        ->assertJsonPath('data.baseline.recording_count', 2)->assertJsonCount(0, 'data.versions');
+});

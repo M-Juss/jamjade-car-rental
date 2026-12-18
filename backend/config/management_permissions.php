@@ -9,7 +9,7 @@ return [
         'manage personnel', 'manage customers', 'manage payments', 'manage notifications', 'view activity log',
     ],
     'admin' => [
-        'view dashboard', 'view fleet tracker', 'view driving analysis', 'manage geofences',
+        'view fleet tracker', 'view driving analysis', 'manage geofences',
         'view research', 'view activity log',
     ],
     'staff' => [

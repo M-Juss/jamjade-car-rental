@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { getDashboardPathForUser, getUserRoleNames } from "@/services/auth";
-import { managementModuleForPath, type ManagementPortal } from "../config/module-registry";
+import { managementModuleForPath, managementModulesForPortal, type ManagementPortal } from "../config/module-registry";
 import { useManagementSession } from "../context/ManagementSessionProvider";
 
 export function ManagementAccessGuard({
@@ -21,7 +21,7 @@ export function ManagementAccessGuard({
   const roles = user ? getUserRoleNames(user) : [];
   const permissions = new Set(user?.permissions ?? []);
   const isAdmin = roles.includes("owner") || roles.includes("admin");
-  const moduleAllowed = Boolean(currentModule?.permission && permissions.has(currentModule.permission));
+  const moduleAllowed = managementModulesForPortal(portal, permissions, roles).some((module) => module.id === currentModule?.id);
   const profileAllowed = pathname === "/admin/profile" && roles.includes("owner");
   const isAuthorized = status === "ready" && Boolean(
     portal === "admin"
@@ -43,7 +43,7 @@ export function ManagementAccessGuard({
     }
 
     if (portal === "staff" && isAdmin) {
-      router.replace("/admin");
+      router.replace(getDashboardPathForUser(user));
       return;
     }
 

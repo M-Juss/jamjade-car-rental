@@ -87,13 +87,13 @@ function ManagementSidebarNavContent({
   const permissions = useMemo(() => new Set(user?.permissions ?? []), [user?.permissions]);
 
   const visibleModules = useMemo(
-    () => managementModulesForPortal(portal, permissions)
+    () => managementModulesForPortal(portal, permissions, user ? getUserRoleNames(user) : [])
       .filter((module) => module.id !== "driveMonitoring")
       .flatMap((module) => {
         const href = managementPath(portal, module.id);
         return href ? [{ ...module, href }] : [];
       }),
-    [permissions, portal],
+    [permissions, portal, user],
   );
   const modelItems = visibleModules.filter((module) => module.section === "Model Development")
     .sort((a, b) => ["research", "modelExplorer"].indexOf(a.id) - ["research", "modelExplorer"].indexOf(b.id));

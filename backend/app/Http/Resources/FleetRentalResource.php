@@ -13,6 +13,7 @@ class FleetRentalResource extends JsonResource
         $profile = $booking->user?->customerProfile;
         $customerName = trim(($profile?->first_name ?? '').' '.($profile?->last_name ?? ''));
         $trip = $booking->telematicsTrip;
+        $canViewContacts = $request->user()->canAny(['manage bookings', 'view fleet tracker']);
         $operator = $trip?->operator ?? ($booking->rental_type->value === 'self_drive' ? $booking->user : $booking->assignedDriver);
 
         return [
@@ -22,10 +23,10 @@ class FleetRentalResource extends JsonResource
             'operator' => $operator ? [
                 'id' => $operator->id,
                 'name' => $operator->id === $booking->user_id ? ($customerName ?: $operator->name) : $operator->name,
-                'email' => $request->user()->can('manage bookings') ? $operator->email : null,
-                'phoneNumber' => $request->user()->can('manage bookings') ? $operator->phone_number : null,
+                'email' => $canViewContacts ? $operator->email : null,
+                'phoneNumber' => $canViewContacts ? $operator->phone_number : null,
             ] : null,
-            'emergencyContacts' => $request->user()->can('manage bookings') ? ($booking->user?->emergencyContacts->map(fn ($contact) => [
+            'emergencyContacts' => $canViewContacts ? ($booking->user?->emergencyContacts->map(fn ($contact) => [
                 'name' => $contact->name, 'relationship' => $contact->relationship, 'phoneNumber' => $contact->phone_number,
             ])->values() ?? []) : [],
             'geofenceActivity' => $booking->telematicsEvents()

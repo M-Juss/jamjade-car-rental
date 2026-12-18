@@ -1,5 +1,5 @@
 import { apiGet, apiPost } from "@/services/http";
-import { managementModules, managementPath } from "@/modules/management/shell/config/module-registry";
+import { managementModulesForPortal, managementPath } from "@/modules/management/shell/config/module-registry";
 import type { AuthenticatedUser, AuthResponse, BackendRole, LoginPayload, UserRole } from "./types";
 
 function normalizeRole(role: BackendRole): string | null {
@@ -16,14 +16,18 @@ export function getUserRoleNames(user: AuthenticatedUser): UserRole[] {
 export function getDashboardPathForUser(user: AuthenticatedUser) {
   const roles = getUserRoleNames(user);
 
-  if (roles.includes("owner") || roles.includes("admin")) return "/admin";
+  if (roles.includes("owner")) return "/admin";
+
+  const permissions = new Set(user.permissions ?? []);
+  if (roles.includes("admin")) {
+    const modules = managementModulesForPortal("admin", permissions, roles);
+    const landing = modules.find((module) => module.id === "fleetTracker") ?? modules[0];
+    return landing ? managementPath("admin", landing.id) ?? "/login" : "/login";
+  }
 
   if (!roles.includes("staff")) return "/login";
 
-  const permissions = new Set(user.permissions ?? []);
-  const firstAllowedModule = managementModules.find(
-    (module) => !module.adminOnly && module.permission && permissions.has(module.permission),
-  );
+  const firstAllowedModule = managementModulesForPortal("staff", permissions, roles)[0];
 
   if (firstAllowedModule) return managementPath("staff", firstAllowedModule.id) ?? "/staff";
   if (roles.includes("staff")) return "/staff";

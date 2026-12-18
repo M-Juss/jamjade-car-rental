@@ -12,7 +12,22 @@ export type RcModelVersion = {
 };
 export type RcTrainingSource = { id: string; name: string; created_at?: string | null; available: boolean; recording_count: number | null; reason: string | null };
 export type RcModelState = { version_id: string | null; name: string; model_sha256: string; revision: number };
-export type RcModelLibrary = { active: RcModelState; training_available: boolean; versions: RcModelVersion[] };
+export type RcModelLibrary = {
+  active: RcModelState;
+  baseline: { id: 'baseline'; name: string; recording_count: number | null; model_sha256: string };
+  training_available: boolean;
+  versions: RcModelVersion[];
+};
+export type RcModelEntry = {
+  id: string; name: string; recording_count: number | null; activated: boolean; version: RcModelVersion | null;
+};
+export function getRcModelEntries(library: RcModelLibrary): RcModelEntry[] {
+  return [
+    { ...library.baseline, activated: library.active.version_id === null, version: null },
+    ...library.versions.map(version => ({ id: version.id, name: version.name, recording_count: version.recording_count,
+      activated: library.active.version_id === version.id, version })),
+  ];
+}
 const path = '/admin/rc-research/model-versions';
 export async function getRcModels(signal?: AbortSignal) { return (await apiGet<RcModelLibrary>(path, { signal, cache: 'no-store' })).data; }
 export async function getRcTrainingSources(signal?: AbortSignal) { return (await apiGet<RcTrainingSource[]>(`${path}/training-sources`, { signal, cache: 'no-store' })).data; }
