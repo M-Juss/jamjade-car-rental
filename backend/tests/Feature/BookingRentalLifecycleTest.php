@@ -177,9 +177,9 @@ it('finalizes outgoing only inside the booked interval for either rental type', 
     $manager = vehicleManagerUser();
     CarbonImmutable::setTestNow(CarbonImmutable::parse($clock)->utc());
 
-    $this->actingAs($manager)->getJson("/admin/bookings/{$booking->id}")
+    $this->actingAs($manager)->getJson("/owner/bookings/{$booking->id}")
         ->assertOk()->assertJsonPath('data.readiness.outgoingInspectionTimeEligible', $eligible);
-    $response = $this->postJson("/admin/bookings/{$booking->id}/outgoing-inspection", [
+    $response = $this->postJson("/owner/bookings/{$booking->id}/outgoing-inspection", [
         'condition' => vehicleConditionPayload(['odometer' => 1300]),
         'operator_signature_data' => vehicleSignatureDataUrl(),
     ]);
@@ -220,11 +220,11 @@ it('allows inspection on pickup day while release follows the rental timing rule
         && CarbonImmutable::parse($clock)->lt(CarbonImmutable::parse('2026-10-19T10:20:00+08:00'));
     expect($state['rentalPeriodEligible'])->toBe($eligible)
         ->and($state['outgoingInspectionTimeEligible'])->toBe($inspectionEligible);
-    $this->actingAs(vehicleManagerUser())->getJson("/admin/bookings/{$booking->id}")
+    $this->actingAs(vehicleManagerUser())->getJson("/owner/bookings/{$booking->id}")
         ->assertOk()->assertJsonPath('data.readiness.outgoingInspectionTimeEligible', $inspectionEligible);
     $response = $this->withSession(['_token' => 'SAME-DAY-TEST-CSRF'])
         ->withHeader('X-CSRF-TOKEN', 'SAME-DAY-TEST-CSRF')
-        ->postJson("/admin/bookings/{$booking->id}/outgoing-inspection", [
+        ->postJson("/owner/bookings/{$booking->id}/outgoing-inspection", [
             'condition' => vehicleConditionPayload(), 'operator_signature_data' => vehicleSignatureDataUrl(),
         ]);
     if ($inspectionEligible) {
@@ -255,7 +255,7 @@ it('keeps previously finalized outgoing inspections readable outside the booked 
     $inspection = $booking->vehicleInspections()->where('type', 'outgoing')->sole();
     $attributes = $inspection->getAttributes();
     $signatures = $inspection->signatures()->get()->toArray();
-    $this->actingAs(vehicleManagerUser())->getJson("/admin/bookings/{$booking->id}")
+    $this->actingAs(vehicleManagerUser())->getJson("/owner/bookings/{$booking->id}")
         ->assertOk()->assertJsonPath('data.readiness.outgoingInspectionTimeEligible', false)
         ->assertJsonPath('data.readiness.outgoingFinalized', true)
         ->assertJsonPath('data.inspections.0.status', 'finalized');
@@ -491,7 +491,7 @@ it('rejects additional charge amounts with unsafe decimal precision', function (
     app(BookingService::class)->transition($booking, BookingStatus::Ongoing, $actor);
     finalizeLifecycleInspection($booking->fresh(), 'incoming', $actor, 1400);
 
-    $this->actingAs($actor)->postJson("/admin/bookings/{$booking->id}/additional-charges", [
+    $this->actingAs($actor)->postJson("/owner/bookings/{$booking->id}/additional-charges", [
         'charges' => [[
             'type' => 'other', 'description' => 'Unsafe precision', 'amount' => 0.001, 'responsibility' => 'customer',
         ]],
@@ -647,12 +647,12 @@ it('exposes authoritative release timing for both rental types', function (Renta
     ]);
     CarbonImmutable::setTestNow(CarbonImmutable::parse($clock)->utc());
 
-    $this->actingAs(vehicleManagerUser())->getJson("/admin/bookings/{$booking->id}")
+    $this->actingAs(vehicleManagerUser())->getJson("/owner/bookings/{$booking->id}")
         ->assertOk()
         ->assertJsonPath('data.readiness.rentalPeriodEligible', $eligible);
 
     if (! $eligible) {
-        $this->postJson("/admin/bookings/{$booking->id}/start")
+        $this->postJson("/owner/bookings/{$booking->id}/start")
             ->assertUnprocessable()
             ->assertJsonValidationErrors('booking');
         expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed);
@@ -680,9 +680,9 @@ it('starts an assigned-driver rental earlier on its start date in local test mod
     finalizeLifecycleInspection($booking, 'outgoing', $manager, 1300);
     completeTelematicsSetup($booking);
 
-    $this->actingAs($manager)->getJson("/admin/bookings/{$booking->id}")
+    $this->actingAs($manager)->getJson("/owner/bookings/{$booking->id}")
         ->assertOk()->assertJsonPath('data.readiness.rentalPeriodEligible', true);
-    $this->postJson("/admin/bookings/{$booking->id}/start")->assertOk();
+    $this->postJson("/owner/bookings/{$booking->id}/start")->assertOk();
 
     expect($booking->fresh()->status)->toBe(BookingStatus::Ongoing)
         ->and($booking->vehicle->fresh()->status)->toBe(VehicleStatus::Rented)
@@ -705,7 +705,7 @@ it('keeps assigned-driver release timing bounded in test mode', function (string
     CarbonImmutable::setTestNow(CarbonImmutable::parse($clock)->utc());
     app()->instance('env', $environment);
 
-    $this->actingAs($manager)->getJson("/admin/bookings/{$booking->id}")
+    $this->actingAs($manager)->getJson("/owner/bookings/{$booking->id}")
         ->assertOk()->assertJsonPath('data.readiness.rentalPeriodEligible', $eligible)
         ->assertJsonPath('data.readiness.telematicsSetupReady', true);
     if ($eligible) {
@@ -738,12 +738,12 @@ it('retains assigned-driver readiness requirements during early same-day testing
         'driver_assigned_at' => null,
     ]);
 
-    $this->actingAs(vehicleManagerUser())->getJson("/admin/bookings/{$booking->id}")
+    $this->actingAs(vehicleManagerUser())->getJson("/owner/bookings/{$booking->id}")
         ->assertOk()->assertJsonPath('data.readiness.rentalPeriodEligible', true)
         ->assertJsonPath('data.readiness.fullyPaid', false)
         ->assertJsonPath('data.readiness.outgoingFinalized', false)
         ->assertJsonPath('data.readiness.driverAssigned', false);
-    $this->postJson("/admin/bookings/{$booking->id}/start")
+    $this->postJson("/owner/bookings/{$booking->id}/start")
         ->assertUnprocessable()->assertJsonValidationErrors('readiness');
     expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed);
 });
@@ -753,11 +753,11 @@ it('includes the vehicle plate in management booking lists and release details',
     $manager->assignRole($role);
     $booking = lifecycleBooking(RentalType::OwnersDriver);
 
-    $this->actingAs($manager)->getJson('/admin/bookings')
+    $this->actingAs($manager)->getJson('/'.$role.'/bookings')
         ->assertOk()
         ->assertJsonPath('data.0.vehiclePlateNumber', $booking->vehicle->plate_number);
 
-    $this->getJson("/admin/bookings/{$booking->id}")
+    $this->getJson("/{$role}/bookings/{$booking->id}")
         ->assertOk()
         ->assertJsonPath('data.vehiclePlateNumber', $booking->vehicle->plate_number);
 })->with(['owner', 'staff']);
@@ -853,7 +853,7 @@ it('updates an individual open return charge and recalculates the Customer balan
     [$booking, $actor, $charge, $data] = editableLifecycleCharge();
     $data = [...$data, 'type' => 'cleaning', 'description' => 'Updated synthetic charge', 'amount' => 350.25];
     $this->actingAs($actor);
-    verifiedOwnerWrite($this, 'PUT', "/admin/bookings/{$booking->id}/additional-charges/{$charge->id}", ['charges' => [$data]])
+    verifiedOwnerWrite($this, 'PUT', "/owner/bookings/{$booking->id}/additional-charges/{$charge->id}", ['charges' => [$data]])
         ->assertOk()->assertJsonPath('data.amount', 350.25)->assertJsonPath('data.description', $data['description']);
     expect($booking->fresh()->total_amount)->toBe('7350.25')
         ->and($booking->fresh()->remaining_balance)->toBe('350.25')
@@ -865,7 +865,7 @@ it('updates an individual open return charge and recalculates the Customer balan
 it('deletes an individual unpaid return charge and restores the Customer balance', function () {
     [$booking, $actor, $charge] = editableLifecycleCharge();
     $this->actingAs($actor);
-    verifiedOwnerWrite($this, 'DELETE', "/admin/bookings/{$booking->id}/additional-charges/{$charge->id}")->assertOk();
+    verifiedOwnerWrite($this, 'DELETE', "/owner/bookings/{$booking->id}/additional-charges/{$charge->id}")->assertOk();
     expect($booking->fresh()->total_amount)->toBe('7000.00')
         ->and($booking->fresh()->remaining_balance)->toBe('0.00')
         ->and($booking->fresh()->payment_status)->toBe(PaymentStatus::Paid);
@@ -875,7 +875,7 @@ it('deletes an individual unpaid return charge and restores the Customer balance
 
 it('adjusts Customer totals when an open charge moves between Customer and Driver', function () {
     [$booking, $actor, $charge, $data] = editableLifecycleCharge(RentalType::OwnersDriver);
-    $endpoint = "/admin/bookings/{$booking->id}/additional-charges/{$charge->id}";
+    $endpoint = "/owner/bookings/{$booking->id}/additional-charges/{$charge->id}";
     $this->actingAs($actor);
     verifiedOwnerWrite($this, 'PUT', $endpoint, ['charges' => [[...$data, 'responsibility' => 'driver', 'amount' => 450]]])->assertOk();
     expect($booking->fresh()->remaining_balance)->toBe('0.00')
@@ -887,7 +887,7 @@ it('adjusts Customer totals when an open charge moves between Customer and Drive
 
 it('validates single-charge updates before changing amounts', function (array $invalid, string $field) {
     [$booking, $actor, $charge, $data] = editableLifecycleCharge();
-    $this->actingAs($actor)->putJson("/admin/bookings/{$booking->id}/additional-charges/{$charge->id}", [
+    $this->actingAs($actor)->putJson("/owner/bookings/{$booking->id}/additional-charges/{$charge->id}", [
         'charges' => [[...$data, ...$invalid]],
     ])->assertUnprocessable()->assertJsonValidationErrors($field);
     expect($charge->fresh()->amount)->toBe('200.00')->and($booking->fresh()->remaining_balance)->toBe('200.00');
@@ -903,12 +903,12 @@ it('validates single-charge updates before changing amounts', function (array $i
 
 it('denies charge mutations without permission and across booking ownership boundaries', function () {
     [$booking, $actor, $charge, $data] = editableLifecycleCharge();
-    $endpoint = "/admin/bookings/{$booking->id}/additional-charges/{$charge->id}";
+    $endpoint = "/owner/bookings/{$booking->id}/additional-charges/{$charge->id}";
     $this->putJson($endpoint, ['charges' => [$data]])->assertUnauthorized();
     $this->actingAs($booking->user)->putJson($endpoint, ['charges' => [$data]])->assertForbidden();
     $this->deleteJson($endpoint)->assertForbidden();
     $other = lifecycleBooking();
-    $foreignEndpoint = "/admin/bookings/{$other->id}/additional-charges/{$charge->id}";
+    $foreignEndpoint = "/owner/bookings/{$other->id}/additional-charges/{$charge->id}";
     $this->actingAs($actor);
     verifiedOwnerWrite($this, 'PUT', $foreignEndpoint, ['charges' => [$data]])->assertNotFound();
     verifiedOwnerWrite($this, 'DELETE', $foreignEndpoint)->assertNotFound();
@@ -922,7 +922,7 @@ it('locks charges with payment history including pending or failed checkouts', f
         'purpose' => 'remaining_balance', 'status' => $status, 'amount' => 50,
     ]);
     $payment->additionalCharges()->attach($charge->id, ['amount' => 50]);
-    $endpoint = "/admin/bookings/{$booking->id}/additional-charges/{$charge->id}";
+    $endpoint = "/owner/bookings/{$booking->id}/additional-charges/{$charge->id}";
     $this->actingAs($actor);
     verifiedOwnerWrite($this, 'PUT', $endpoint, ['charges' => [[...$data, 'amount' => 100]]])->assertUnprocessable()->assertJsonValidationErrors('charges');
     verifiedOwnerWrite($this, 'DELETE', $endpoint)->assertUnprocessable()->assertJsonValidationErrors('charges');
@@ -934,10 +934,10 @@ it('locks finalized and reviewed late charges against editing or deletion', func
     [$booking, $actor, $charge, $data] = editableLifecycleCharge();
     $late = app(AdditionalChargeService::class)->create($booking, [[...$data, 'type' => 'late_return']], $actor, true)[0];
     $this->actingAs($actor);
-    verifiedOwnerWrite($this, 'PUT', "/admin/bookings/{$booking->id}/additional-charges/{$late->id}", ['charges' => [$data]])->assertUnprocessable();
-    verifiedOwnerWrite($this, 'DELETE', "/admin/bookings/{$booking->id}/additional-charges/{$late->id}")->assertUnprocessable();
+    verifiedOwnerWrite($this, 'PUT', "/owner/bookings/{$booking->id}/additional-charges/{$late->id}", ['charges' => [$data]])->assertUnprocessable();
+    verifiedOwnerWrite($this, 'DELETE', "/owner/bookings/{$booking->id}/additional-charges/{$late->id}")->assertUnprocessable();
     app(AdditionalChargeService::class)->finalizeReview($booking, $actor);
-    $endpoint = "/admin/bookings/{$booking->id}/additional-charges/{$charge->id}";
+    $endpoint = "/owner/bookings/{$booking->id}/additional-charges/{$charge->id}";
     verifiedOwnerWrite($this, 'PUT', $endpoint, ['charges' => [$data]])->assertUnprocessable();
     verifiedOwnerWrite($this, 'DELETE', $endpoint)->assertUnprocessable();
     expect($booking->additionalCharges()->count())->toBe(2);
@@ -965,7 +965,7 @@ it('finalizes charges and returns the vehicle together while Customer settlement
     [$booking, $actor, $charge] = editableLifecycleCharge();
     $receivedAt = $booking->returnRecord->vehicle_received_at->toISOString();
 
-    $this->actingAs($actor)->postJson("/admin/bookings/{$booking->id}/finalize-return")
+    $this->actingAs($actor)->postJson("/owner/bookings/{$booking->id}/finalize-return")
         ->assertOk()->assertJsonPath('data.statusKey', 'returned')
         ->assertJsonPath('data.remainingBalance', 200)
         ->assertJsonPath('data.readiness.returnChargesFinalized', true);
@@ -978,8 +978,8 @@ it('finalizes charges and returns the vehicle together while Customer settlement
         ->and($saved->vehicle->status)->toBe(VehicleStatus::Available)
         ->and($saved->returnRecord->vehicle_received_at->toISOString())->toBe($receivedAt)
         ->and($saved->events()->where('event_type', 'return_charges_finalized')->count())->toBe(1);
-    $this->postJson("/admin/bookings/{$booking->id}/complete")->assertUnprocessable();
-    verifiedOwnerWrite($this, 'PUT', "/admin/bookings/{$booking->id}/additional-charges/{$charge->id}", ['charges' => [[
+    $this->postJson("/owner/bookings/{$booking->id}/complete")->assertUnprocessable();
+    verifiedOwnerWrite($this, 'PUT', "/owner/bookings/{$booking->id}/additional-charges/{$charge->id}", ['charges' => [[
         'type' => 'fuel', 'description' => 'Locked charge', 'amount' => 300, 'responsibility' => 'customer',
     ]]])->assertUnprocessable();
 });
@@ -999,7 +999,7 @@ it('shows only completed customer payments in the management booking breakdown',
         'status' => 'pending', 'currency' => 'PHP', 'amount' => 400,
     ]);
 
-    $this->actingAs(vehicleManagerUser())->getJson("/admin/bookings/{$booking->id}")
+    $this->actingAs(vehicleManagerUser())->getJson("/owner/bookings/{$booking->id}")
         ->assertOk()
         ->assertJsonPath('data.totalAmount', 8500)
         ->assertJsonPath('data.customerPaidAmount', 8500)
@@ -1009,14 +1009,14 @@ it('shows only completed customer payments in the management booking breakdown',
 it('returns a zero-charge booking without completing it and makes retries safe after completion', function () {
     [$booking, $actor, $charge] = editableLifecycleCharge();
     app(AdditionalChargeService::class)->delete($booking, $charge->id, $actor);
-    $this->actingAs($actor)->postJson("/admin/bookings/{$booking->id}/finalize-return")
+    $this->actingAs($actor)->postJson("/owner/bookings/{$booking->id}/finalize-return")
         ->assertOk()->assertJsonPath('data.statusKey', 'returned')->assertJsonPath('data.remainingBalance', 0);
     expect($booking->fresh()->completed_at)->toBeNull();
     $this->mock(RentalDrivingReportService::class)
         ->shouldReceive('finalize')->once()->with($booking->id)->andReturn(false);
-    $this->postJson("/admin/bookings/{$booking->id}/complete")->assertOk()->assertJsonPath('data.statusKey', 'completed');
+    $this->postJson("/owner/bookings/{$booking->id}/complete")->assertOk()->assertJsonPath('data.statusKey', 'completed');
     $completedAt = $booking->fresh()->completed_at->toISOString();
-    $this->postJson("/admin/bookings/{$booking->id}/finalize-return")->assertOk()->assertJsonPath('data.statusKey', 'completed');
+    $this->postJson("/owner/bookings/{$booking->id}/finalize-return")->assertOk()->assertJsonPath('data.statusKey', 'completed');
     expect($booking->fresh()->completed_at->toISOString())->toBe($completedAt)
         ->and($booking->events()->where('event_type', 'return_charges_finalized')->count())->toBe(1)
         ->and($booking->events()->where('new_status', 'returned')->count())->toBe(1);
@@ -1026,9 +1026,9 @@ it('resumes an already-finalized open return and does not duplicate events or no
     [$booking, $actor] = editableLifecycleCharge();
     app(AdditionalChargeService::class)->finalizeReview($booking, $actor);
     $finalizedAt = $booking->fresh()->return_charges_finalized_at->toISOString();
-    $this->actingAs($actor)->postJson("/admin/bookings/{$booking->id}/finalize-return")->assertOk();
+    $this->actingAs($actor)->postJson("/owner/bookings/{$booking->id}/finalize-return")->assertOk();
     $returnedAt = $booking->fresh()->returned_at->toISOString();
-    $this->postJson("/admin/bookings/{$booking->id}/finalize-return")->assertOk()->assertJsonPath('data.statusKey', 'returned');
+    $this->postJson("/owner/bookings/{$booking->id}/finalize-return")->assertOk()->assertJsonPath('data.statusKey', 'returned');
     expect($booking->fresh()->return_charges_finalized_at->toISOString())->toBe($finalizedAt)
         ->and($booking->fresh()->returned_at->toISOString())->toBe($returnedAt)
         ->and($booking->events()->where('event_type', 'return_charges_finalized')->count())->toBe(1)
@@ -1063,15 +1063,15 @@ it('preserves vehicle restrictions when the combined return finishes', function 
     } else {
         $booking->vehicle->forceFill(['status' => VehicleStatus::Unavailable])->save();
     }
-    $this->actingAs($actor)->postJson("/admin/bookings/{$booking->id}/finalize-return")->assertOk();
+    $this->actingAs($actor)->postJson("/owner/bookings/{$booking->id}/finalize-return")->assertOk();
     expect($booking->vehicle->fresh()->status->value)->toBe($restriction);
 })->with(['maintenance', 'unavailable']);
 
 it('keeps Driver debt separate when finalizing and completing the return', function () {
     [$booking, $actor, $charge, $data] = editableLifecycleCharge(RentalType::OwnersDriver);
     app(AdditionalChargeService::class)->update($booking, $charge->id, [...$data, 'responsibility' => 'driver'], $actor);
-    $this->actingAs($actor)->postJson("/admin/bookings/{$booking->id}/finalize-return")->assertOk()->assertJsonPath('data.remainingBalance', 0);
-    $this->postJson("/admin/bookings/{$booking->id}/complete")->assertOk();
+    $this->actingAs($actor)->postJson("/owner/bookings/{$booking->id}/finalize-return")->assertOk()->assertJsonPath('data.remainingBalance', 0);
+    $this->postJson("/owner/bookings/{$booking->id}/complete")->assertOk();
     expect($charge->fresh()->payment_status)->toBe(PaymentStatus::Unpaid)
         ->and($charge->fresh()->responsibility)->toBe(AdditionalChargeResponsibility::Driver);
 });
@@ -1085,14 +1085,14 @@ it('rejects combined return before received time and Incoming Inspection are sav
     if ($received) {
         app(BookingReturnService::class)->receive($booking->fresh(), $actor, now()->toISOString());
     }
-    $this->actingAs($actor)->postJson("/admin/bookings/{$booking->id}/finalize-return")->assertUnprocessable()->assertJsonValidationErrors('booking');
+    $this->actingAs($actor)->postJson("/owner/bookings/{$booking->id}/finalize-return")->assertUnprocessable()->assertJsonValidationErrors('booking');
     expect($booking->fresh()->status)->toBe(BookingStatus::Ongoing)
         ->and($booking->fresh()->return_charges_finalized_at)->toBeNull();
 })->with([false, true]);
 
 it('rejects combined return from states outside the active return workflow', function (string $status) {
     $booking = lifecycleBooking(RentalType::OwnersDriver, ['status' => $status]);
-    $this->actingAs(vehicleManagerUser())->postJson("/admin/bookings/{$booking->id}/finalize-return")
+    $this->actingAs(vehicleManagerUser())->postJson("/owner/bookings/{$booking->id}/finalize-return")
         ->assertUnprocessable()->assertJsonValidationErrors('booking');
     expect($booking->fresh()->status->value)->toBe($status)
         ->and($booking->fresh()->return_charges_finalized_at)->toBeNull();
@@ -1101,7 +1101,7 @@ it('rejects combined return from states outside the active return workflow', fun
 it('authorizes the combined return only for booking management', function (string $role) {
     [$booking] = editableLifecycleCharge();
     $actor = $role === 'customer' ? $booking->user : ($role === 'driver' ? createDriverUser() : User::factory()->create());
-    $this->actingAs($actor)->postJson("/admin/bookings/{$booking->id}/finalize-return")->assertForbidden();
+    $this->actingAs($actor)->postJson("/owner/bookings/{$booking->id}/finalize-return")->assertForbidden();
     expect($booking->fresh()->status)->toBe(BookingStatus::Ongoing)
         ->and($booking->fresh()->return_charges_finalized_at)->toBeNull();
 })->with(['customer', 'driver', 'unassigned']);
@@ -1110,6 +1110,6 @@ it('allows authorized Staff to finalize the combined return', function () {
     [$booking] = editableLifecycleCharge();
     $staff = User::factory()->create();
     $staff->assignRole('staff');
-    $this->actingAs($staff)->postJson("/admin/bookings/{$booking->id}/finalize-return")
+    $this->actingAs($staff)->postJson("/staff/bookings/{$booking->id}/finalize-return")
         ->assertOk()->assertJsonPath('data.statusKey', 'returned');
 });

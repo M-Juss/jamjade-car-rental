@@ -353,7 +353,7 @@ historical encrypted artifacts readable. Existing sessions were not rewritten.
 The experiment description and offline research reports below remain historical
 evidence, not an active local or hosted model assignment.
 
-The operator requested replacing the ×86 candidate with a separate Froude-derived
+The operator requested replacing the (since removed) ×86 candidate with a separate Froude-derived
 experiment for the previously specified Honda Giorno+ 125. The original frozen
 RC model, development originals, reviewed labels and reserved evaluation partition
 remain unchanged. This is an assumed synthetic signal transformation, not proof
@@ -410,14 +410,13 @@ review checks, calibration and GPS are unchanged. Live motion is not transformed
 
 `rc:models:froude-experiment <vehicle-id> <admin-id>` trains a new candidate from
 the locked baseline only. `--assign=<ready-version-id>` reuses a ready owned
-candidate. Once ready and validated, one transaction assigns the Froude version
-and soft-deletes only the same Admin's ×86 versions intended for that exact demo
-vehicle. Failure before readiness leaves existing assignments intact. The original
-RC version and other vehicles/Admins' experiments are protected. Historical ×86
-artifacts remain readable by pinned sessions and pending uploads; deleted versions
-are excluded from selection. Experimental inheritance/global activation remains
-blocked. The existing ×86 source/reader is retained for persisted provenance and
-historical compatibility, not used in the new candidate.
+candidate. Once ready and validated, it assigns the Froude version to that demo
+vehicle, replacing any previous assignment. Failure before readiness leaves existing
+assignments intact. The original RC version and other vehicles/Admins' experiments
+are protected. Historical artifacts remain readable by pinned sessions and pending
+uploads; deleted versions are excluded from selection. Experimental inheritance/global
+activation remains blocked. (Until 2026-12-19 this command also soft-deleted the
+same vehicle's ×86 versions; that step was removed with the ×86 experiment.)
 
 Local execution created `01a28277-c97a-7330-b3fe-1840bbaeb09b`, assigned it to demo
 vehicle 5 and removed ×86 version `01a27ecf-1008-7308-84d5-dd3a98912f7c` from selection.
@@ -457,122 +456,36 @@ separate check. No rebuild, retraining, key rotation or integrity bypass was use
 New CLI-trained candidate directories still require the same worker-access policy;
 this repair did not change artifact-publication code or the global private disk.
 
-### Separate ×86 training experiment — 2026-12-16
+### ×86 scale experiment removed — 2026-12-19
 
-The operator explicitly requested a new candidate using only the original locked
-RC development corpus, with all six prepared motion channels multiplied by 86
-and **unchanged live inputs**. This is a mathematical experiment, not an accepted
-miniature-to-real-vehicle conversion. Original encrypted recordings, the frozen
-snapshot and original RC forest are never overwritten. Reserved final-evaluation
-sessions remain excluded.
+The operator requested removing the 2026-12-16 `motion-scale-86-v1` experiment,
+which multiplied the six prepared RC development channels by 86 for training only
+(live inputs were never scaled). On unscaled held-out RC sessions it predicted every
+interval as normal (71.95% accuracy, 11.96% macro F1); on matching ×86 copies it
+only reproduced the unscaled comparator (94.05% / 90.60%), which shows scale
+consistency, not real-vehicle transfer.
 
-`rc:models:scale-experiment <vehicle-id> <admin-id>` queues the separate
-`motion-scale-86-v1` recipe. `RcBaselineTrainingService` copies each prepared
-vehicle-frame sample, multiplies its three linear acceleration and three rotation
-axes, and recomputes the existing 35 features. Time, labels and session membership
-are retained. The first 30 statistics and integrated yaw area scale; phase counts,
-ratios, durations and gaps retain their definitions. There are still 353 intervals
-from 144 recordings, not additional independent observations. Both feature pairs
-are fingerprinted in the saved private training provenance.
+Before removal, the local and hosted databases were checked: the shared registry
+had no active version (original RC baseline) and `rc_vehicle_models` held no
+assignment on either. The ×86 versions (local `01a27ecf-1008-7308-84d5-dd3a98912f7c`,
+hosted `01a28166-8ec7-734d-a062-6b4e676f1606`) were already soft-deleted and
+unassigned, so no active model's inputs changed.
 
-`train_rc_model_version.py` splits the six development sessions into five grouped
-folds. Each candidate fold fits scaled training features and predicts **unscaled**
-held-out features. An unscaled fit on the same folds supplies the comparator.
-No reserved samples, augmented sibling leakage or threshold tuning is introduced.
-The final forest fits all 353 scaled intervals. PHP/Python prediction parity on
-100 unchanged feature vectors passes before private artifact publication.
+Removed: the `rc:models:scale-experiment` command (`TrainScaledMotionExperiment`,
+including `--compare`), `RcModelTrainingService::SCALE_EXPERIMENT` and its training
+provenance, the ×86 sample copy in `RcBaselineTrainingService::examples`, its routing
+in `RcModelTrainingSourceService`, its entry in the `RcVehicleModelService` assign/
+remove allow-lists, the ×86 cleanup in `TrainFroudeExperiment`, the ×86 branches in
+`ml/train_rc_model_version.py`, and their tests. Requesting `motion-scale-86-v1` is
+now rejected. Historical soft-deleted rows and their encrypted artifacts are left in
+place for pinned sessions; they can no longer be trained, assigned or removed
+through the experiment tools. The recipe fingerprint changed, so any queued job
+from before this change must be queued again.
 
-Local result: candidate `01a27ecf-1008-7308-84d5-dd3a98912f7c` is assigned only
-to local Avanza vehicle 5. The shared registry remains RC baseline, revision 0.
-The existing owner/vehicle/ready/artifact guards apply to assignment and removal;
-experimental versions remain excluded from global activation and ordinary model
-inheritance. New segments select the assignment; existing segments keep their
-pinned artifact. Hosted training/assignment is separate and has not been run.
-No mobile contract, sensor scaling, native source or installed app changed.
-
-| Unscaled held-out RC intervals | Unscaled fit | ×86 fit |
-| --- | ---: | ---: |
-| Accuracy | 94.05% | 71.95% |
-| Macro F1 (seven classes) | 90.60% | 11.96% |
-| Harsh acceleration recall | 17/18 | 0/18 |
-| Harsh braking recall | 10/10 | 0/10 |
-| Harsh cornering recall | 11/23 | 0/23 |
-| Harsh swerve recall | 17/17 | 0/17 |
-
-The ×86 candidate predicts normal motion for all 353 held-out intervals;
-71.95% is the 254/353 normal-class share, not successful harsh detection.
-For the earlier reviewed acceleration interval whose original model score was
-81.29%, peak acceleration changes from 3.38819 to 291.38437 m/s² in the derived
-training copy. With the **unchanged** interval, the new forest gives harsh
-acceleration 0% and normal motion 99.49%. Applying the new forest to that scaled
-copy recovers 81.29% as an in-training scale-consistency check only, not validation.
-
-Learned dimensional tree splits increase about 86-fold; there is still no single
-per-maneuver physical threshold. Across forward-maximum split nodes, median
-threshold changes from 2.97428 to 255.78767 m/s²; yaw RMS median split changes
-from 0.59453 to 51.12987 rad/s. These medians summarize branch tests across the
-forest and must not be presented as standalone event thresholds. The winning
-harsh-class score gate remains 0.65, with the existing confirmation/review rules.
-Actual motorcycle/general vehicle accuracy is unmeasured; multiplying acceleration
-and angular velocity by one factor has no established physical transfer basis.
-
-The operator subsequently requested evaluation using matching ×86 copies as well.
-The trainer now also evaluates each scaled development-fold fit on the **scaled
-held-out sessions**, saving `validation.scaled_input_comparison` alongside the
-unchanged unscaled-input result. The comparator still fits/evaluates originals
-using exactly the same session folds. This adds no independent observations and
-does not change training or live inputs.
-
-| Matching-scale held-out RC intervals | Unscaled fit / original inputs | ×86 fit / ×86 copies |
-| --- | ---: | ---: |
-| Accuracy | 94.05% | 94.05% |
-| Macro F1 | 90.60% | 90.60% |
-| Harsh acceleration recall | 17/18 | 17/18 |
-| Harsh braking recall | 10/10 | 10/10 |
-| Harsh cornering recall | 11/23 | 11/23 |
-| Harsh swerve recall | 17/17 | 17/17 |
-
-The exact pooled class/confusion results match on this corpus. This demonstrates
-consistent mathematical scaling of the prepared RC signals, not transfer to real
-motorcycle/car dynamics. The previous 71.95% result remains valid for **unscaled**
-input to the scaled forest; it is retained, not relabeled or replaced by the new
-result. Existing Models UI fields continue to show unscaled-input validation;
-the explicit matched-scale comparison is available through the experiment command.
-
-For an existing owned candidate, use:
-
-```sh
-php artisan rc:models:scale-experiment <vehicle-id> <admin-id> --compare=<experiment-version-id>
-```
-
-`--compare` verifies active technical Admin access, exact vehicle/recipe, frozen
-snapshot, zero additions, ready state and encrypted artifact integrity. It refits
-the deterministic experiment and requires the resulting forest hash to equal the
-saved hash before adding only the matched metrics and comparison-recipe fingerprint.
-It does not overwrite either forest or change assignments, training provenance,
-raw data, original metrics or globally selected model. Local recalculation succeeded
-for the existing candidate; hosted recalculation has not been run.
-
-Matching-scale verification: the six Python trainer tests passed, including
-identical fold/session membership, scaled held-out inputs, unchanged unscaled
-comparison, deterministic forest and class metrics. The focused backend suite
-passed 39 tests (584 assertions), and the complete backend suite passed 1,806 tests
-(13,733 assertions). Scoped Pint and whitespace checks passed. Regression coverage
-verifies that recalculation changes only comparison metadata and refuses ordinary
-RC models before reading data or training. Actual locked-corpus recalculation
-verified the existing experiment hash and produced the matched metrics above.
-
-Sources: `RcBaselineTrainingService`, `RcModelTrainingSourceService`,
-`RcModelTrainingService`, `RcVehicleModelService`, `TrainScaledMotionExperiment`,
-`ml/train_rc_model_version.py` and their model/source/Python regression tests.
-
-Verification: six Python trainer tests passed, including deterministic weights,
-scaled-only fitting and unchanged held-out inputs. The full backend suite passed
-1,803 tests (13,709 assertions); after the final source-boundary test was added,
-the focused model/source suite passed 37 tests (568 assertions). Scoped Pint and
-`git diff --check` passed. The real frozen-corpus training completed successfully,
-including exported PHP/Python parity and original runtime checksum verification.
-No physical motorcycle run, phone installation or hosted deployment was performed.
+Verification: six Python trainer tests and the focused model/source/Froude backend
+suite (45 tests) passed; scoped Pint passed. The complete backend suite ran 1,829
+tests with 11 failures in unrelated payment, document, maneuver and operational-error
+tests, all of which passed when rerun on their own.
 
 ### Removal of the motorcycle augmentation experiment — 2026-12-13
 
@@ -7889,6 +7802,35 @@ available again, but the local report
 preview redirects to sign-in; populated responsive browser verification remains
 pending. The signed-in hosted tab is a separate preview and was not modified.
 
+### Management endpoint namespaces — 2026-12-19
+
+Shared Fleet Monitoring, Driving Analysis, geofence reads, navigation counts and
+Fleet private-channel authorization now use the authenticated role's `/owner`,
+`/admin` or `/staff` backend prefix. Technical research web routes remain under
+`/admin/rc-research`; normal web login/session/logout move to
+`/management/auth/{login,me,logout}`. Exact effective-role middleware preserves
+Owner precedence and the existing permission ceilings before domain checks.
+The limited analysis projection and route-dependent geofence activity fields are
+preserved. Business handover/release moves to Owner/Staff namespaces without
+changing its eligibility or workflow. Native/mobile URLs, bearer-token boundaries,
+research provenance/ownership, sensor protocols, models, stored reports and physical
+acceptance gates are unchanged. Deploy backend and website together; no phone
+rebuild or data migration is needed. See the [owning access contract](user-roles-and-access.md#separate-management-portal-namespaces--2026-12-19)
+for source paths, verification and remaining limits.
+
+### Annotation renderer test harness repair — 2026-12-19
+
+The existing eight AnnotationForm regressions failed before exercising the form
+because the Node renderer harness lacked its table/dialog imports. It also still
+expected combined time labels from the former card layout. The harness now loads
+the actual shared table/card primitives, supplies the closed dialog boundary,
+and checks labeled table cells for current intervals. Assertions retain the
+stale-watch, insertion, removal, ordering, reset, legacy lane-change and
+directional-swerve contracts. All eight pass; the complete web Node suite passes
+220/220, and web lint passes. Production AnnotationForm, schemas, saved labels,
+sensor processing and research access are unchanged. Source:
+`web-frontend/src/forms/research/AnnotationForm.test.mjs`.
+
 ### Management authorization update — 2026-11-23
 
 The website now separates Owner/Staff business operations from technical Admin research and monitoring. Owner-only accounts retain business handover/release without Admin membership. Current assigned Driver release remains unchanged. Technical Admin reads limited Driving Analysis records without customer finances/documents or booking-write permission. Research record ownership, native protocols, collection consent and physical acceptance requirements are unchanged; removing legacy Admin membership from an Owner does not transfer or delete that account's research files. See [the role migration and matrix](user-roles-and-access.md#owner-technical-admin-and-staff-separation--2026-11-23).
@@ -8028,6 +7970,25 @@ using four explicitly labeled Demo Grade fixtures in the isolated SQLite preview
 Automated tests cover decimal boundaries, server filters, aggregation, pagination,
 permissions, pending/null scores and unchanged stored snapshots. No deployed data
 was changed; hosted rollout and physical RC validation remain separate.
+
+### Driving Analysis overview grading dialog — 2026-12-18
+
+The Driving Analysis overview now exposes the existing Grading dialog beside its
+heading, using the same deduction and remark-band presentation as rental details.
+The overview loads the current policy independently of rentals, so empty lists and
+both Rentals/Operators tabs can show it. Loading and failure are explicit; failed
+policy reads can be retried. `GET /admin/driving-analysis/grading` uses existing
+`RentalDrivingScoreService` and `DrivingGradeRemarks` values, is private/no-store,
+and requires both driving-analysis and fleet-monitoring permissions. No client
+thresholds are invented and no stored report or grade is recalculated. The existing
+detail dialog retains its rental-specific grading payload.
+
+Sources: `BookingController::drivingGrading`, `routes/web.php`,
+`DrivingAnalysisModule`, `DrivingGradeDetails`, and `fleet.service.ts`. Focused
+Driving Analysis tests passed (10 tests / 123 assertions); the grading component's
+three tests, scoped Pint, web lint, TypeScript and production build passed. The
+complete backend suite passed 1,818 tests / 14,440 assertions. Browser and
+hosted deployment checks remain pending; no phone build is required.
 
 ### Driving remarks in reports and notifications — 2026-11-25
 

@@ -1,3 +1,4 @@
+import { managementApiPath } from "@/services/management/portal";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/services/http";
 import type { VehicleOptionValues } from "@/validations/vehicle/configuration";
 
@@ -15,16 +16,16 @@ export type VehicleConfigurationOption = {
 };
 
 export async function getVehicleOptions() {
-  return (await apiGet<VehicleOptions>("/admin/vehicle-options")).data;
+  return (await apiGet<VehicleOptions>(managementApiPath("/vehicle-options"))).data;
 }
 export async function getVehicleConfiguration() {
-  return (await apiGet<VehicleConfigurationOption[]>("/admin/vehicle-configuration")).data;
+  return (await apiGet<VehicleConfigurationOption[]>(managementApiPath("/vehicle-configuration"))).data;
 }
 export async function saveVehicleOption(section: VehicleOptionSection, values: VehicleOptionValues, id?: number) {
   return id
-    ? (await apiPut<VehicleConfigurationOption>("/admin/vehicle-configuration/" + id, values)).data
-    : (await apiPost<VehicleConfigurationOption>("/admin/vehicle-configuration", { ...values, section })).data;
+    ? (await apiPut<VehicleConfigurationOption>(managementApiPath("/vehicle-configuration/") + id, values)).data
+    : (await apiPost<VehicleConfigurationOption>(managementApiPath("/vehicle-configuration"), { ...values, section })).data;
 }
 export async function removeVehicleOption(id: number) {
-  await apiDelete<null>("/admin/vehicle-configuration/" + id);
+  await apiDelete<null>(managementApiPath("/vehicle-configuration/") + id);
 }

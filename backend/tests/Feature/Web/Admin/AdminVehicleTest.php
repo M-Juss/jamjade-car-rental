@@ -45,7 +45,7 @@ function vehiclePayload(array $overrides = []): array
 }
 
 it('creates vehicles with available status by default', function () {
-    $response = $this->actingAs(ownerUser())->postJson('/admin/vehicles', vehiclePayload());
+    $response = $this->actingAs(ownerUser())->postJson('/owner/vehicles', vehiclePayload());
 
     $response->assertCreated()
         ->assertJsonPath('data.status', VehicleStatus::Available->value)
@@ -60,7 +60,7 @@ it('creates vehicles with available status by default', function () {
 });
 
 it('allows owners to create unavailable vehicles', function () {
-    $response = $this->actingAs(ownerUser())->postJson('/admin/vehicles', vehiclePayload([
+    $response = $this->actingAs(ownerUser())->postJson('/owner/vehicles', vehiclePayload([
         'name' => 'Toyota Fortuner V',
         'status' => VehicleStatus::Unavailable->value,
     ]));
@@ -78,14 +78,14 @@ it('allows owners to create unavailable vehicles', function () {
 it('rejects retired dashcam features on create and update', function (string $feature) {
     $owner = ownerUser();
 
-    $this->actingAs($owner)->postJson('/admin/vehicles', vehiclePayload([
+    $this->actingAs($owner)->postJson('/owner/vehicles', vehiclePayload([
         'features' => ['Air Conditioning', $feature],
     ]))->assertUnprocessable()->assertJsonValidationErrors('features');
 
     $vehicle = Vehicle::factory()->create();
     $vehicle->features()->create(['feature_name' => 'Air Conditioning']);
 
-    $this->putJson("/admin/vehicles/{$vehicle->id}", [
+    $this->putJson("/owner/vehicles/{$vehicle->id}", [
         'features' => ['Air Conditioning', $feature],
     ])->assertUnprocessable()->assertJsonValidationErrors('features');
 
@@ -93,7 +93,7 @@ it('rejects retired dashcam features on create and update', function (string $fe
 })->with(['Dashcam', 'dashcam', ' DASHCAM ']);
 
 it('continues to accept non-recording vehicle features', function () {
-    $this->actingAs(ownerUser())->postJson('/admin/vehicles', vehiclePayload([
+    $this->actingAs(ownerUser())->postJson('/owner/vehicles', vehiclePayload([
         'features' => ['Reverse Camera', 'GPS Navigation'],
     ]))->assertCreated()->assertJsonPath('data.features', ['GPS Navigation', 'Reverse Camera']);
 });
@@ -106,26 +106,26 @@ it('lets Owner create and Owner or Staff edit shared custom vehicle features', f
     $user = User::factory()->create();
     $user->assignRole($role);
 
-    $response = $this->actingAs($admin)->postJson('/admin/vehicles', vehiclePayload([
+    $response = $this->actingAs($admin)->postJson('/owner/vehicles', vehiclePayload([
         'features' => ['Air Conditioning', 'Roof rack'],
     ]))->assertCreated();
     $vehicleId = $response->json('data.id');
     $this->actingAs($user);
 
-    $this->getJson("/admin/vehicles/{$vehicleId}")
+    $this->getJson("/{$role}/vehicles/{$vehicleId}")
         ->assertOk()->assertJsonPath('data.features', ['Air Conditioning', 'Roof rack']);
-    $this->putJson("/admin/vehicles/{$vehicleId}", [
+    $this->putJson("/{$role}/vehicles/{$vehicleId}", [
         'fuel_type' => 'Gasoline',
         'features' => ['Roof rack', 'Sunroof'],
     ])->assertOk()->assertJsonPath('data.features', ['Roof rack', 'Sunroof']);
-    $this->getJson("/admin/vehicles/{$vehicleId}")
+    $this->getJson("/{$role}/vehicles/{$vehicleId}")
         ->assertOk()->assertJsonPath('data.features', ['Roof rack', 'Sunroof']);
 })->with([UserRole::Owner->value, UserRole::Staff->value]);
 
 it('stores uploaded vehicle images as public storage paths', function () {
     Storage::fake('public');
 
-    $response = $this->actingAs(ownerUser())->post('/admin/vehicles', vehiclePayload([
+    $response = $this->actingAs(ownerUser())->post('/owner/vehicles', vehiclePayload([
         'name' => 'Toyota Altis G',
         'images' => [UploadedFile::fake()->image('altis.jpg', 1, 1)],
     ]));
@@ -147,7 +147,7 @@ it('requires the add vehicle form core fields', function () {
         'images' => [],
     ]);
 
-    $this->actingAs(ownerUser())->postJson('/admin/vehicles', $payload)
+    $this->actingAs(ownerUser())->postJson('/owner/vehicles', $payload)
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['description', 'plate_number', 'features', 'images']);
 });
@@ -155,10 +155,10 @@ it('requires the add vehicle form core fields', function () {
 it('requires unique vehicle plate numbers', function () {
     $owner = ownerUser();
 
-    $this->actingAs($owner)->postJson('/admin/vehicles', vehiclePayload())
+    $this->actingAs($owner)->postJson('/owner/vehicles', vehiclePayload())
         ->assertCreated();
 
-    $this->actingAs($owner)->postJson('/admin/vehicles', vehiclePayload([
+    $this->actingAs($owner)->postJson('/owner/vehicles', vehiclePayload([
         'name' => 'Toyota Vios E',
         'model' => 'Vios E',
     ]))
@@ -168,7 +168,7 @@ it('requires unique vehicle plate numbers', function () {
 
 it('validates vehicle list filters and pagination limits', function () {
     $this->actingAs(ownerUser())
-        ->getJson('/admin/vehicles?status=unknown&per_page=101')
+        ->getJson('/owner/vehicles?status=unknown&per_page=101')
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['status', 'per_page']);
 });

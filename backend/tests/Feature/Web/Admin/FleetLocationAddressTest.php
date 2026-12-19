@@ -55,14 +55,14 @@ function addressBooking(): Booking
 it('resolves the stored point and shares encrypted results across viewers', function () {
     fakeAddressLookup();
     $booking = addressBooking();
-    $url = '/admin/fleet-tracker/'.$booking->booking_code.'/location-address';
+    $url = '/owner/fleet-tracker/'.$booking->booking_code.'/location-address';
     $this->actingAs(vehicleManagerUser())->getJson($url.'?lat=0&lon=0')->assertOk()
         ->assertJsonPath('data.address', 'Sample Street, Sample City')->assertJsonPath('data.location.latitude', 14.5995)
         ->assertJsonPath('data.locationAt', now()->toISOString())->assertJsonPath('data.attribution.0.text', 'Powered by Geoapify')
         ->assertJsonPath('data.attribution.1.text', '© OpenStreetMap contributors')->assertHeader('Cache-Control', 'no-store, private');
     $admin = User::factory()->create();
     $admin->assignRole('admin');
-    $this->actingAs($admin)->getJson($url)->assertOk()->assertJsonPath('data.address', 'Sample Street, Sample City');
+    $this->actingAs($admin)->getJson(str_replace('/owner/', '/admin/', $url))->assertOk()->assertJsonPath('data.address', 'Sample Street, Sample City');
     Http::assertSentCount(1);
     Http::assertSent(fn ($r) => $r['lat'] === 14.5995 && $r['lon'] === 120.9842 && $r['apiKey'] === 'fake-provider-key');
     $cached = Cache::get('fleet-address:'.$booking->id);
@@ -74,7 +74,7 @@ it('resolves the stored point and shares encrypted results across viewers', func
 it('bounds moving points to one provider call per minute and replaces the cached result', function () {
     fakeAddressLookup();
     $booking = addressBooking();
-    $url = '/admin/fleet-tracker/'.$booking->booking_code.'/location-address';
+    $url = '/owner/fleet-tracker/'.$booking->booking_code.'/location-address';
     $this->actingAs(vehicleManagerUser())->getJson($url)->assertOk();
     $booking->telematicsTrip->update(['latest_location' => ['latitude' => 14.6, 'longitude' => 120.99, 'accuracy' => 5]]);
     $this->travel(59)->seconds();
@@ -96,14 +96,14 @@ it('does not geocode locations outside the consent release and retention boundar
         'unreleased' => $booking->telematicsSetupSession->update(['status' => 'in_progress']),
         'received' => $booking->returnRecord()->create(['vehicle_received_at' => now()]),
     };
-    $this->actingAs(vehicleManagerUser())->getJson('/admin/fleet-tracker/'.$booking->booking_code.'/location-address')
+    $this->actingAs(vehicleManagerUser())->getJson('/owner/fleet-tracker/'.$booking->booking_code.'/location-address')
         ->assertOk()->assertJsonPath('data.address', null)->assertJsonPath('data.location', null);
     Http::assertNothingSent();
 })->with(['expired', 'ended', 'no_consent', 'missing', 'unreleased', 'received']);
 
 it('requires management authentication permission and an ongoing rental', function () {
     $booking = addressBooking();
-    $url = '/admin/fleet-tracker/'.$booking->booking_code.'/location-address';
+    $url = '/owner/fleet-tracker/'.$booking->booking_code.'/location-address';
     $this->getJson($url)->assertUnauthorized();
     $this->actingAs(customerUser())->getJson($url)->assertForbidden();
     $staff = User::factory()->create();
@@ -126,7 +126,7 @@ it('fails safely on missing configuration and upstream errors without exposing p
     if ($scenario === 'network') {
         Http::fake(fn () => throw new RuntimeException('Private provider URL and key'));
     }
-    $url = '/admin/fleet-tracker/'.$booking->booking_code.'/location-address';
+    $url = '/owner/fleet-tracker/'.$booking->booking_code.'/location-address';
     $this->actingAs(vehicleManagerUser())->getJson($url)->assertStatus(503)
         ->assertJsonPath('message', 'Address lookup is unavailable.')->assertDontSee('Private provider');
     if ($scenario !== 'missing_key') {
@@ -145,7 +145,7 @@ it('discards provider results when the rental ends or moves during a request', f
 
         return Http::response(['results' => [['formatted' => 'Outdated address']]]);
     });
-    $this->actingAs(vehicleManagerUser())->getJson('/admin/fleet-tracker/'.$booking->booking_code.'/location-address')
+    $this->actingAs(vehicleManagerUser())->getJson('/owner/fleet-tracker/'.$booking->booking_code.'/location-address')
         ->assertOk()->assertJsonPath('data.address', null)->assertDontSee('Outdated address');
     expect(Cache::has('fleet-address:'.$booking->id))->toBeFalse();
 })->with([true, false]);

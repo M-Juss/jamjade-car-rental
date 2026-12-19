@@ -19,7 +19,7 @@ class SelfDriveCustomerResource extends JsonResource
             'email' => $this->email,
             'contactNumber' => $this->phone_number,
             'createdAt' => $this->created_at?->toISOString(),
-            'registeredDetails' => $this->when($request->routeIs('admin.self-drive-verification.show'), fn () => [
+            'registeredDetails' => $this->when($request->routeIs('owner.self-drive-verification.show', 'staff.self-drive-verification.show'), fn () => [
                 'name' => $this->name,
                 'age' => $this->customerProfile?->birthdate?->age,
                 'dateOfBirth' => $this->customerProfile?->birthdate?->format('M j, Y'),
@@ -31,7 +31,7 @@ class SelfDriveCustomerResource extends JsonResource
                 'phoneNumber' => $contact->phone_number,
             ])->values()),
             ...$summary,
-            'documents' => $this->when($request->routeIs('admin.self-drive-verification.show'), fn () => collect(CustomerDocument::requiredSelfDriveDocumentsFor($this->resource))
+            'documents' => $this->when($request->routeIs('owner.self-drive-verification.show', 'staff.self-drive-verification.show'), fn () => collect(CustomerDocument::requiredSelfDriveDocumentsFor($this->resource))
                 ->map(fn (string $type) => [
                     'type' => $type,
                     'document' => $this->documents->firstWhere('document_type', $type)

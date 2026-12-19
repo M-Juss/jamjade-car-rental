@@ -1,3 +1,4 @@
+import { managementApiPath } from "@/services/management/portal";
 import { apiGet, apiPut } from "@/services/http";
 import { TABLE_PAGE_SIZE } from "@/lib/table-pagination";
 import { featureFeedbackSchema, type FeatureFeedbackInput } from "@/validations/feedback/schemas";
@@ -15,7 +16,7 @@ export type CustomerFeedback = {
 export type PublicFeedback = { id: number; name: string; rating: number; comment: string };
 
 export async function getCustomerFeedback(customerId: number, page: number) {
-  const response = await apiGet<CustomerFeedback[]>(`/admin/reports/customers/${customerId}/feedback?page=${page}&per_page=${TABLE_PAGE_SIZE}`);
+  const response = await apiGet<CustomerFeedback[]>(managementApiPath(`/reports/customers/${customerId}/feedback?page=${page}&per_page=${TABLE_PAGE_SIZE}`));
   return {
     reviews: response.data,
     total: Number(response.meta?.total ?? 0),
@@ -25,7 +26,7 @@ export async function getCustomerFeedback(customerId: number, page: number) {
 }
 
 export async function featureFeedback(id: number, input: FeatureFeedbackInput) {
-  return (await apiPut<CustomerFeedback>(`/admin/feedback/${id}/featured`, featureFeedbackSchema.parse(input))).data;
+  return (await apiPut<CustomerFeedback>(managementApiPath(`/feedback/${id}/featured`), featureFeedbackSchema.parse(input))).data;
 }
 
 export async function getPublicFeedback(page = 1) {

@@ -31,10 +31,10 @@ function fleetAuthPayload(array $overrides = []): array
 }
 
 it('signs only the private fleet channel for active permitted web personnel', function () {
-    foreach (['admin', 'staff'] as $role) {
+    foreach (['owner', 'admin', 'staff'] as $role) {
         $user = User::factory()->create();
         $user->assignRole($role);
-        $response = $this->actingAs($user, 'web')->postJson('/admin/broadcasting/auth', fleetAuthPayload())
+        $response = $this->actingAs($user, 'web')->postJson('/'.$role.'/broadcasting/auth', fleetAuthPayload())
             ->assertOk()->assertJsonStructure(['data' => ['auth']]);
         $expected = config('broadcasting.connections.reverb.key').':'.hash_hmac('sha256', '123.456:private-fleet-monitoring', config('broadcasting.connections.reverb.secret'));
         expect($response->json('data.auth'))->toBe($expected)
@@ -43,23 +43,23 @@ it('signs only the private fleet channel for active permitted web personnel', fu
 });
 
 it('denies guests inactive accounts other roles and staff whose permission was revoked', function () {
-    $this->postJson('/admin/broadcasting/auth', fleetAuthPayload())->assertUnauthorized();
+    $this->postJson('/owner/broadcasting/auth', fleetAuthPayload())->assertUnauthorized();
     foreach (['customer', 'driver'] as $role) {
         $user = User::factory()->create();
         $user->assignRole($role)->givePermissionTo('view fleet tracker');
-        $this->actingAs($user)->postJson('/admin/broadcasting/auth', fleetAuthPayload())->assertForbidden();
+        $this->actingAs($user)->postJson('/owner/broadcasting/auth', fleetAuthPayload())->assertForbidden();
     }
     $staff = User::factory()->create(['is_active' => false]);
     $staff->assignRole('staff');
-    $this->actingAs($staff)->postJson('/admin/broadcasting/auth', fleetAuthPayload())->assertForbidden();
+    $this->actingAs($staff)->postJson('/staff/broadcasting/auth', fleetAuthPayload())->assertForbidden();
     $staff->update(['is_active' => true]);
     Role::findByName('staff')->revokePermissionTo('view fleet tracker');
     $staff->unsetRelation('roles');
-    $this->actingAs($staff)->postJson('/admin/broadcasting/auth', fleetAuthPayload())->assertForbidden();
+    $this->actingAs($staff)->postJson('/staff/broadcasting/auth', fleetAuthPayload())->assertForbidden();
 });
 
 it('validates the socket channel and disallows JSONP', function (array $overrides, string $field) {
-    $this->actingAs(vehicleManagerUser())->postJson('/admin/broadcasting/auth', fleetAuthPayload($overrides))
+    $this->actingAs(vehicleManagerUser())->postJson('/owner/broadcasting/auth', fleetAuthPayload($overrides))
         ->assertUnprocessable()->assertJsonValidationErrors($field);
 })->with([
     [['socket_id' => 'bad'], 'socket_id'],
@@ -72,8 +72,8 @@ it('validates the socket channel and disallows JSONP', function (array $override
 it('does not accept a mobile bearer token in place of a management web session', function () {
     $user = vehicleManagerUser();
     $token = $user->createToken('test-mobile')->plainTextToken;
-    $this->withToken($token)->postJson('/admin/broadcasting/auth', fleetAuthPayload())->assertUnauthorized();
-    $this->withToken($token)->getJson('/admin/fleet-tracker')->assertUnauthorized();
+    $this->withToken($token)->postJson('/owner/broadcasting/auth', fleetAuthPayload())->assertUnauthorized();
+    $this->withToken($token)->getJson('/owner/fleet-tracker')->assertUnauthorized();
 });
 
 it('publishes only after commit and does not publish rolled back changes', function () {

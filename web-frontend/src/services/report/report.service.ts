@@ -1,10 +1,11 @@
+import { managementApiPath } from "@/services/management/portal";
 import { ApiError, GENERIC_ERROR_MESSAGE, apiGet, buildApiUrl } from "@/services/http";
 import { TABLE_PAGE_SIZE } from "@/lib/table-pagination";
 import type { DashboardResponse, ReportData, ReportSelection } from "./types";
 
 export async function getDashboard(start: string, end: string) {
   const query = new URLSearchParams({ start, end });
-  const response = await apiGet<DashboardResponse>(`/admin/dashboard?${query.toString()}`);
+  const response = await apiGet<DashboardResponse>(managementApiPath(`/dashboard?${query.toString()}`));
 
   return response.data;
 }
@@ -23,7 +24,7 @@ function reportQuery(selection: ReportSelection, includePage = true) {
 }
 
 export async function getReports(selection: ReportSelection) {
-  const response = await apiGet<ReportData>(`/admin/reports?${reportQuery(selection)}`);
+  const response = await apiGet<ReportData>(managementApiPath(`/reports?${reportQuery(selection)}`));
   return response.data;
 }
 
@@ -41,7 +42,7 @@ export async function downloadReport(selection: ReportSelection) {
   query.set("export_scope", "all");
 
   try {
-    response = await fetch(buildApiUrl(`/admin/reports/csv?${query}`), {
+    response = await fetch(buildApiUrl(managementApiPath(`/reports/csv?${query}`)), {
       credentials: "include",
       headers: {
         Accept: "text/csv",

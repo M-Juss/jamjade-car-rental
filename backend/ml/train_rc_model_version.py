@@ -12,9 +12,8 @@ from threadpoolctl import threadpool_limits
 from train_pilot_v2 import CLASSES, environment, metrics, models, require
 
 EXPERIMENT = 'acceleration-scale-5pct-v1'
-SCALE_EXPERIMENT = 'motion-scale-86-v1'
 FROUDE_EXPERIMENT = 'giorno-wheelbase-froude-v1'
-TRANSFORMED = (SCALE_EXPERIMENT, FROUDE_EXPERIMENT)
+TRANSFORMED = (FROUDE_EXPERIMENT,)
 
 
 def augment_acceleration(x, y):
@@ -54,10 +53,6 @@ def train(payload):
     if augmentation in TRANSFORMED:
         scaled = np.asarray([r.get('scaled_features', []) for r in rows], dtype=np.float64)
         require(scaled.shape == x.shape and np.isfinite(scaled).all(), 'Scaled feature pairs differ.')
-        # Time, counts and ratios keep their units; only dimensional signals scale.
-        if augmentation == SCALE_EXPERIMENT:
-            factors = np.ones(35); factors[:30] = 86; factors[31] = 86
-            require(np.allclose(scaled, x * factors, rtol=1e-10, atol=1e-10), 'Scaled sample features differ.')
     predictions = np.empty(len(y), dtype=object)
     baseline_predictions = np.empty(len(y), dtype=object)
     scaled_predictions = np.empty(len(y), dtype=object)
@@ -87,17 +82,9 @@ def train(payload):
                   'folds': splitter.n_splits, 'group_count': len(set(groups)), 'class_counts': dict(Counter(targets)), 'scope': 'RC research validation'}
     if augmentation:
         validation.update({'scope': 'Experimental RC augmentation; motorcycle accuracy unverified',
-                           'augmentation': augmentation, 'factors': [86] if augmentation == SCALE_EXPERIMENT else [0.95, 1.05],
+                           'augmentation': augmentation, 'factors': [0.95, 1.05],
                            'original_examples': len(rows), 'fit_examples': len(train_y),
                            'unaugmented_comparison': metrics(y.tolist(), baseline_predictions.tolist())})
-    if augmentation == SCALE_EXPERIMENT:
-        validation.update({'scope': 'Scaled RC training, unscaled RC validation; real-vehicle accuracy unverified',
-                           'training_input': 'six prepared signals multiplied by 86 before feature extraction',
-                           'validation_input': 'unscaled held-out sessions', 'live_scaling': False,
-                           'scaled_input_comparison': {
-                               **metrics(y.tolist(), scaled_predictions.tolist()),
-                               'validation_input': 'held-out six-axis signals multiplied by 86',
-                               'scope': 'Matched-scale RC experiment only; real-vehicle accuracy unverified'}})
     if augmentation == FROUDE_EXPERIMENT:
         time_factor = math.sqrt(1312 / 213)
         validation.update({'scope': 'Froude-derived RC experiment; motorcycle accuracy unverified',

@@ -380,7 +380,7 @@ it('shows Driving Analysis only for completed rentals with booking and fleet acc
     $staff = User::factory()->create(['is_active' => true]);
     $staff->assignRole('staff')->syncPermissions(['manage bookings']);
     $staff->roles()->firstOrFail()->revokePermissionTo('view fleet tracker');
-    $this->actingAs($staff, 'web')->getJson($path)->assertForbidden();
+    $this->actingAs($staff, 'web')->getJson(str_replace('/admin/', '/staff/', $path))->assertForbidden();
 
     $this->actingAs($admin, 'web')->getJson($path)->assertOk()
         ->assertHeader('Cache-Control', 'no-store, private')
@@ -459,7 +459,7 @@ it('uses confirmed events for consistent finalized grades in the list and report
         ->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath($key, $report);
     $staff = User::factory()->create(['is_active' => true]);
     $staff->assignRole('staff')->roles()->firstOrFail()->revokePermissionTo('view fleet tracker');
-    $this->actingAs($staff, 'web')->getJson('/admin/driving-analysis')->assertForbidden();
+    $this->actingAs($staff, 'web')->getJson('/staff/driving-analysis')->assertForbidden();
 });
 
 it('immediately finalizes received events and rejects new batches after completion', function () {

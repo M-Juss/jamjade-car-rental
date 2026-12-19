@@ -1,7 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import Dashboard from "@/modules/management/dashboard/DashboardModule";
-
-export default function AdminDashboard() {
-  return <Dashboard />;
+export default function AdminPage() {
+  redirect("/admin/fleet");
 }

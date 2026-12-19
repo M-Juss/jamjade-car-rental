@@ -54,7 +54,7 @@ export default function ManagementMobileHeader({ portal, counts, countsError }: 
 
       <Sheet open={navOpen} onOpenChange={setNavOpen}>
         <SheetContent id="management-mobile-nav" side="left" className="w-72 max-w-[288px] gap-0 border-r border-border p-0" showCloseButton>
-          <SheetTitle className="sr-only">{portal === "admin" ? "Admin" : "Staff"} navigation</SheetTitle>
+          <SheetTitle className="sr-only">{portal === "owner" ? "Owner" : portal === "admin" ? "Admin" : "Staff"} navigation</SheetTitle>
           <div className="mx-3 mb-1 mt-3 flex h-11 items-center gap-2.5">
             <Image src="/JamJadeLogo-solid.png" alt="JamJade" width={36} height={36} sizes="36px" className="object-contain" />
             <p className="text-sm font-semibold tracking-tight text-foreground">JamJade Car Rental</p>

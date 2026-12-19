@@ -1,3 +1,4 @@
+import { managementApiPath } from "@/services/management/portal";
 import { apiGet } from "@/services/http";
 
 export type ManagementNavigationCounts = {
@@ -13,5 +14,5 @@ export function refreshManagementCounts() {
 }
 
 export async function getManagementNavigationCounts() {
-  return (await apiGet<ManagementNavigationCounts>("/admin/navigation-counts")).data;
+  return (await apiGet<ManagementNavigationCounts>(managementApiPath("/navigation-counts"))).data;
 }

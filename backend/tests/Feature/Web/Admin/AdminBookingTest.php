@@ -58,7 +58,7 @@ it('keeps a booking with a pending PayPal checkout visible in the admin table', 
         'currency' => 'PHP',
     ]);
 
-    $this->actingAs($admin)->getJson('/admin/bookings')
+    $this->actingAs($admin)->getJson('/owner/bookings')
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.bookingCode', $booking->booking_code)
@@ -96,13 +96,13 @@ it('separates current bookings from terminal history for management users', func
         ]);
     }
 
-    $this->actingAs($staff)->getJson('/admin/bookings?group=booking&per_page=2')
+    $this->actingAs($staff)->getJson('/staff/bookings?group=booking&per_page=2')
         ->assertOk()
         ->assertJsonPath('meta.total', 4)
         ->assertJsonPath('meta.last_page', 2)
         ->assertJsonCount(2, 'data');
 
-    $this->actingAs($admin)->getJson('/admin/bookings?group=history&per_page=10')
+    $this->actingAs($admin)->getJson('/owner/bookings?group=history&per_page=10')
         ->assertOk()
         ->assertJsonPath('meta.total', 4)
         ->assertJsonPath('meta.status_counts.completed', 1)
@@ -111,22 +111,22 @@ it('separates current bookings from terminal history for management users', func
         ->assertJsonPath('meta.status_counts.no_show', 1)
         ->assertJsonCount(4, 'data');
 
-    $this->actingAs($admin)->getJson('/admin/bookings?group=history&status=returned')
+    $this->actingAs($admin)->getJson('/owner/bookings?group=history&status=returned')
         ->assertOk()
         ->assertJsonPath('meta.total', 0);
 
-    $this->actingAs($admin)->getJson('/admin/bookings?group=unknown')
+    $this->actingAs($admin)->getJson('/owner/bookings?group=unknown')
         ->assertUnprocessable()
         ->assertJsonValidationErrors('group');
 
     $pending = Booking::query()->where('booking_code', 'BK-GROUP-PENDING')->firstOrFail();
-    $this->actingAs($admin)->postJson("/admin/bookings/{$pending->id}/reject", [
+    $this->actingAs($admin)->postJson("/owner/bookings/{$pending->id}/reject", [
         'reason' => 'Vehicle unavailable.',
     ])->assertOk();
 
-    $this->actingAs($staff)->getJson('/admin/bookings?group=booking')
+    $this->actingAs($staff)->getJson('/staff/bookings?group=booking')
         ->assertJsonPath('meta.total', 3);
-    $this->actingAs($staff)->getJson('/admin/bookings?group=history')
+    $this->actingAs($staff)->getJson('/staff/bookings?group=history')
         ->assertJsonPath('meta.total', 5);
 });
 
@@ -155,12 +155,12 @@ it('keeps terminal booking history view only for management actions', function (
         'total_amount' => 3500,
     ]);
 
-    $this->actingAs($admin)->getJson("/admin/bookings/{$booking->id}")
+    $this->actingAs($admin)->getJson("/owner/bookings/{$booking->id}")
         ->assertOk()
         ->assertJsonPath('data.statusKey', BookingStatus::Completed->value);
-    $this->actingAs($admin)->postJson("/admin/bookings/{$booking->id}/resend-confirmation-email")
+    $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/resend-confirmation-email")
         ->assertUnprocessable();
-    $this->actingAs($admin)->postJson("/admin/bookings/{$booking->id}/monitoring-zones", [
+    $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/monitoring-zones", [
         'name' => 'History boundary',
         'notify_on_enter' => true, 'notify_on_exit' => true,
         'geometry_type' => 'circle',
@@ -168,7 +168,7 @@ it('keeps terminal booking history view only for management actions', function (
         'center_longitude' => 121.0,
         'radius_meters' => 100,
     ])->assertUnprocessable();
-    $this->actingAs($admin)->postJson("/admin/bookings/{$booking->id}/complete")
+    $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/complete")
         ->assertUnprocessable();
 
     $this->assertDatabaseMissing('booking_geofences', ['booking_id' => $booking->id]);
@@ -199,7 +199,7 @@ it('returns finalized inspection progress in the booking list', function () {
         'total_amount' => 3500,
     ]);
 
-    $this->actingAs($admin)->getJson('/admin/bookings')
+    $this->actingAs($admin)->getJson('/owner/bookings')
         ->assertOk()
         ->assertJsonPath('data.0.rentalProgress.outgoingFinalized', false)
         ->assertJsonPath('data.0.rentalProgress.incomingFinalized', false);
@@ -212,7 +212,7 @@ it('returns finalized inspection progress in the booking list', function () {
         'finalized_at' => now(),
     ]);
 
-    $this->actingAs($admin)->getJson('/admin/bookings')
+    $this->actingAs($admin)->getJson('/owner/bookings')
         ->assertOk()
         ->assertJsonPath('data.0.rentalProgress.outgoingFinalized', true)
         ->assertJsonPath('data.0.rentalProgress.incomingFinalized', false);
@@ -225,7 +225,7 @@ it('returns finalized inspection progress in the booking list', function () {
         'finalized_at' => now(),
     ]);
 
-    $this->actingAs($admin)->getJson('/admin/bookings')
+    $this->actingAs($admin)->getJson('/owner/bookings')
         ->assertOk()
         ->assertJsonPath('data.0.rentalProgress.outgoingFinalized', true)
         ->assertJsonPath('data.0.rentalProgress.incomingFinalized', true);
@@ -258,7 +258,7 @@ it('allows an admin to confirm a pending booking through session auth', function
         'total_amount' => 3500,
     ]);
 
-    $response = $this->actingAs($admin)->postJson("/admin/bookings/{$booking->id}/confirm", [
+    $response = $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/confirm", [
         'reason' => 'Documents and down payment checked.',
     ]);
 
@@ -313,7 +313,7 @@ it('allows an admin to force resend a paid booking confirmation email', function
     ]);
 
     $this->actingAs($admin)
-        ->postJson("/admin/bookings/{$booking->id}/resend-confirmation-email")
+        ->postJson("/owner/bookings/{$booking->id}/resend-confirmation-email")
         ->assertOk()
         ->assertJsonPath('message', 'Booking confirmation email resent successfully.')
         ->assertJsonPath('data.emailStatus', 'queued');
@@ -340,7 +340,7 @@ it('requires a completed customer payment before issuing rental information and 
         'price_per_day' => 3500, 'duration_days' => 1, 'subtotal' => 3500, 'total_amount' => 3500,
     ]);
 
-    $this->actingAs($admin)->postJson("/admin/bookings/{$booking->id}/resend-confirmation-email")
+    $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/resend-confirmation-email")
         ->assertUnprocessable()->assertJsonPath('message', 'A receipt requires a recorded completed customer payment.');
 
     $this->assertDatabaseCount('booking_payment_documents', 0);
@@ -375,6 +375,6 @@ it('prevents staff from manually resending booking confirmation emails', functio
     ]);
 
     $this->actingAs($staff)
-        ->postJson("/admin/bookings/{$booking->id}/resend-confirmation-email")
+        ->postJson("/owner/bookings/{$booking->id}/resend-confirmation-email")
         ->assertForbidden();
 });

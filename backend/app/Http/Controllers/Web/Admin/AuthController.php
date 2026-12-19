@@ -38,20 +38,20 @@ class AuthController extends Controller
             ]);
         }
 
-        if (! $this->hasAdminAccess($user)) {
+        if (! $this->hasManagementAccess($user)) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             throw ValidationException::withMessages([
-                'email' => ['This account does not have web admin access.'],
+                'email' => ['This account does not have management web access.'],
             ]);
         }
 
         $request->session()->regenerate();
         $user->forceFill(['last_login_at' => now()])->save();
 
-        return $this->success('Admin login successful.', [
+        return $this->success('Login successful.', [
             'user' => new UserResource($user->fresh()->load('roles')),
         ]);
     }
@@ -70,10 +70,10 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return $this->noData('Admin logout successful.');
+        return $this->noData('Logout successful.');
     }
 
-    private function hasAdminAccess($user): bool
+    private function hasManagementAccess($user): bool
     {
         return ManagementAccess::role($user) !== null;
     }

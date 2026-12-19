@@ -144,19 +144,12 @@ it('rejects a reviewed motorcycle recording from the RC training corpus', functi
         ->toThrow(ValidationException::class);
 });
 
-it('freezes a separate x86 candidate from the baseline without additions or live scaling', function () {
+it('rejects the removed ×86 scale recipe', function () {
     $vehicle = availableVehicle();
     $service = Mockery::mock(RcModelTrainingService::class, [app(RcModelDatasetService::class), app(RcModelTrainingSourceService::class)])->makePartial();
     $service->shouldReceive('available')->andReturn(true);
-    $candidate = $service->request($this->actor, ['name' => 'Synthetic ×86 experiment', 'base_model_id' => 'baseline', 'recording_ids' => []], $vehicle->id, RcModelTrainingService::SCALE_EXPERIMENT);
-    expect($candidate->selection)->toBe([])
-        ->and($candidate->training_basis['baseline_snapshot_sha256'])->toBe(RcBaselineTrainingService::SNAPSHOT_SHA256)
-        ->and($candidate->training_basis['experiment']['factor'])->toBe(86)
-        ->and($candidate->training_basis['experiment']['live_scaling'])->toBeFalse()
-        ->and($candidate->training_basis['experiment']['vehicle_id'])->toBe($vehicle->id);
-    $this->baseline->shouldReceive('examples')->once()->with(true)->andReturn([['synthetic' => true]]);
-    expect(app(RcModelTrainingSourceService::class)->examples($candidate->training_basis))->toBe([['synthetic' => true]]);
-    expect(fn () => $service->request($this->actor, ['name' => 'Invalid', 'base_model_id' => 'new', 'recording_ids' => []], $vehicle->id, RcModelTrainingService::SCALE_EXPERIMENT))->toThrow(HttpException::class);
+    expect(fn () => $service->request($this->actor, ['name' => 'Removed experiment', 'base_model_id' => 'baseline', 'recording_ids' => []], $vehicle->id, 'motion-scale-86-v1'))->toThrow(HttpException::class);
+    expect(RcModelVersion::count())->toBe(0);
 });
 
 it('freezes separate Froude provenance and routes only its baseline examples through the transform', function () {

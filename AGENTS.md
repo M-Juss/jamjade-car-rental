@@ -20,7 +20,7 @@ Keep the programmer's architecture reference at `docs/system-architecture-and-te
 
 - Laravel is the authoritative backend, data-access layer, validation boundary, and authorization boundary.
 - Read `docs/user-roles-and-access.md` before changing personnel roles, account lifecycle, or Staff/Driver authorization. Owner handles business, Admin handles technical research/monitoring, and Staff handles operations; see the active role matrix and Owner verification rules.
-- The web frontend uses Laravel's stateful session, cookie, and CSRF authentication flow.
+- The web frontend uses Laravel's stateful session, cookie, and CSRF authentication flow. Owner uses `/owner`, technical Admin `/admin`, and Staff `/staff`; shared web authentication uses `/management/auth/{login,me,logout}`.
 - The mobile frontend uses Laravel Sanctum bearer tokens stored through the existing secure storage abstraction.
 - Both frontends communicate with Laravel through the existing API service layers. Do not call backend URLs directly from presentation components when a service module should own the request.
 - Treat Laravel Form Requests as request contracts and Laravel API Resources as response contracts.

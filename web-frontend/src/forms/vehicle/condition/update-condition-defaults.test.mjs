@@ -1,3 +1,5 @@
+import * as managementPortal from '../../../services/management/portal.ts';
+managementPortal.setManagementApiUser({ roles: ['owner'] });
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -9,6 +11,7 @@ function loadSource(path, dependencies) {
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText, { exports, require(name) {
+    if (name === '@/services/management/portal') return managementPortal;
     assert.ok(name in dependencies, `Unexpected dependency: ${name}`);
     return dependencies[name];
   } });

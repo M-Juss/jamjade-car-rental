@@ -18,22 +18,14 @@ without a separate active-model card. The descriptor reads bounded frozen metada
 not sensor samples or forest weights; experimental versions are excluded from the
 shared activation list. See the [table contract](telematics-master-plan.md#original-rc-baseline-in-the-models-table--2026-12-18).
 
-2026-12-16 experiment: the backend-only `motion-scale-86-v1` recipe derives
-scaled prepared samples from the frozen RC development snapshot and trains a
-separate forest. Unscaled grouped validation and an unscaled comparator are saved
-in existing model metrics. The same private registry serves future Avanza segments;
-no client/native pipeline change or global baseline replacement is involved.
-The trainer also saves matching-scale held-out metrics separately; guarded
-`--compare` recalculates them only when the refitted experimental forest hash
-matches the saved artifact. It replaces no forest or live-input contract.
-See the [results and limitations](telematics-master-plan.md#separate-86-training-experiment--2026-12-16).
+The 2026-12-16 backend-only `motion-scale-86-v1` experiment was removed on
+2026-12-19; see the [removal note](telematics-master-plan.md#86-scale-experiment-removed--2026-12-19).
 
 2026-12-17 Froude experiment: `RcFroudeTrainingService` derives time-stretched,
 linearly resampled 50 Hz prepared signals from the locked RC development source.
 The existing registry stores a separate 35-feature forest with original-input and
-derived-input grouped metrics. `TrainFroudeExperiment` atomically replaces the
-same vehicle/Admin's ×86 assignment after candidate readiness, retaining historical
-artifacts. The app/native feature pipeline and original RC model remain unchanged.
+derived-input grouped metrics. `TrainFroudeExperiment` assigns it to the
+vehicle after candidate readiness, retaining historical artifacts. The app/native feature pipeline and original RC model remain unchanged.
 See the [central Froude contract](telematics-master-plan.md#froude-derived-rc-replacement-experiment--2026-12-17).
 
 ## RC model versioning — 2026-12-05
@@ -311,11 +303,33 @@ only after checking the source, and record physical verification separately from
 builds or automated tests. This documentation is the persistent project record for
 programming, maintenance, and explaining the system during the capstone defense.
 
+### Management portal route ownership — 2026-12-19
+
+Owner business pages and API requests use `/owner`, technical Admin uses `/admin`,
+and Staff uses `/staff`. The single sign-in screen uses neutral session endpoints
+under `/management/auth/{login,me,logout}`. Laravel retains cookie/session/CSRF
+authentication and enforces active management membership, an exact effective-role
+namespace match, then the existing permission/policy and validation checks.
+Mobile Sanctum tokens and native/research contracts are unchanged.
+
+`routes/web.php` composes focused route files under `routes/management/` and reuses
+existing controllers/services. Next.js Owner page entries reuse management modules
+and the existing shell; its role registry and access guard select authorized pages.
+`src/services/management/portal.ts` resolves service paths from the authenticated
+account, with shared auth establishing/clearing that browser state. Next.js
+header-sensitive proxy rules and Laravel CORS include all three namespaces.
+Route-name-dependent validation/response fields, exports, navigation counts,
+Fleet private-channel authorization, rate limits and business-failure audit matching
+move with the endpoints. No database migration or application dependency is added.
+
+Backend and website must deploy together. Retired Admin business/auth routes have
+no aliases. See the [active namespace contract and verification](user-roles-and-access.md#separate-management-portal-namespaces--2026-12-19).
+
 ### Owner verification for management writes
 
 Laravel issues and consumes one-time owner email codes at protected web write endpoints. `OwnerVerificationService` binds the actor, action, validated data and locked state, and commits consumption with the mutation. The web HTTP service opens a shared confirmation/code dialog when the server requires verification. Fee pricing uses one combined transaction; legacy pricing writes remain protected. See [roles and access](user-roles-and-access.md#owner-verification).
 
-The shared Personnel form uses the role-scoped `/admin/personnel` endpoints: only the Owner can manage Admin accounts, Admins manage Staff and Drivers, and Staff can manage Drivers. Invitation issuance and acceptance are disabled. See [roles and access](user-roles-and-access.md#owner-and-admin-accounts).
+The shared Personnel form uses `/owner/personnel` for Owner management and `/staff/personnel` for the Staff Driver directory. Only Owner manages Admin, Staff and Driver accounts; technical Admin has no Personnel access and Staff has no personnel writes. Invitation issuance and acceptance are disabled. See [roles and access](user-roles-and-access.md#owner-and-admin-accounts).
 
 Mobile profile address selection uses the server-side PSGC directory and a bounded
 PHLPost postal-code snapshot; see [Roles and access: mobile profile address directory](user-roles-and-access.md#mobile-profile-address-directory--2026-11-13)
@@ -343,7 +357,7 @@ See [charge email implementation, migration and checks](late-return-workflow.md#
 
 ## Management access separation — 2026-11-23
 
-Owner handles business operations, technical Admin handles research/monitoring, and Staff handles daily rental work with Owner email verification for permitted sensitive writes. Existing `/admin` and `/staff` routes compose shared modules; Owner does not require Admin membership. Laravel fixed permission ceilings, the reversible permission snapshot migration, Form Requests and restricted Resources enforce access independently of the sidebar. Staff report sections omit financial analytics; technical Driving Analysis uses a separate nonfinancial booking projection. No new package, identity table, native permission, approval queue or external provider was added. See [roles, sources and verification](user-roles-and-access.md#owner-technical-admin-and-staff-separation--2026-11-23).
+Owner handles business operations, technical Admin handles research/monitoring, and Staff handles daily rental work with Owner email verification for permitted sensitive writes. Separate `/owner`, `/admin` and `/staff` routes compose shared modules; Owner does not require Admin membership. Laravel fixed permission ceilings, the reversible permission snapshot migration, Form Requests and restricted Resources enforce access independently of the sidebar. Staff report sections omit financial analytics; technical Driving Analysis uses a separate nonfinancial booking projection. No new package, identity table, native permission, approval queue or external provider was added. See [roles, sources and verification](user-roles-and-access.md#owner-technical-admin-and-staff-separation--2026-11-23).
 
 Verification: the management-access change passed the full backend suite (1,521 tests / 9,793 assertions), scoped PHP formatting, web lint, TypeScript and production build. See the role guide for the existing broader-check failures and pending browser/live-mail acceptance.
 

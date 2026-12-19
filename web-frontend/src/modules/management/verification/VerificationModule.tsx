@@ -371,7 +371,7 @@ export default function SelfDriveVerificationModule() {
                           icon: <Eye size={13} className="mr-2" />,
                           onClick: () => openCustomer(item.id),
                         },
-                        ...(portal === "admin" &&
+                        ...(portal === "owner" &&
                         item.documentCounts.approved > 0
                           ? [
                               {
@@ -480,7 +480,7 @@ export default function SelfDriveVerificationModule() {
                               icon: <Eye size={13} className="mr-2" />,
                               onClick: () => openCustomer(item.id),
                             },
-                            ...(portal === "admin" &&
+                            ...(portal === "owner" &&
                             item.documentCounts.approved > 0
                               ? [
                                   {

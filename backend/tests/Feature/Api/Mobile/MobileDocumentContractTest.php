@@ -134,7 +134,7 @@ it('stores an optional proof of address back image and exposes it to staff', fun
 
     $reviewer = User::factory()->create();
     $reviewer->assignRole(UserRole::Owner->value);
-    $this->actingAs($reviewer)->getJson("/admin/self-drive-verification/customers/{$document->user_id}")
+    $this->actingAs($reviewer)->getJson("/owner/self-drive-verification/customers/{$document->user_id}")
         ->assertOk()
         ->assertJsonPath('data.documents.1.document.backFileUrl', $response->json('data.backFileUrl'));
 });

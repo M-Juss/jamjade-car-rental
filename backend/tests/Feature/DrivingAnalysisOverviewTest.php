@@ -9,6 +9,7 @@ use App\Models\DriveMonitoringSession;
 use App\Models\RentalDrivingReport;
 use App\Models\User;
 use App\Services\RentalDrivingReportService;
+use App\Services\RentalDrivingScoreService;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -129,7 +130,7 @@ it('validates filters and requires both management permissions', function () {
     }
     $staff = User::factory()->create(['is_active' => true]);
     $staff->assignRole('staff')->roles()->firstOrFail()->revokePermissionTo('view fleet tracker');
-    $this->actingAs($staff, 'web')->getJson('/admin/driving-analysis/operators')->assertForbidden();
+    $this->actingAs($staff, 'web')->getJson('/staff/driving-analysis/operators')->assertForbidden();
     $this->actingAs($this->owner, 'web')->getJson('/admin/driving-analysis/operators')->assertForbidden();
 });
 
@@ -205,4 +206,13 @@ it('filters both views and KPI totals by vehicles from completed rental history'
         ->assertJsonPath('meta.total', 1)->assertJsonPath('meta.summary.average_score', 98)
         ->assertJsonCount(2, 'meta.vehicle_options');
     $this->getJson('/admin/driving-analysis?vehicle_id=99999999')->assertUnprocessable();
+});
+
+it('returns current grading policy independently of existing rentals and enforces access', function () {
+    $response = $this->actingAs($this->admin, 'web')->getJson('/admin/driving-analysis/grading')->assertOk();
+    $response->assertJsonPath('data.maximum', 100)
+        ->assertJsonPath('data.breakdown.harsh_acceleration.points_each', RentalDrivingScoreService::WEIGHTS['harsh_acceleration'])
+        ->assertJsonPath('data.breakdown.harsh_cornering.points_each', RentalDrivingScoreService::WEIGHTS['harsh_cornering'])
+        ->assertJsonCount(4, 'data.remark_bands')->assertJsonPath('data.remark_bands.0.minimum', 90);
+    $this->actingAs(customerUser(), 'web')->getJson('/admin/driving-analysis/grading')->assertForbidden();
 });

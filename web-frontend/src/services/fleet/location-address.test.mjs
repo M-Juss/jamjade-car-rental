@@ -1,3 +1,5 @@
+import * as managementPortal from '../management/portal.ts';
+managementPortal.setManagementApiUser({ roles: ['owner'] });
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -14,6 +16,7 @@ function service({ data = address(), failure = false, deferred = false } = {}) {
     exports, Date: class extends Date { static now() { return now; } }, AbortController,
     setTimeout: fn => { timers.set(1, fn); return 1; }, clearTimeout: id => timers.delete(id),
     require(name) {
+    if (name === '@/services/management/portal') return managementPortal;
       if (name !== '@/services/http') throw new Error(name);
       return { apiGet: async (url, options) => { calls.push({ url, options }); if (failure) throw new Error('Unavailable'); if (deferred) await new Promise(done => { resolve = done; }); return { data }; } };
     },
@@ -23,7 +26,7 @@ function service({ data = address(), failure = false, deferred = false } = {}) {
 
 test('address reads use the authorized booking endpoint and return attribution without sending coordinates or a provider key', async () => {
   const h = service(); assert.equal((await h.lookup('BK/TEST', point)).address, 'Sample address');
-  assert.equal(h.calls[0].url, '/admin/fleet-tracker/BK%2FTEST/location-address');
+  assert.equal(h.calls[0].url, '/owner/fleet-tracker/BK%2FTEST/location-address');
   assert.equal(h.timers.size, 0);
 });
 test('invalid expired missing and aborted points make no request', async () => {
@@ -60,6 +63,7 @@ function hookHarness() {
     exports, AbortController, document: doc, Date: class extends Date { static now() { return time; } },
     setTimeout(fn, ms) { timers.set(++nextTimer, { fn, due: time + ms }); return nextTimer; }, clearTimeout: id => timers.delete(id),
     require(name) {
+    if (name === '@/services/management/portal') return managementPortal;
       if (name === 'react') return hooks;
       if (name === '@/services/fleet/location-address') return { getFleetLocationAddress: (bookingCode, point, signal) => new Promise(resolve => requests.push({ bookingCode, point, signal, resolve })) };
       throw new Error(name);

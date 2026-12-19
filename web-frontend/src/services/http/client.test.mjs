@@ -32,24 +32,24 @@ test('login keeps the cookie and CSRF flow and returns retry timing without repl
     assert.equal(options.headers.get('X-XSRF-TOKEN'), 'synthetic-csrf');
     return new Response(JSON.stringify({ success: false }), { status: 429, headers: { 'Retry-After': '42' } });
   });
-  await assert.rejects(() => client.apiPost('/admin/login', { email: 'example@example.test', password: 'synthetic' }),
+  await assert.rejects(() => client.apiPost('/management/auth/login', { email: 'example@example.test', password: 'synthetic' }),
     error => error instanceof ApiError && error.status === 429 && error.retryAfter === 42);
-  assert.deepEqual(calls, ['https://example.test/sanctum/csrf-cookie', 'https://example.test/admin/login']);
+  assert.deepEqual(calls, ['https://example.test/sanctum/csrf-cookie', 'https://example.test/management/auth/login']);
 });
 
 test('field validation still maps server errors without a retry cooldown', async () => {
   const client = clientWith(async url => url.endsWith('/sanctum/csrf-cookie')
     ? new Response(null, { status: 204 })
     : new Response(JSON.stringify({ errors: { email: ['Check this email.'] } }), { status: 422 }));
-  await assert.rejects(() => client.apiPost('/admin/login', {}),
+  await assert.rejects(() => client.apiPost('/management/auth/login', {}),
     error => error.status === 422 && error.errors.email[0] === 'Check this email.' && error.retryAfter === undefined);
 });
 
 test('successful responses keep their envelope and a 429 without valid timing remains a 429', async () => {
   const success = clientWith(async () => new Response(JSON.stringify({ success: true, data: { id: 7 } })));
-  assert.equal((await success.apiGet('/admin/me')).data.id, 7);
+  assert.equal((await success.apiGet('/management/auth/me')).data.id, 7);
   const throttled = clientWith(async () => new Response('{}', { status: 429, headers: { 'Retry-After': 'invalid' } }));
-  await assert.rejects(() => throttled.apiGet('/admin/me'), error => error.status === 429 && error.retryAfter === undefined);
+  await assert.rejects(() => throttled.apiGet('/management/auth/me'), error => error.status === 429 && error.retryAfter === undefined);
 });
 
 test('Retry-After parsing accepts seconds and HTTP dates but ignores malformed values', () => {

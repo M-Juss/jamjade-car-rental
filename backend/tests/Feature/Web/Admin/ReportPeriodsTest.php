@@ -83,7 +83,7 @@ it('uses Manila period boundaries and the actual dates of payments, refunds and 
     periodReportPayment($oldBooking, '2026-11-02 16:00:00', 500);
     periodReportPayment($oldBooking, '2026-11-02 07:00:00', 750, 'pending');
 
-    $result = $this->getJson('/admin/reports?period=day&date=2026-11-02')->assertOk()
+    $result = $this->getJson('/owner/reports?period=day&date=2026-11-02')->assertOk()
         ->assertJsonPath('data.period', ['mode' => 'day', 'startDate' => '2026-11-02', 'endDate' => '2026-11-02'])
         ->assertJsonCount(24, 'data.charts.0.points')
         ->assertJsonPath('data.charts.0.points.0.net', 1400.35)
@@ -98,7 +98,7 @@ it('uses Manila period boundaries and the actual dates of payments, refunds and 
         'Cancellations' => 0,
     ]);
 
-    $bookings = $this->getJson('/admin/reports?period=day&date=2026-11-02&section=bookings')->assertOk()
+    $bookings = $this->getJson('/owner/reports?period=day&date=2026-11-02&section=bookings')->assertOk()
         ->assertJsonPath('data.table.total', 2)
         ->assertJsonPath('data.table.rows.0.outcome', 'No-show')
         ->assertJsonPath('data.table.rows.1.booking', 'BK-OLD')
@@ -107,21 +107,21 @@ it('uses Manila period boundaries and the actual dates of payments, refunds and 
 });
 
 it('generates a Monday week, a leap month and a calendar year', function () {
-    $this->getJson('/admin/reports?period=week&date=2026-11-04')
+    $this->getJson('/owner/reports?period=week&date=2026-11-04')
         ->assertOk()->assertJsonPath('data.period.startDate', '2026-11-02')
         ->assertJsonPath('data.period.endDate', '2026-11-08')
         ->assertJsonCount(7, 'data.charts.0.points');
-    $this->getJson('/admin/reports?period=month&date=2024-02-28')
+    $this->getJson('/owner/reports?period=month&date=2024-02-28')
         ->assertOk()->assertJsonPath('data.period.endDate', '2024-02-29')
         ->assertJsonCount(29, 'data.charts.0.points');
-    $this->getJson('/admin/reports?period=year&date=2025-07-15')
+    $this->getJson('/owner/reports?period=year&date=2025-07-15')
         ->assertOk()->assertJsonPath('data.period.startDate', '2025-01-01')
         ->assertJsonPath('data.period.endDate', '2025-12-31')
         ->assertJsonCount(12, 'data.charts.0.points');
-    $this->getJson('/admin/reports?period=month&date=2026-11-11')
+    $this->getJson('/owner/reports?period=month&date=2026-11-11')
         ->assertOk()->assertJsonPath('data.period.endDate', '2026-11-30')
         ->assertJsonCount(11, 'data.charts.0.points');
-    $this->getJson('/admin/reports?period=hour&date=2026-11-12&section=invalid')
+    $this->getJson('/owner/reports?period=hour&date=2026-11-12&section=invalid')
         ->assertUnprocessable()->assertJsonValidationErrors(['period', 'date', 'section']);
 });
 
@@ -167,13 +167,13 @@ it('summarizes completed rentals and customers without duplicating financial det
     $cancelled->cancellation()->create(['kind' => 'management', 'reason' => 'Changed plans', 'refund_amount' => 200, 'refunded_at' => '2026-11-04 01:00:00']);
 
     $query = 'period=month&date=2026-11-02';
-    $data = $this->getJson('/admin/reports?'.$query)->assertOk()->assertJsonPath('data.table', null)->json('data');
+    $data = $this->getJson('/owner/reports?'.$query)->assertOk()->assertJsonPath('data.table', null)->json('data');
     expect(reportMetrics($data))->toBe(['Net receipts' => 1800, 'Rentals completed' => 4, 'Customers served' => 2, 'Cancellations' => 1])
         ->and(array_column($data['charts'], 'title'))->toBe(['Receipts over time', 'Most booked vehicles'])
         ->and($data['charts'][1]['points'])->toBe([
             ['label' => 'Vios (OVERVIEW-01)', 'completed' => 3], ['label' => 'Innova (OVERVIEW-02)', 'completed' => 1],
         ]);
-    $csv = $this->get('/admin/reports/csv?'.$query)->assertOk()->streamedContent();
+    $csv = $this->get('/owner/reports/csv?'.$query)->assertOk()->streamedContent();
     $lines = explode("\n", trim(substr($csv, 3)));
     $columns = str_getcsv(array_shift($lines), ',', '"', '');
     $rows = collect($lines)->map(fn ($line) => array_combine($columns, str_getcsv($line, ',', '"', '')))->keyBy('Period');
@@ -184,16 +184,16 @@ it('summarizes completed rentals and customers without duplicating financial det
         ->and($rows->get('Nov 3')['Customers served'])->toBe('2')
         ->and($rows->get('Nov 4')['Cancellations'])->toBe('1')
         ->and($columns)->not->toContain('Bookings created');
-    $this->getJson('/admin/reports?'.$query.'&vehicle_id='.$otherVehicle->id)->assertOk()
+    $this->getJson('/owner/reports?'.$query.'&vehicle_id='.$otherVehicle->id)->assertOk()
         ->assertJsonPath('data.metrics.1.value', 1)->assertJsonPath('data.metrics.2.value', 1)->assertJsonPath('data.metrics.3.value', 0);
-    $this->getJson('/admin/reports?'.$query.'&rental_type=owners_driver')->assertOk()
+    $this->getJson('/owner/reports?'.$query.'&rental_type=owners_driver')->assertOk()
         ->assertJsonPath('data.metrics.1.value', 1)->assertJsonPath('data.charts.1.points.0.completed', 1);
-    $this->getJson('/admin/reports?'.$query.'&search=BK-OVERVIEW-4')->assertOk()
+    $this->getJson('/owner/reports?'.$query.'&search=BK-OVERVIEW-4')->assertOk()
         ->assertJsonPath('data.metrics.1.value', 1)->assertJsonPath('data.charts.1.points.0.label', 'Innova (OVERVIEW-02)');
-    $empty = $this->getJson('/admin/reports?'.$query.'&search=Nobody')->assertOk()
+    $empty = $this->getJson('/owner/reports?'.$query.'&search=Nobody')->assertOk()
         ->assertJsonCount(0, 'data.charts.1.points')->json('data');
     expect(reportMetrics($empty))->toBe(['Net receipts' => 0, 'Rentals completed' => 0, 'Customers served' => 0, 'Cancellations' => 0]);
-    $revenue = $this->getJson('/admin/reports?'.$query.'&section=revenue')->assertOk()->json('data');
+    $revenue = $this->getJson('/owner/reports?'.$query.'&section=revenue')->assertOk()->json('data');
     expect(reportMetrics($revenue))->toBe(['Net receipts' => 1800, 'Payments received' => 2, 'Bookings with payments' => 2, 'Average payment' => 1000])
         ->and($revenue['metrics'][0]['details'])->toBe([
             ['label' => 'Gross receipts', 'value' => 2000, 'format' => 'money'],
@@ -209,11 +209,11 @@ it('limits the completed vehicle ranking to five with deterministic ties and per
             'status' => BookingStatus::Completed, 'completed_at' => '2026-11-01 16:00:00',
         ]);
     }
-    $this->getJson('/admin/reports?period=day&date=2026-11-02')->assertOk()
+    $this->getJson('/owner/reports?period=day&date=2026-11-02')->assertOk()
         ->assertJsonPath('data.metrics.1.value', 6)->assertJsonPath('data.metrics.2.value', 1)
         ->assertJsonCount(5, 'data.charts.1.points')->assertJsonPath('data.charts.1.points.0.label', 'Vehicle 1 (OVERVIEW-1)')
         ->assertJsonPath('data.charts.1.points.4.label', 'Vehicle 5 (OVERVIEW-5)');
-    $this->getJson('/admin/reports?period=day&date=2026-11-01')->assertOk()
+    $this->getJson('/owner/reports?period=day&date=2026-11-01')->assertOk()
         ->assertJsonPath('data.metrics.1.value', 0)->assertJsonCount(0, 'data.charts.1.points');
 });
 
@@ -242,17 +242,17 @@ it('lists one final status per booking in the report table and CSV while keeping
     ]);
 
     $query = 'section=bookings&period=day&date=2026-11-02';
-    $data = $this->getJson('/admin/reports?'.$query)->assertOk()
+    $data = $this->getJson('/owner/reports?'.$query)->assertOk()
         ->assertJsonPath('data.table.total', 4)->assertJsonPath('data.table.columns.4.label', 'Status')->json('data');
     $rows = collect($data['table']['rows'])->keyBy('booking');
     expect($rows->keys()->sort()->values()->all())->toBe(collect($finals)->pluck('booking_code')->sort()->values()->all())
         ->and($rows->pluck('outcome')->sort()->values()->all())->toBe(['Cancelled', 'Completed', 'No-show', 'Rejected'])
         ->and($rows->get('BK-FINAL-completed')['occurred_at'])->toBe('2026-11-02T03:00:00.000000Z')
         ->and(reportMetrics($data)['Bookings created'])->toBe(10);
-    $this->getJson('/admin/reports?'.$query.'&per_page=2')->assertOk()->assertJsonCount(2, 'data.table.rows')
+    $this->getJson('/owner/reports?'.$query.'&per_page=2')->assertOk()->assertJsonCount(2, 'data.table.rows')
         ->assertJsonPath('data.table.total', 4)->assertJsonPath('data.table.lastPage', 2);
-    $this->getJson('/admin/reports?'.$query.'&per_page=2&page=2')->assertOk()->assertJsonCount(2, 'data.table.rows');
-    $csv = $this->get('/admin/reports/csv?'.$query.'&page=2')->assertOk()->streamedContent();
+    $this->getJson('/owner/reports?'.$query.'&per_page=2&page=2')->assertOk()->assertJsonCount(2, 'data.table.rows');
+    $csv = $this->get('/owner/reports/csv?'.$query.'&page=2')->assertOk()->streamedContent();
     expect(substr_count($csv, "\n"))->toBe(5)
         ->and(substr_count($csv, 'BK-FINAL-completed'))->toBe(1)
         ->and($csv)->toContain('Status', 'No-show')->not->toContain('Created', 'BK-OPEN-', 'BK-FINAL-DELETED', 'BK-FINAL-UNDATED', 'BK-FINAL-OUTSIDE');
@@ -268,13 +268,13 @@ it('filters final booking rows by the final date, search, vehicle and rental typ
         'status' => BookingStatus::Completed, 'completed_at' => '2026-11-02 01:00:00',
     ]);
     $query = 'section=bookings&period=day&date=2026-11-02&vehicle_id='.$vehicle->id.'&rental_type=owners_driver&search=OLD-CREATION';
-    $data = $this->getJson('/admin/reports?'.$query)->assertOk()->assertJsonPath('data.table.total', 1)
+    $data = $this->getJson('/owner/reports?'.$query)->assertOk()->assertJsonPath('data.table.total', 1)
         ->assertJsonPath('data.table.rows.0.booking', $booking->booking_code)->assertJsonPath('data.table.rows.0.outcome', 'Rejected')->json('data');
     expect(reportMetrics($data)['Bookings created'])->toBe(0);
-    $this->getJson('/admin/reports?'.$query.'&page=2')->assertOk()->assertJsonCount(0, 'data.table.rows');
-    $this->getJson('/admin/reports?section=bookings&period=day&date=2026-11-01&search=OLD-CREATION')->assertOk()
+    $this->getJson('/owner/reports?'.$query.'&page=2')->assertOk()->assertJsonCount(0, 'data.table.rows');
+    $this->getJson('/owner/reports?section=bookings&period=day&date=2026-11-01&search=OLD-CREATION')->assertOk()
         ->assertJsonPath('data.table.total', 0);
-    $csv = $this->get('/admin/reports/csv?'.$query)->assertOk()->streamedContent();
+    $csv = $this->get('/owner/reports/csv?'.$query)->assertOk()->streamedContent();
     expect($csv)->toContain('BK-FINAL-OLD-CREATION', '2026-11-02T00:00:00+08:00')->not->toContain('BK-FINAL-OTHER');
 });
 
@@ -291,7 +291,7 @@ it('paginates the table and exports all filtered records without a spreadsheet f
     periodReportPayment($other, '2026-11-03 04:00:00', 300);
     $filters = "period=month&date=2026-11-03&section=revenue&vehicle_id={$vehicle->id}&rental_type=self_drive";
 
-    $result = $this->getJson("/admin/reports?{$filters}&page=2")->assertOk()
+    $result = $this->getJson("/owner/reports?{$filters}&page=2")->assertOk()
         ->assertJsonCount(10, 'data.table.rows')
         ->assertJsonPath('data.table.page', 2)
         ->assertJsonPath('data.table.total', 104)
@@ -299,7 +299,7 @@ it('paginates the table and exports all filtered records without a spreadsheet f
         ->json('data');
     expect($result['metrics'][0]['details'][0]['value'])->toBe(1300);
 
-    $response = $this->get("/admin/reports/csv?{$filters}&page=2")
+    $response = $this->get("/owner/reports/csv?{$filters}&page=2")
         ->assertOk()->assertDownload('jamjade-revenue-2026-11-01-2026-11-30.csv')
         ->assertHeader('content-type', 'text/csv; charset=UTF-8');
     $csv = $response->streamedContent();
@@ -329,7 +329,7 @@ it('reconciles Revenue purposes, vehicle cash and distinct paid bookings across 
     $second->cancellation()->create(['kind' => 'management', 'reason' => 'Unpaid decision', 'refund_amount' => 200, 'reviewed_at' => '2026-11-02 02:00:00']);
     $second->delete();
     $query = 'section=revenue&period=day&date=2026-11-02&per_page=1';
-    $data = $this->getJson('/admin/reports?'.$query)->assertOk()->assertJsonPath('data.table.total', 8)->json('data');
+    $data = $this->getJson('/owner/reports?'.$query)->assertOk()->assertJsonPath('data.table.total', 8)->json('data');
     expect(reportMetrics($data))->toBe(['Net receipts' => 895.25, 'Payments received' => 7, 'Bookings with payments' => 2, 'Average payment' => 142.21])
         ->and($data['metrics'][0]['details'][0]['value'])->toBe(995.5)
         ->and($data['metrics'][0]['details'][1]['value'])->toBe(100.25)
@@ -338,14 +338,14 @@ it('reconciles Revenue purposes, vehicle cash and distinct paid bookings across 
         ->and($data['charts'][1]['points'])->toBe([
             ['label' => 'Vios (REVENUE-1)', 'net' => 595.25], ['label' => 'Vios (REVENUE-2)', 'net' => 300],
         ]);
-    $this->getJson('/admin/reports?'.$query.'&page=2')->assertOk()->assertJsonPath('data.metrics', $data['metrics'])
+    $this->getJson('/owner/reports?'.$query.'&page=2')->assertOk()->assertJsonPath('data.metrics', $data['metrics'])
         ->assertJsonPath('data.charts', $data['charts']);
-    $this->getJson('/admin/reports?'.$query.'&vehicle_id='.$vehicle->id)->assertOk()
+    $this->getJson('/owner/reports?'.$query.'&vehicle_id='.$vehicle->id)->assertOk()
         ->assertJsonPath('data.metrics.0.value', 595.25)->assertJsonPath('data.metrics.2.value', 1);
-    $this->getJson('/admin/reports?'.$query.'&search=BK-REVENUE-2')->assertOk()
+    $this->getJson('/owner/reports?'.$query.'&search=BK-REVENUE-2')->assertOk()
         ->assertJsonPath('data.metrics.0.value', 300)->assertJsonPath('data.metrics.1.value', 1)
         ->assertJsonPath('data.charts.0.points.0.label', 'Manual payments');
-    $csv = $this->get('/admin/reports/csv?'.$query)->assertOk()->streamedContent();
+    $csv = $this->get('/owner/reports/csv?'.$query)->assertOk()->streamedContent();
     expect(substr_count($csv, "\n"))->toBe(9)
         ->and($csv)->toContain('Purpose', 'Down payments', 'Balance payments', 'Customer charges', 'Driver charges', 'Manual payments', '-100.25');
 });
@@ -354,7 +354,7 @@ it('retains refund-only negative amounts and does not invent a payment average f
     $booking = periodReportBooking(customerUser(), availableVehicle(['name' => 'Refund vehicle'])->id, 'BK-REFUND-ONLY', '2026-10-01 01:00:00');
     $booking->cancellation()->create(['kind' => 'management', 'reason' => 'Refund of prior payment', 'refund_amount' => 120,
         'refunded_at' => '2026-11-02 01:00:00']);
-    $query = '/admin/reports?section=revenue&period=day&date=2026-11-02';
+    $query = '/owner/reports?section=revenue&period=day&date=2026-11-02';
     $data = $this->getJson($query)->assertOk()->assertJsonCount(0, 'data.charts.0.points')
         ->assertJsonPath('data.charts.1.points.0.net', -120)->json('data');
     expect(reportMetrics($data))->toBe(['Net receipts' => -120, 'Payments received' => 0, 'Bookings with payments' => 0, 'Average payment' => null]);
@@ -374,7 +374,7 @@ it('groups remaining vehicle cash into Other vehicles without losing refunds or 
             $booking->cancellation()->create(['kind' => 'management', 'reason' => 'Refund', 'refund_amount' => 40, 'refunded_at' => '2026-11-02 01:00:00']);
         }
     }
-    $data = $this->getJson('/admin/reports?section=revenue&period=day&date=2026-11-02')->assertOk()
+    $data = $this->getJson('/owner/reports?section=revenue&period=day&date=2026-11-02')->assertOk()
         ->assertJsonCount(6, 'data.charts.1.points')->assertJsonPath('data.charts.1.points.0.label', 'Revenue vehicle 1 (REV-1)')
         ->assertJsonPath('data.charts.1.points.5', ['label' => 'Other vehicles', 'net' => 60])->json('data');
     expect(collect($data['charts'][1]['points'])->sum('net'))->toBe(reportMetrics($data)['Net receipts']);
@@ -393,7 +393,7 @@ it('searches report totals, detail rows and CSV by booking, customer and vehicle
 
     foreach (['BK-SEARCH-100%', 'Alma Report', 'REPORT-150'] as $search) {
         $query = $filters.'&'.http_build_query(['search' => $search]);
-        $result = $this->getJson("/admin/reports?{$query}")->assertOk()
+        $result = $this->getJson("/owner/reports?{$query}")->assertOk()
             ->assertJsonPath('data.table.total', 1)
             ->assertJsonPath('data.table.rows.0.booking', 'BK-SEARCH-100%')
             ->assertJsonPath('data.charts.0.points.0.gross', 125)
@@ -401,9 +401,9 @@ it('searches report totals, detail rows and CSV by booking, customer and vehicle
         expect($result['metrics'][0]['details'][0]['value'])->toBe(125);
     }
 
-    $csv = $this->get("/admin/reports/csv?{$filters}&search=REPORT-150")->assertOk()->streamedContent();
+    $csv = $this->get("/owner/reports/csv?{$filters}&search=REPORT-150")->assertOk()->streamedContent();
     expect($csv)->toContain('BK-SEARCH-100%')->not->toContain('BK-SEARCH-100X');
-    $this->getJson("/admin/reports?{$filters}&vehicle_id={$otherVehicle->id}&search=REPORT-150")
+    $this->getJson("/owner/reports?{$filters}&vehicle_id={$otherVehicle->id}&search=REPORT-150")
         ->assertOk()->assertJsonPath('data.table.total', 0);
 });
 
@@ -430,16 +430,16 @@ it('clips fleet hours and counts returning customers and monitored rentals from 
         ['trip_id' => $trip->id, 'event_type' => 'trip_started', 'occurred_at' => '2026-11-02 00:05:00'],
     ]);
 
-    $fleet = $this->getJson('/admin/reports?section=fleet&period=day&date=2026-11-02')
+    $fleet = $this->getJson('/owner/reports?section=fleet&period=day&date=2026-11-02')
         ->assertOk()->assertJsonPath('data.table.rows.0.rented', 12)->json('data');
     expect(reportMetrics($fleet))->toMatchArray(['Hours rented' => 12, 'Late returns' => 1]);
 
-    $this->getJson('/admin/reports?section=customers&period=month&date=2026-11-02')
+    $this->getJson('/owner/reports?section=customers&period=month&date=2026-11-02')
         ->assertOk()->assertJsonPath('data.charts.0.points.2.returning', 1)
         ->assertJsonPath('data.table.rows.0.last_completed', '2026-11-03T01:00:00.000000Z')
         ->assertJsonMissingPath('data.table.rows.0.first_completed');
 
-    $risk = $this->getJson('/admin/reports?section=telematics&period=day&date=2026-11-02')->assertOk()
+    $risk = $this->getJson('/owner/reports?section=telematics&period=day&date=2026-11-02')->assertOk()
         ->assertJsonPath('data.table', null)->assertJsonPath('data.charts', [])->json('data');
     expect(reportMetrics($risk))->toBe([
         'Harsh acceleration' => 0, 'Harsh braking' => 0, 'Harsh cornering' => 0, 'Harsh swerving' => 0,
@@ -487,7 +487,7 @@ it('reports customer spending, rental types and favorite vehicles from the filte
     $second->cancellation()->create(['kind' => 'management', 'reason' => 'Not paid yet', 'refund_amount' => 250, 'reviewed_at' => '2026-11-05 01:00:00']);
     $third->cancellation()->create(['kind' => 'management', 'reason' => 'Later refund', 'refund_amount' => 500, 'refunded_at' => '2026-11-12 01:00:00']);
 
-    $query = '/admin/reports?section=customers&period=month&date=2026-11-02';
+    $query = '/owner/reports?section=customers&period=month&date=2026-11-02';
     $data = $this->getJson($query)->assertOk()->assertJsonPath('data.table.rows.0', [
         'customer' => 'Customer Report', 'self_drive' => 2, 'owners_driver' => 2, 'total_spent' => 6400,
         'most_booked_vehicle' => 'Innova (REPORT-B)', 'last_completed' => '2026-11-06T01:00:00.000000Z',
@@ -503,7 +503,7 @@ it('reports customer spending, rental types and favorite vehicles from the filte
         ->assertJsonPath('data.table.rows.0.self_drive', 0)->assertJsonPath('data.table.rows.0.owners_driver', 2)
         ->assertJsonPath('data.table.rows.0.total_spent', 5000)->assertJsonPath('data.table.rows.0.last_completed', '2026-11-04T01:00:00.000000Z');
     $this->getJson($query.'&search=BK-CUSTOMER-1')->assertOk()->assertJsonPath('data.table.rows.0.total_spent', 1400);
-    $csv = $this->get(str_replace('/admin/reports?', '/admin/reports/csv?', $query))->assertOk()->streamedContent();
+    $csv = $this->get(str_replace('/owner/reports?', '/owner/reports/csv?', $query))->assertOk()->streamedContent();
     expect($csv)->toContain('"Self Drive","Assigned Driver","Total spent","Most booked vehicle","Last completed rental"', '6400', 'Innova (REPORT-B)')
         ->not->toContain('First completed rental', 'Renters');
 });
@@ -521,7 +521,7 @@ it('paginates customer rows without changing totals and breaks favorite ties con
             'status' => BookingStatus::Completed, 'completed_at' => '2026-11-02 01:00:00',
         ]);
     }
-    $query = '/admin/reports?section=customers&period=month&date=2026-11-02';
+    $query = '/owner/reports?section=customers&period=month&date=2026-11-02';
     $first = $this->getJson($query)->assertOk()->assertJsonCount(10, 'data.table.rows')
         ->assertJsonPath('data.table.total', 11)->assertJsonPath('data.table.rows.0.most_booked_vehicle', 'First vehicle (REPORT-FIRST)')->json('data');
     $this->getJson($query.'&page=2')->assertOk()->assertJsonCount(1, 'data.table.rows')
@@ -535,10 +535,10 @@ it('applies report permissions to analytics and CSV exports', function () {
     $staff = User::factory()->create();
     $staff->assignRole(UserRole::Staff->value);
     $staff->givePermissionTo('view reports');
-    $this->actingAs($staff)->getJson('/admin/reports?period=day&date=2026-11-02')->assertOk();
-    $this->actingAs($staff)->get('/admin/reports/csv?period=day&date=2026-11-02')->assertOk();
-    $this->actingAs(customerUser())->getJson('/admin/reports?period=day&date=2026-11-02')->assertForbidden();
-    $this->actingAs(customerUser())->get('/admin/reports/csv?period=day&date=2026-11-02')->assertForbidden();
+    $this->actingAs($staff)->getJson('/staff/reports?period=day&date=2026-11-02')->assertOk();
+    $this->actingAs($staff)->get('/staff/reports/csv?period=day&date=2026-11-02')->assertOk();
+    $this->actingAs(customerUser())->getJson('/staff/reports?period=day&date=2026-11-02')->assertForbidden();
+    $this->actingAs(customerUser())->get('/staff/reports/csv?period=day&date=2026-11-02')->assertForbidden();
 });
 
 it('counts the distinct no-show final status without calling it a cancellation', function () {
@@ -546,7 +546,7 @@ it('counts the distinct no-show final status without calling it a cancellation',
     $event = $booking->events()->create(['event_type' => 'status_changed', 'old_status' => 'confirmed', 'new_status' => 'no_show']);
     $event->forceFill(['created_at' => CarbonImmutable::parse('2026-11-02T06:00:00Z')])->saveQuietly();
     $booking->cancellation()->create(['kind' => 'no_show', 'reason' => 'No collection', 'refund_amount' => 0]);
-    $result = $this->getJson('/admin/reports?period=day&date=2026-11-02&section=bookings')->assertOk()
+    $result = $this->getJson('/owner/reports?period=day&date=2026-11-02&section=bookings')->assertOk()
         ->assertJsonPath('data.table.rows.0.outcome', 'No-show')->json('data');
     expect(reportMetrics($result))->toMatchArray(['No-shows' => 1, 'Cancellations' => 0]);
 });

@@ -76,8 +76,7 @@ class RcModelTrainingSourceService
             return app(RcFroudeTrainingService::class)->examples();
         }
 
-        return ($basis['experiment']['augmentation'] ?? null) === RcModelTrainingService::SCALE_EXPERIMENT
-            ? $this->baseline->examples(true) : $this->baseline->examples();
+        return $this->baseline->examples();
     }
 
     private function authorize(User $actor): void

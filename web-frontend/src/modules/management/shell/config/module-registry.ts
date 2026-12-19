@@ -16,7 +16,8 @@ import {
   Activity,
 } from "lucide-react";
 
-export type ManagementPortal = "admin" | "staff";
+import { managementPortalForRoles, type ManagementPortal } from "@/services/management/portal";
+export type { ManagementPortal } from "@/services/management/portal";
 
 export type ManagementModuleId =
   | "errors"
@@ -50,18 +51,19 @@ export type ManagementModule = {
   section: ManagementSection;
   icon: LucideIcon;
   permission?: string;
-  adminOnly?: boolean;
+  portals?: readonly ManagementPortal[];
   path: string;
 };
 
 export const managementModules: readonly ManagementModule[] = [
-  { id: "errors", label: "Activity Log", section: "Administration", icon: ClipboardList, permission: "view activity log", adminOnly: true, path: "errors" },
+  { id: "errors", label: "Activity Log", section: "Administration", icon: ClipboardList, permission: "view activity log", portals: ["owner", "admin"], path: "errors" },
   {
     id: "dashboard",
     label: "Dashboard",
     section: "Overview",
     icon: LayoutDashboard,
     permission: "view dashboard",
+    portals: ["owner", "staff"],
     path: "",
   },
   {
@@ -70,6 +72,7 @@ export const managementModules: readonly ManagementModule[] = [
     section: "Rental Operations",
     icon: CalendarCheck,
     permission: "manage bookings",
+    portals: ["owner", "staff"],
     path: "booking",
   },
   {
@@ -78,6 +81,7 @@ export const managementModules: readonly ManagementModule[] = [
     section: "Rental Operations",
     icon: History,
     permission: "manage bookings",
+    portals: ["owner", "staff"],
     path: "history",
   },
   {
@@ -94,6 +98,7 @@ export const managementModules: readonly ManagementModule[] = [
     section: "Rental Operations",
     icon: ClipboardCheck,
     permission: "review documents",
+    portals: ["owner", "staff"],
     path: "verification-queue",
   },
   {
@@ -102,6 +107,7 @@ export const managementModules: readonly ManagementModule[] = [
     section: "Fleet Operations",
     icon: Car,
     permission: "manage vehicles",
+    portals: ["owner", "staff"],
     path: "vehicle",
   },
   {
@@ -110,6 +116,7 @@ export const managementModules: readonly ManagementModule[] = [
     section: "Fleet Operations",
     icon: Wrench,
     permission: "manage maintenance",
+    portals: ["owner", "staff"],
     path: "maintenance",
   },
   {
@@ -127,20 +134,22 @@ export const managementModules: readonly ManagementModule[] = [
     section: "Insights",
     icon: BarChart3,
     permission: "view reports",
+    portals: ["owner", "staff"],
     path: "report",
   },
   {
     id: "personnel",
     label: "Personnel",
     permission: "view personnel",
+    portals: ["owner", "staff"],
     section: "Administration",
     icon: ShieldCheck,
     path: "personnel",
   },
-  { id: "research", label: "Data Collection", section: "Model Development", icon: Activity, permission: "view research", adminOnly: true, path: "research" },
-  { id: "modelExplorer", label: "Model Explorer", section: "Model Development", icon: Activity, permission: "view research", adminOnly: true, path: "model-explorer" },
-  { id: "driveMonitoring", label: "Drive Monitoring", section: "Model Development", icon: Activity, permission: "view research", adminOnly: true, path: "drive-monitoring" },
-  { id: "deliveryPricing", label: "Fee Pricing", section: "Administration", icon: PhilippinePeso, permission: "manage delivery pricing", path: "delivery-pricing" },
+  { id: "research", label: "Data Collection", section: "Model Development", icon: Activity, permission: "view research", portals: ["admin"], path: "research" },
+  { id: "modelExplorer", label: "Model Explorer", section: "Model Development", icon: Activity, permission: "view research", portals: ["admin"], path: "model-explorer" },
+  { id: "driveMonitoring", label: "Drive Monitoring", section: "Model Development", icon: Activity, permission: "view research", portals: ["admin"], path: "drive-monitoring" },
+  { id: "deliveryPricing", label: "Fee Pricing", section: "Administration", icon: PhilippinePeso, permission: "manage delivery pricing", portals: ["owner", "staff"], path: "delivery-pricing" },
 ] as const;
 
 export const managementSections: readonly ManagementSection[] = [
@@ -155,7 +164,7 @@ export const managementSections: readonly ManagementSection[] = [
 export function managementPath(portal: ManagementPortal, moduleId: ManagementModuleId) {
   const managementItem = managementModules.find((item) => item.id === moduleId);
 
-  if (!managementItem || (portal === "staff" && managementItem.adminOnly)) return null;
+  if (!managementItem || (managementItem.portals && !managementItem.portals.includes(portal))) return null;
 
   return managementItem.path ? `/${portal}/${managementItem.path}` : `/${portal}`;
 }
@@ -175,10 +184,9 @@ export function managementModulesForPortal(
   permissions: ReadonlySet<string> | null,
   roles: readonly string[],
 ) {
-  const isTechnicalAdmin = roles.includes("admin") && !roles.includes("owner");
+  if (managementPortalForRoles(roles) !== portal) return [];
   return managementModules.filter((module) => {
-    if ((portal === "staff" && module.adminOnly) || !module.permission) return false;
-    if (isTechnicalAdmin && module.id === "dashboard") return false;
+    if ((module.portals && !module.portals.includes(portal)) || !module.permission) return false;
 
     return permissions?.has(module.permission) ?? false;
   });

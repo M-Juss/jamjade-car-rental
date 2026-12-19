@@ -16,10 +16,10 @@ it('allows admins to unverify with a reason and verify again', function () {
     $document = pendingCustomerDocument();
     $document->update(['status' => DocumentStatus::Approved]);
     $this->actingAs(documentReviewer());
-    $this->postJson("/admin/document-verification/{$document->id}/reject", [])->assertUnprocessable();
-    $this->postJson("/admin/document-verification/{$document->id}/reject", ['rejection_reason' => 'Document is no longer valid.'])
+    $this->postJson("/owner/document-verification/{$document->id}/reject", [])->assertUnprocessable();
+    $this->postJson("/owner/document-verification/{$document->id}/reject", ['rejection_reason' => 'Document is no longer valid.'])
         ->assertOk()->assertJsonPath('data.statusKey', 'rejected');
-    $this->postJson("/admin/document-verification/{$document->id}/approve")
+    $this->postJson("/owner/document-verification/{$document->id}/approve")
         ->assertOk()->assertJsonPath('data.statusKey', 'approved');
 });
 
@@ -55,7 +55,7 @@ it('returns document sides and customer details to the verification queue', func
     $document = pendingCustomerDocument();
 
     $this->actingAs(documentReviewer())
-        ->getJson('/admin/document-verification?per_page=100')
+        ->getJson('/owner/document-verification?per_page=100')
         ->assertOk()
         ->assertJsonPath('data.0.id', $document->id)
         ->assertJsonPath('data.0.statusKey', 'pending')
@@ -73,7 +73,7 @@ it('returns registered identity separately from license details for customer rev
     $staff = User::factory()->create();
     $staff->assignRole(UserRole::Staff->value);
 
-    $this->actingAs($staff)->getJson('/admin/self-drive-verification/customers/'.$customer->id)
+    $this->actingAs($staff)->getJson('/staff/self-drive-verification/customers/'.$customer->id)
         ->assertOk()
         ->assertJsonPath('data.registeredDetails.name', $customer->name)
         ->assertJsonPath('data.registeredDetails.age', 26)
@@ -92,7 +92,7 @@ it('keeps missing registered birthdate and address separate from license facts',
     $document = pendingCustomerDocument();
     $document->user->customerProfile()->update(['birthdate' => null, 'address' => null]);
     $document->update(['full_name' => 'SAMPLE LICENSE NAME', 'address' => '123 LICENSE ROAD']);
-    $this->actingAs(documentReviewer())->getJson('/admin/self-drive-verification/customers/'.$document->user_id)
+    $this->actingAs(documentReviewer())->getJson('/owner/self-drive-verification/customers/'.$document->user_id)
         ->assertOk()->assertJsonPath('data.registeredDetails.age', null)
         ->assertJsonPath('data.registeredDetails.dateOfBirth', null)
         ->assertJsonPath('data.registeredDetails.address', null)
@@ -107,11 +107,11 @@ it('provides registered details for review even without a submitted license and 
     $customer = $document->user;
     $customer->customerProfile()->update(['birthdate' => '2000-06-15', 'address' => '456 REGISTERED ROAD']);
     $document->delete();
-    $this->actingAs(documentReviewer())->getJson('/admin/self-drive-verification/customers/'.$customer->id)
+    $this->actingAs(documentReviewer())->getJson('/owner/self-drive-verification/customers/'.$customer->id)
         ->assertOk()->assertJsonPath('data.registeredDetails.name', $customer->name)
         ->assertJsonPath('data.registeredDetails.address', '456 REGISTERED ROAD')
         ->assertJsonPath('data.documents.0.document', null);
-    $this->getJson('/admin/self-drive-verification/customers')->assertOk()
+    $this->getJson('/owner/self-drive-verification/customers')->assertOk()
         ->assertJsonMissingPath('data.0.registeredDetails');
 });
 
@@ -120,7 +120,7 @@ it('approves a pending document and notifies the customer', function () {
     $reviewer = documentReviewer();
 
     $this->actingAs($reviewer)
-        ->postJson("/admin/document-verification/{$document->id}/approve")
+        ->postJson("/owner/document-verification/{$document->id}/approve")
         ->assertOk()
         ->assertJsonPath('data.statusKey', 'approved')
         ->assertJsonPath('data.reviewedBy', $reviewer->name);
@@ -143,7 +143,7 @@ it('rejects a pending document with a reason and allows resubmission', function 
     $reviewer = documentReviewer();
 
     $this->actingAs($reviewer)
-        ->postJson("/admin/document-verification/{$document->id}/reject", [
+        ->postJson("/owner/document-verification/{$document->id}/reject", [
             'rejection_reason' => 'The back image is blurry.',
         ])
         ->assertOk()
@@ -161,7 +161,7 @@ it('rejects a pending document with a reason and allows resubmission', function 
     $staff = User::factory()->create();
     $staff->assignRole('staff');
     $this->actingAs($staff)
-        ->postJson("/admin/document-verification/{$document->id}/approve")
+        ->postJson("/staff/document-verification/{$document->id}/approve")
         ->assertUnprocessable()
         ->assertJsonValidationErrors('status');
 
@@ -207,14 +207,14 @@ it('hides legacy valid ID records from the active verification queue', function 
     pendingCustomerDocument(CustomerDocument::VALID_ID);
 
     $this->actingAs(documentReviewer())
-        ->getJson('/admin/document-verification?per_page=100')
+        ->getJson('/owner/document-verification?per_page=100')
         ->assertOk()
         ->assertJsonCount(0, 'data');
 });
 
 it('validates verification queue filters and page size', function () {
     $this->actingAs(documentReviewer())
-        ->getJson('/admin/document-verification?status=unknown&per_page=101')
+        ->getJson('/owner/document-verification?status=unknown&per_page=101')
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['status', 'per_page']);
 });
@@ -223,7 +223,7 @@ it('requires a non-empty rejection reason', function () {
     $document = pendingCustomerDocument();
 
     $this->actingAs(documentReviewer())
-        ->postJson("/admin/document-verification/{$document->id}/reject", [
+        ->postJson("/owner/document-verification/{$document->id}/reject", [
             'rejection_reason' => '   ',
         ])
         ->assertUnprocessable()
@@ -249,7 +249,7 @@ it('lists every customer and separates pending review from self-drive eligibilit
     }
 
     $this->actingAs(documentReviewer())
-        ->getJson('/admin/self-drive-verification/customers?per_page=2')
+        ->getJson('/owner/self-drive-verification/customers?per_page=2')
         ->assertOk()
         ->assertJsonPath('meta.summary.total', 3)
         ->assertJsonPath('meta.summary.eligible', 1)
@@ -258,14 +258,14 @@ it('lists every customer and separates pending review from self-drive eligibilit
         ->assertJsonPath('data.0.id', $pendingCustomer->id)
         ->assertJsonPath('data.1.id', $approvedCustomer->id);
 
-    $this->getJson('/admin/self-drive-verification/customers?eligibility=eligible')
+    $this->getJson('/owner/self-drive-verification/customers?eligibility=eligible')
         ->assertOk()
         ->assertJsonPath('meta.total', 1)
         ->assertJsonPath('data.0.id', $approvedCustomer->id)
         ->assertJsonPath('data.0.reviewStatus', 'eligible')
         ->assertJsonMissingPath('data.0.documents');
 
-    $this->getJson('/admin/self-drive-verification/customers?eligibility=not_eligible')
+    $this->getJson('/owner/self-drive-verification/customers?eligibility=not_eligible')
         ->assertOk()
         ->assertJsonPath('meta.total', 2)
         ->assertJsonFragment(['id' => $withoutDocuments->id, 'reviewStatus' => 'documents_required'])
@@ -296,7 +296,7 @@ it('filters the customer queue by its document review badges', function () {
         'pending_review' => [$pending, 'pending_review', 1],
         'rejected' => [$needsCorrection, 'needs_correction', 0],
     ] as $filter => [$customer, $reviewStatus, $missing]) {
-        $this->getJson('/admin/self-drive-verification/customers?eligibility='.$filter)
+        $this->getJson('/owner/self-drive-verification/customers?eligibility='.$filter)
             ->assertOk()
             ->assertJsonPath('meta.summary.total', 4)
             ->assertJsonPath('meta.total', 1)
@@ -305,11 +305,11 @@ it('filters the customer queue by its document review badges', function () {
             ->assertJsonPath('data.0.documentCounts.missing', $missing);
     }
 
-    $this->getJson('/admin/self-drive-verification/customers?eligibility=pending_review&search='.$needsCorrection->email)
+    $this->getJson('/owner/self-drive-verification/customers?eligibility=pending_review&search='.$needsCorrection->email)
         ->assertOk()
         ->assertJsonPath('meta.total', 0);
 
-    $this->getJson('/admin/self-drive-verification/customers?eligibility=rejected&search='.$pending->email)
+    $this->getJson('/owner/self-drive-verification/customers?eligibility=rejected&search='.$pending->email)
         ->assertOk()
         ->assertJsonPath('meta.total', 0);
 });
@@ -320,14 +320,14 @@ it('lists a rejected customer once and removes them from the filter after resubm
         $customer->documents()->create(['document_type' => $type, 'status' => DocumentStatus::Rejected]);
     }
 
-    $this->actingAs(documentReviewer())->getJson('/admin/self-drive-verification/customers?eligibility=rejected&per_page=1')
+    $this->actingAs(documentReviewer())->getJson('/owner/self-drive-verification/customers?eligibility=rejected&per_page=1')
         ->assertOk()->assertJsonPath('meta.total', 1)->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $customer->id)->assertJsonPath('data.0.documentCounts.rejected', 2);
 
     $customer->documents()->update(['status' => DocumentStatus::Pending->value]);
-    $this->getJson('/admin/self-drive-verification/customers?eligibility=rejected')
+    $this->getJson('/owner/self-drive-verification/customers?eligibility=rejected')
         ->assertOk()->assertJsonPath('meta.total', 0);
-    $this->getJson('/admin/self-drive-verification/customers?eligibility=pending_review')
+    $this->getJson('/owner/self-drive-verification/customers?eligibility=pending_review')
         ->assertOk()->assertJsonPath('data.0.id', $customer->id);
 });
 
@@ -346,13 +346,13 @@ it('prioritizes pending review before pagination and preserves newest-first orde
 
     $this->actingAs(documentReviewer());
 
-    $this->getJson('/admin/self-drive-verification/customers?per_page=2')
+    $this->getJson('/owner/self-drive-verification/customers?per_page=2')
         ->assertOk()
         ->assertJsonPath('meta.total', 4)
         ->assertJsonPath('data.0.id', $secondPending->id)
         ->assertJsonPath('data.1.id', $firstPending->id);
 
-    $this->getJson('/admin/self-drive-verification/customers?per_page=2&page=2')
+    $this->getJson('/owner/self-drive-verification/customers?per_page=2&page=2')
         ->assertOk()
         ->assertJsonPath('data.0.id', $newerWithoutDocuments->id)
         ->assertJsonPath('data.1.id', $olderWithoutDocuments->id);
@@ -370,18 +370,18 @@ it('ignores legacy passport requirements and preserves old documents outside the
     $passport = $customer->documents()->create(['document_type' => CustomerDocument::PASSPORT, 'status' => DocumentStatus::Pending]);
 
     $this->actingAs(documentReviewer())
-        ->getJson("/admin/self-drive-verification/customers/{$customer->id}")
+        ->getJson("/owner/self-drive-verification/customers/{$customer->id}")
         ->assertOk()
         ->assertJsonPath('data.canSelfDrive', true)
         ->assertJsonPath('data.requiredDocumentCount', 2)
         ->assertJsonPath('data.documentCounts.missing', 0)
         ->assertJsonCount(2, 'data.documents');
 
-    $this->getJson('/admin/self-drive-verification/customers?eligibility=eligible')
+    $this->getJson('/owner/self-drive-verification/customers?eligibility=eligible')
         ->assertOk()
         ->assertJsonPath('meta.total', 1);
 
-    $this->getJson('/admin/document-verification?per_page=100')
+    $this->getJson('/owner/document-verification?per_page=100')
         ->assertOk()
         ->assertJsonCount(2, 'data');
 
@@ -408,7 +408,7 @@ it('does not treat approved documents as self-drive eligibility without the requ
     }
 
     $this->actingAs(documentReviewer())
-        ->getJson('/admin/self-drive-verification/customers?eligibility=not_eligible&search='.$customer->email)
+        ->getJson('/owner/self-drive-verification/customers?eligibility=not_eligible&search='.$customer->email)
         ->assertOk()
         ->assertJsonPath('meta.total', 1)
         ->assertJsonPath('data.0.canSelfDrive', false)
@@ -430,16 +430,16 @@ it('moves a customer from pending review to eligible after the final required ap
     $reviewer = documentReviewer();
 
     $this->actingAs($reviewer)
-        ->getJson("/admin/self-drive-verification/customers/{$customer->id}")
+        ->getJson("/owner/self-drive-verification/customers/{$customer->id}")
         ->assertJsonPath('data.reviewStatus', 'pending_review')
         ->assertJsonPath('data.canSelfDrive', false);
 
-    $this->postJson("/admin/document-verification/{$bill->id}/approve")
+    $this->postJson("/owner/document-verification/{$bill->id}/approve")
         ->assertOk()
         ->assertJsonPath('data.documentType', CustomerDocument::PROOF_OF_BILLING)
         ->assertJsonPath('data.name', 'Proof of Address');
 
-    $this->getJson('/admin/self-drive-verification/customers?eligibility=eligible')
+    $this->getJson('/owner/self-drive-verification/customers?eligibility=eligible')
         ->assertOk()
         ->assertJsonPath('meta.total', 1)
         ->assertJsonPath('data.0.id', $customer->id)
@@ -456,20 +456,20 @@ it('requires a complete emergency contact in the self-drive list and customer de
     ]);
     $this->actingAs(documentReviewer());
 
-    $this->getJson('/admin/self-drive-verification/customers?eligibility=not_eligible')
+    $this->getJson('/owner/self-drive-verification/customers?eligibility=not_eligible')
         ->assertOk()
         ->assertJsonPath('meta.summary.eligible', 0)
         ->assertJsonPath('data.0.id', $customer->id)
         ->assertJsonPath('data.0.reviewStatus', 'emergency_contact_required')
         ->assertJsonMissingPath('data.0.emergencyContacts');
-    $this->getJson("/admin/self-drive-verification/customers/{$customer->id}")
+    $this->getJson("/owner/self-drive-verification/customers/{$customer->id}")
         ->assertOk()
         ->assertJsonPath('data.canSelfDrive', false)
         ->assertJsonPath('data.reviewStatus', 'emergency_contact_required')
         ->assertJsonPath('data.documentCounts.approved', 2);
 
     $customer->emergencyContacts()->update(['relationship' => 'Parent']);
-    $this->getJson('/admin/self-drive-verification/customers?eligibility=eligible')
+    $this->getJson('/owner/self-drive-verification/customers?eligibility=eligible')
         ->assertOk()
         ->assertJsonPath('meta.summary.eligible', 1)
         ->assertJsonPath('data.0.id', $customer->id)
@@ -478,12 +478,12 @@ it('requires a complete emergency contact in the self-drive list and customer de
 
 it('validates customer filters and restricts the new list to document reviewers', function () {
     $this->actingAs(documentReviewer())
-        ->getJson('/admin/self-drive-verification/customers?eligibility=unknown&per_page=101')
+        ->getJson('/owner/self-drive-verification/customers?eligibility=unknown&per_page=101')
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['eligibility', 'per_page']);
 
     $customer = documentCustomerUser();
     $this->actingAs($customer)
-        ->getJson('/admin/self-drive-verification/customers')
+        ->getJson('/owner/self-drive-verification/customers')
         ->assertForbidden();
 });

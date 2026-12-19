@@ -1,3 +1,4 @@
+import { managementApiPath } from "@/services/management/portal";
 import Echo from "laravel-echo";
 import Pusher from "pusher-js";
 import { apiPost } from "@/services/http";
@@ -36,7 +37,7 @@ export function subscribeFleetChanges(onChange: () => void, onState: (state: Fle
         }
         const controller = new AbortController();
         requests.add(controller);
-        apiPost<{ auth: string }>("/admin/broadcasting/auth", parsed.data, { signal: controller.signal })
+        apiPost<{ auth: string }>(managementApiPath("/broadcasting/auth"), parsed.data, { signal: controller.signal })
           .then((response) => { if (!closed) callback(null, response.data); })
           .catch(() => {
             if (!closed) {

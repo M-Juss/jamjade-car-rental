@@ -54,13 +54,13 @@ it('returns dashboard calendar data and report analytics', function () {
     $dashboardStart = now()->startOfMonth()->toDateString();
     $dashboardEnd = now()->endOfMonth()->toDateString();
 
-    $this->actingAs($owner)->getJson("/admin/dashboard?start={$dashboardStart}&end={$dashboardEnd}")
+    $this->actingAs($owner)->getJson("/owner/dashboard?start={$dashboardStart}&end={$dashboardEnd}")
         ->assertOk()
         ->assertJsonPath('data.summary.monthRevenue', 10500)
         ->assertJsonPath('data.summary.confirmedBookings', 0)
         ->assertJsonCount(0, 'data.events');
 
-    $this->actingAs($owner)->getJson('/admin/reports?range=all_time')
+    $this->actingAs($owner)->getJson('/owner/reports?range=all_time')
         ->assertOk()
         ->assertJsonPath('data.summary.totalRevenue', 10500)
         ->assertJsonPath('data.revenueTransactions.0.bookingId', 'BK-REPORT-1')
@@ -94,7 +94,7 @@ it('shows confirmed bookings on the dashboard', function () {
         'confirmed_at' => now(),
     ]);
 
-    $this->actingAs($owner)->getJson('/admin/dashboard?start='.now()->toDateString().'&end='.now()->addWeek()->toDateString())
+    $this->actingAs($owner)->getJson('/owner/dashboard?start='.now()->toDateString().'&end='.now()->addWeek()->toDateString())
         ->assertOk()
         ->assertJsonPath('data.summary.confirmedBookings', 1)
         ->assertJsonPath('data.events.0.bookingCode', 'BK-CONFIRMED-1')
@@ -105,11 +105,11 @@ it('requires a valid dashboard calendar range', function () {
     $owner = User::factory()->create();
     $owner->assignRole(UserRole::Owner->value);
 
-    $this->actingAs($owner)->getJson('/admin/dashboard')
+    $this->actingAs($owner)->getJson('/owner/dashboard')
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['start', 'end']);
 
-    $this->actingAs($owner)->getJson('/admin/dashboard?start=2026-09-10&end=2026-09-09')
+    $this->actingAs($owner)->getJson('/owner/dashboard?start=2026-09-10&end=2026-09-09')
         ->assertUnprocessable()
         ->assertJsonValidationErrors('end');
 });
@@ -118,11 +118,11 @@ it('downloads PDF and CSV reports', function () {
     $owner = User::factory()->create();
     $owner->assignRole(UserRole::Owner->value);
 
-    $this->actingAs($owner)->get('/admin/reports/pdf?range=12_months')
+    $this->actingAs($owner)->get('/owner/reports/pdf?range=12_months')
         ->assertOk()
         ->assertHeader('content-type', 'application/pdf');
 
-    $this->actingAs($owner)->get('/admin/reports/excel?range=12_months')
+    $this->actingAs($owner)->get('/owner/reports/excel?range=12_months')
         ->assertOk()
         ->assertHeader('content-type', 'text/csv; charset=UTF-8');
 });
@@ -132,7 +132,7 @@ it('rejects unsupported report ranges', function () {
     $owner->assignRole(UserRole::Owner->value);
 
     $this->actingAs($owner)
-        ->getJson('/admin/reports?range=custom')
+        ->getJson('/owner/reports?range=custom')
         ->assertUnprocessable()
         ->assertJsonValidationErrors('range');
 });

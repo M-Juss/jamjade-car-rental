@@ -21,7 +21,7 @@ class BookingStatusRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'reason' => [$this->routeIs('admin.bookings.cancel', 'admin.bookings.reject') ? 'required' : 'nullable', 'string', 'max:1000'],
+            'reason' => [$this->routeIs('owner.bookings.cancel', 'owner.bookings.reject', 'staff.bookings.cancel', 'staff.bookings.reject') ? 'required' : 'nullable', 'string', 'max:1000'],
             'admin_notes' => ['nullable', 'string', 'max:2000'],
         ];
     }

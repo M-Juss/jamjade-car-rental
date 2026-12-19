@@ -57,10 +57,10 @@ it('saves corrected license fields encrypted and exposes them without changing t
 
     $owner = User::factory()->create();
     $owner->assignRole(UserRole::Owner->value);
-    $this->actingAs($owner)->getJson('/admin/self-drive-verification/customers/'.$this->customer->id)
+    $this->actingAs($owner)->getJson('/owner/self-drive-verification/customers/'.$this->customer->id)
         ->assertOk()->assertJsonPath('data.documents.0.document.fullName', 'CORRECTED CUSTOMER NAME')
         ->assertJsonPath('data.documents.0.document.address', '123 CORRECTED ROAD');
-    $this->actingAs($owner)->getJson('/admin/self-drive-verification/customers/'.$this->customer->id)
+    $this->actingAs($owner)->getJson('/owner/self-drive-verification/customers/'.$this->customer->id)
         ->assertJsonPath('data.documents.0.document.dlCodes', 'B, B1, B2');
 });
 

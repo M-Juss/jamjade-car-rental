@@ -1,3 +1,4 @@
+import { managementApiPath } from "@/services/management/portal";
 import { apiGet } from "@/services/http";
 import type { FleetRental } from "./types";
 
@@ -20,7 +21,7 @@ export async function getFleetLocationAddress(bookingCode: string, location: Loc
   signal?.addEventListener("abort", abort, { once: true });
   const timer = setTimeout(abort, 8_000);
   try {
-    const { data } = await apiGet<FleetLocationAddress>(`/admin/fleet-tracker/${encodeURIComponent(bookingCode)}/location-address`, { signal: request.signal });
+    const { data } = await apiGet<FleetLocationAddress>(managementApiPath(`/fleet-tracker/${encodeURIComponent(bookingCode)}/location-address`), { signal: request.signal });
     if (request.signal.aborted || Date.parse(location.expiresAt) <= Date.now()
       || data.location?.latitude !== location.latitude || data.location?.longitude !== location.longitude
       || Date.parse(data.location.expiresAt) <= Date.now()) return null;

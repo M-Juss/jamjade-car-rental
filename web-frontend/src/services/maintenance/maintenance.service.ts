@@ -1,3 +1,4 @@
+import { managementApiPath } from "@/services/management/portal";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/services/http";
 import {
   toConditionRequest,
@@ -23,7 +24,7 @@ function dateBoundary(value: string, endOfDay = false) {
 
 export async function getMaintenanceRecords(vehicleId?: string) {
   const query = vehicleId ? `?vehicle_id=${encodeURIComponent(vehicleId)}&per_page=100` : "?per_page=100";
-  return (await apiGet<MaintenanceRecord[]>(`/admin/maintenance${query}`)).data;
+  return (await apiGet<MaintenanceRecord[]>(managementApiPath(`/maintenance${query}`))).data;
 }
 
 export async function getVehicleMaintenanceHistory(vehicleId: string) {
@@ -33,7 +34,7 @@ export async function getVehicleMaintenanceHistory(vehicleId: string) {
 
   do {
     const response = await apiGet<MaintenanceRecord[]>(
-      `/admin/maintenance?vehicle_id=${encodeURIComponent(vehicleId)}&per_page=100&page=${page}`,
+      managementApiPath(`/maintenance?vehicle_id=${encodeURIComponent(vehicleId)}&per_page=100&page=${page}`),
     );
     records.push(...response.data);
     lastPage = Number(response.meta?.last_page ?? 1);
@@ -45,20 +46,20 @@ export async function getVehicleMaintenanceHistory(vehicleId: string) {
 }
 
 export async function getMaintenancePlans(vehicleId?: string) {
-  const path = vehicleId ? `/admin/vehicles/${vehicleId}/maintenance-plans` : "/admin/maintenance-plans";
+  const path = vehicleId ? managementApiPath(`/vehicles/${vehicleId}/maintenance-plans`) : managementApiPath("/maintenance-plans");
   return (await apiGet<MaintenancePlan[]>(path)).data;
 }
 
 export async function getMaintenanceSummary() {
-  return (await apiGet<MaintenanceSummary>("/admin/maintenance/summary")).data;
+  return (await apiGet<MaintenanceSummary>(managementApiPath("/maintenance/summary"))).data;
 }
 
 export async function getMaintenanceVehicles() {
-  return (await apiGet<VehicleRecord[]>("/admin/maintenance/vehicles")).data;
+  return (await apiGet<VehicleRecord[]>(managementApiPath("/maintenance/vehicles"))).data;
 }
 
 export async function createMaintenancePlan(values: MaintenancePlanFormValues) {
-  return (await apiPost<MaintenancePlan>("/admin/maintenance-plans", {
+  return (await apiPost<MaintenancePlan>(managementApiPath("/maintenance-plans"), {
     vehicle_id: Number(values.vehicleId),
     name: values.name,
     category: values.category,
@@ -70,7 +71,7 @@ export async function createMaintenancePlan(values: MaintenancePlanFormValues) {
 }
 
 export async function updateMaintenancePlan(planId: string, values: MaintenancePlanFormValues) {
-  return (await apiPut<MaintenancePlan>(`/admin/maintenance-plans/${planId}`, {
+  return (await apiPut<MaintenancePlan>(managementApiPath(`/maintenance-plans/${planId}`), {
     name: values.name,
     category: values.category,
     description: nullableText(values.description),
@@ -81,11 +82,11 @@ export async function updateMaintenancePlan(planId: string, values: MaintenanceP
 }
 
 export async function deleteMaintenancePlan(planId: string) {
-  return (await apiDelete<{ deleted: boolean; archived: boolean }>(`/admin/maintenance-plans/${planId}`)).data;
+  return (await apiDelete<{ deleted: boolean; archived: boolean }>(managementApiPath(`/maintenance-plans/${planId}`))).data;
 }
 
 export async function scheduleMaintenance(values: ScheduleMaintenanceFormValues) {
-  return (await apiPost<MaintenanceRecord>("/admin/maintenance", {
+  return (await apiPost<MaintenanceRecord>(managementApiPath("/maintenance"), {
     vehicle_id: Number(values.vehicleId),
     maintenance_plan_id: values.planId ? Number(values.planId) : null,
     title: values.planId ? null : nullableText(values.title),
@@ -99,18 +100,18 @@ export async function scheduleMaintenance(values: ScheduleMaintenanceFormValues)
 }
 
 export async function rescheduleMaintenance(recordId: string, values: RescheduleMaintenanceFormValues) {
-  return (await apiPut<MaintenanceRecord>(`/admin/maintenance/${recordId}/reschedule`, {
+  return (await apiPut<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/reschedule`), {
     scheduled_start: dateBoundary(values.scheduledStart),
     scheduled_end: dateBoundary(values.scheduledEnd, true),
   })).data;
 }
 
 export async function startMaintenance(recordId: string) {
-  return (await apiPost<MaintenanceRecord>(`/admin/maintenance/${recordId}/start`)).data;
+  return (await apiPost<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/start`))).data;
 }
 
 export async function completeMaintenance(recordId: string, values: CompleteMaintenanceFormValues) {
-  return (await apiPost<MaintenanceRecord>(`/admin/maintenance/${recordId}/complete`, {
+  return (await apiPost<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/complete`), {
     odometer_at_completion: nullableNumber(values.odometerAtCompletion),
     service_provider: nullableText(values.serviceProvider),
     labor_cost: nullableNumber(values.laborCost),
@@ -122,14 +123,14 @@ export async function completeMaintenance(recordId: string, values: CompleteMain
 }
 
 export async function cancelMaintenance(recordId: string, values: CancelMaintenanceFormValues) {
-  return (await apiPost<MaintenanceRecord>(`/admin/maintenance/${recordId}/cancel`, {
+  return (await apiPost<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/cancel`), {
     reason: nullableText(values.reason),
   })).data;
 }
 
 export async function getMaintenanceCompletionCondition(recordId: string) {
   return (await apiGet<VehicleInspectionRecord>(
-    `/admin/maintenance/${recordId}/completion-condition`,
+    managementApiPath(`/maintenance/${recordId}/completion-condition`),
   )).data;
 }
 
@@ -138,7 +139,7 @@ export async function finalizeMaintenanceCondition(
   payload: VehicleConditionUpdateRequestPayload,
 ) {
   return (await apiPost<MaintenanceRecord>(
-    `/admin/maintenance/${recordId}/completion-condition`,
+    managementApiPath(`/maintenance/${recordId}/completion-condition`),
     {
       reason: payload.reason,
       notes: payload.notes || null,
@@ -148,7 +149,7 @@ export async function finalizeMaintenanceCondition(
 }
 
 export async function linkMaintenanceCondition(recordId: string, inspectionId: string) {
-  return (await apiPost<MaintenanceRecord>(`/admin/maintenance/${recordId}/condition`, {
+  return (await apiPost<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/condition`), {
     inspection_id: Number(inspectionId),
   })).data;
 }

@@ -1,3 +1,5 @@
+import * as managementPortal from '../management/portal.ts';
+managementPortal.setManagementApiUser({ roles: ['owner'] });
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -23,7 +25,7 @@ test('Staff review keeps submitted license identity separate from customer profi
       documents: [{ type: 'drivers_license', document: record }],
     } }) },
   };
-  vm.runInNewContext(compiled, { exports, URLSearchParams, require: name => imports[name] });
+  vm.runInNewContext(compiled, { exports, URLSearchParams, require: name => name === '@/services/management/portal' ? managementPortal : imports[name] });
   const customer = await exports.getSelfDriveCustomer(1);
   const document = customer.documents[0].document;
   assert.equal(customer.registeredDetails.name, 'PROFILE NAME');
@@ -50,9 +52,9 @@ test('sends the Rejected filter with search and pagination to the customer queue
       return { data: [], meta: { current_page: 2, last_page: 3, total: 23 } };
     } },
   };
-  vm.runInNewContext(compiled, { exports, URLSearchParams, require: name => imports[name] });
+  vm.runInNewContext(compiled, { exports, URLSearchParams, require: name => name === '@/services/management/portal' ? managementPortal : imports[name] });
   const result = await exports.getSelfDriveCustomers({ status: 'rejected', search: 'Sample customer', page: 2 });
-  assert.equal(requested.pathname, '/admin/self-drive-verification/customers');
+  assert.equal(requested.pathname, '/owner/self-drive-verification/customers');
   assert.equal(requested.searchParams.get('eligibility'), 'rejected');
   assert.equal(requested.searchParams.get('search'), 'Sample customer');
   assert.equal(requested.searchParams.get('page'), '2');

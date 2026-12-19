@@ -1,3 +1,4 @@
+import { managementApiPath } from "@/services/management/portal";
 import { refreshManagementCounts } from "@/services/management/navigation.service";
 import { TABLE_PAGE_SIZE } from "@/lib/table-pagination";
 import { apiGet, apiPost, resolveAssetUrl } from "@/services/http";
@@ -96,7 +97,7 @@ export async function getSelfDriveCustomers(params: {
   const query = new URLSearchParams({ page: String(params.page), per_page: String(TABLE_PAGE_SIZE) });
   if (params.search) query.set("search", params.search);
   if (params.status !== "all") query.set("eligibility", params.status);
-  const response = await apiGet<BackendSelfDriveCustomer[]>(`/admin/self-drive-verification/customers?${query}`);
+  const response = await apiGet<BackendSelfDriveCustomer[]>(managementApiPath(`/self-drive-verification/customers?${query}`));
   const meta = response.meta ?? {};
   const summary = (meta.summary ?? {}) as Partial<SelfDriveCustomerPage["summary"]>;
 
@@ -114,12 +115,12 @@ export async function getSelfDriveCustomers(params: {
 }
 
 export async function getSelfDriveCustomer(id: number): Promise<SelfDriveCustomer> {
-  const response = await apiGet<BackendSelfDriveCustomer>(`/admin/self-drive-verification/customers/${id}`);
+  const response = await apiGet<BackendSelfDriveCustomer>(managementApiPath(`/self-drive-verification/customers/${id}`));
   return toCustomer(response.data);
 }
 
 export async function approveVerification(record: VerificationRecord) {
-  const response = await apiPost<BackendVerificationRecord>(`/admin/document-verification/${record.backendId}/approve`);
+  const response = await apiPost<BackendVerificationRecord>(managementApiPath(`/document-verification/${record.backendId}/approve`));
 
   refreshManagementCounts();
   return toVerificationRecord(response.data);
@@ -127,7 +128,7 @@ export async function approveVerification(record: VerificationRecord) {
 
 export async function rejectVerification(record: VerificationRecord, rejectionReason: string) {
   const response = await apiPost<BackendVerificationRecord>(
-    `/admin/document-verification/${record.backendId}/reject`,
+    managementApiPath(`/document-verification/${record.backendId}/reject`),
     {
       rejection_reason: rejectionReason,
     },

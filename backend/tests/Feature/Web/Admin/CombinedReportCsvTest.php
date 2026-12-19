@@ -29,9 +29,9 @@ function combinedCsvBooking(User $customer, int $vehicleId, string $code, array 
     ]);
 }
 
-function combinedCsvUrl(array $filters = []): string
+function combinedCsvUrl(array $filters = [], string $portal = 'owner'): string
 {
-    return '/admin/reports/csv?'.http_build_query(['export_scope' => 'all', 'period' => 'month', 'date' => '2026-11-25', ...$filters]);
+    return '/'.$portal.'/reports/csv?'.http_build_query(['export_scope' => 'all', 'period' => 'month', 'date' => '2026-11-25', ...$filters]);
 }
 
 function combinedCsvRows(string $csv): array
@@ -120,13 +120,13 @@ it('exports finalized grades for every below-threshold operator across pages', f
 it('limits export sections by permissions and validates export-only options', function () {
     $staff = User::factory()->create();
     $staff->assignRole('staff')->roles()->firstOrFail()->syncPermissions(['view reports']);
-    $rows = combinedCsvRows($this->actingAs($staff)->get(combinedCsvUrl())->assertOk()->streamedContent());
+    $rows = combinedCsvRows($this->actingAs($staff)->get(combinedCsvUrl(portal: 'staff'))->assertOk()->streamedContent());
     expect($rows)->toContain(['Bookings'], ['Risk & Telematics'])
         ->not->toContain(['Overview'], ['Revenue'], ['Fleet Performance'], ['Customer Insights'], ['Operators needing attention (Below 70)']);
-    $this->get(combinedCsvUrl(['section' => 'revenue']))->assertForbidden();
-    $this->getJson(combinedCsvUrl(['export_scope' => 'invalid']))->assertUnprocessable()->assertJsonValidationErrors('export_scope');
-    $this->getJson('/admin/reports?section=bookings&export_scope=all')->assertUnprocessable()->assertJsonValidationErrors('export_scope');
-    $this->actingAs(customerUser())->get(combinedCsvUrl())->assertForbidden();
+    $this->get(combinedCsvUrl(['section' => 'revenue'], 'staff'))->assertForbidden();
+    $this->getJson(combinedCsvUrl(['export_scope' => 'invalid'], 'staff'))->assertUnprocessable()->assertJsonValidationErrors('export_scope');
+    $this->getJson('/staff/reports?section=bookings&export_scope=all')->assertUnprocessable()->assertJsonValidationErrors('export_scope');
+    $this->actingAs(customerUser())->get(combinedCsvUrl(portal: 'staff'))->assertForbidden();
 });
 
 it('names the combined file from the selected calendar timeframe', function (string $period, string $date, string $range) {

@@ -155,7 +155,7 @@ function maximumBookingsOnOneDay(events: RentalCalendarEvent[]) {
 
 export default function Dashboard() {
   const pathname = usePathname();
-  const basePath = pathname.startsWith("/staff") ? "/staff" : "/admin";
+  const basePath = pathname.startsWith("/staff") ? "/staff" : "/owner";
   const bookingPath = `${basePath}/booking`;
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [currentDate, setCurrentDate] = useState(() => calendarDate());

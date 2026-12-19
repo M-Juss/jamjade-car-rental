@@ -92,34 +92,34 @@ it('restricts website mutations to Admin while Staff can read default and bookin
     $staff->assignRole('staff');
     $admin = monitoringAdmin();
     $booking = telematicsFoundationBooking();
-    $this->actingAs($admin)->postJson('/admin/geofences', monitoringZonePayload())->assertCreated();
+    $this->actingAs($admin)->postJson('/owner/geofences', monitoringZonePayload())->assertCreated();
     $default = Geofence::firstOrFail();
-    $this->actingAs($staff)->getJson('/admin/geofences')->assertOk();
-    $this->getJson("/admin/bookings/{$booking->id}")->assertOk()->assertJsonPath('data.canManageMonitoringZones', false);
-    $this->postJson('/admin/geofences', monitoringZonePayload())->assertForbidden();
-    $this->putJson("/admin/geofences/{$default->id}", monitoringZonePayload())->assertForbidden();
-    $this->postJson("/admin/geofences/{$default->id}/deactivate")->assertForbidden();
-    $this->deleteJson("/admin/geofences/{$default->id}")->assertForbidden();
-    $this->postJson("/admin/bookings/{$booking->id}/monitoring-zones", monitoringZonePayload())->assertForbidden();
-    $this->actingAs($admin)->postJson("/admin/bookings/{$booking->id}/monitoring-zones", monitoringZonePayload())->assertCreated();
+    $this->actingAs($staff)->getJson('/staff/geofences')->assertOk();
+    $this->getJson("/staff/bookings/{$booking->id}")->assertOk()->assertJsonPath('data.canManageMonitoringZones', false);
+    $this->postJson('/staff/geofences', monitoringZonePayload())->assertForbidden();
+    $this->putJson("/staff/geofences/{$default->id}", monitoringZonePayload())->assertForbidden();
+    $this->postJson("/staff/geofences/{$default->id}/deactivate")->assertForbidden();
+    $this->deleteJson("/staff/geofences/{$default->id}")->assertForbidden();
+    $this->postJson("/staff/bookings/{$booking->id}/monitoring-zones", monitoringZonePayload())->assertForbidden();
+    $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/monitoring-zones", monitoringZonePayload())->assertCreated();
     $zone = $booking->bookingGeofences()->firstOrFail();
     $other = telematicsFoundationBooking();
-    $this->putJson("/admin/bookings/{$other->id}/monitoring-zones/{$zone->id}", monitoringZonePayload())->assertNotFound();
-    $this->putJson("/admin/bookings/{$booking->id}/monitoring-zones/{$zone->id}", monitoringZonePayload(['name' => 'Updated']))->assertOk();
-    $this->deleteJson("/admin/bookings/{$booking->id}/monitoring-zones/{$zone->id}")->assertOk();
+    $this->putJson("/owner/bookings/{$other->id}/monitoring-zones/{$zone->id}", monitoringZonePayload())->assertNotFound();
+    $this->putJson("/owner/bookings/{$booking->id}/monitoring-zones/{$zone->id}", monitoringZonePayload(['name' => 'Updated']))->assertOk();
+    $this->deleteJson("/owner/bookings/{$booking->id}/monitoring-zones/{$zone->id}")->assertOk();
     expect($booking->bookingGeofences()->count())->toBe(0);
 });
 
 it('validates circle polygon and notification contracts for both rental types', function (RentalType $type) {
     $admin = monitoringAdmin();
-    $this->actingAs($admin)->postJson('/admin/geofences', monitoringZonePayload(['radius_meters' => 0]))->assertUnprocessable();
-    $this->postJson('/admin/geofences', monitoringZonePayload(['notify_on_enter' => null]))->assertUnprocessable();
-    $this->postJson('/admin/geofences', monitoringZonePayload([
+    $this->actingAs($admin)->postJson('/owner/geofences', monitoringZonePayload(['radius_meters' => 0]))->assertUnprocessable();
+    $this->postJson('/owner/geofences', monitoringZonePayload(['notify_on_enter' => null]))->assertUnprocessable();
+    $this->postJson('/owner/geofences', monitoringZonePayload([
         'geometry_type' => 'polygon', 'center_latitude' => null, 'center_longitude' => null, 'radius_meters' => null,
         'polygon_coordinates' => [['latitude' => 14.2, 'longitude' => 120.9], ['latitude' => 14.4, 'longitude' => 120.9], ['latitude' => 14.3, 'longitude' => 121.1]],
     ]))->assertCreated();
     $booking = telematicsFoundationBooking($type);
-    $this->postJson("/admin/bookings/{$booking->id}/monitoring-zones", monitoringZonePayload())->assertCreated();
+    $this->postJson("/owner/bookings/{$booking->id}/monitoring-zones", monitoringZonePayload())->assertCreated();
     expect($booking->bookingGeofences()->count())->toBe(1)
         ->and($booking->bookingGeofences()->sole()->frozen_at)->toBeNull();
 })->with([RentalType::SelfDrive, RentalType::OwnersDriver]);
@@ -130,19 +130,19 @@ it('creates and updates default and custom polygons above the former point limit
         'geometry_type' => 'polygon', 'center_latitude' => null, 'center_longitude' => null, 'radius_meters' => null,
         'polygon_coordinates' => monitoringPolygonPoints(301),
     ]);
-    $created = $this->actingAs($admin)->postJson('/admin/geofences', $payload)->assertCreated()
+    $created = $this->actingAs($admin)->postJson('/owner/geofences', $payload)->assertCreated()
         ->assertJsonPath('data.polygonCoordinates', $payload['polygon_coordinates']);
     $default = Geofence::findOrFail($created->json('data.id'));
     expect($default->polygon_coordinates)->toBe($payload['polygon_coordinates']);
 
     $booking = telematicsFoundationBooking();
-    $custom = $this->postJson("/admin/bookings/{$booking->id}/monitoring-zones", $payload)->assertCreated()
+    $custom = $this->postJson("/owner/bookings/{$booking->id}/monitoring-zones", $payload)->assertCreated()
         ->assertJsonPath('data.polygonCoordinates', $payload['polygon_coordinates']);
 
     $payload['polygon_coordinates'] = monitoringPolygonPoints(1001);
-    $this->putJson("/admin/geofences/{$default->id}", $payload)->assertOk()
+    $this->putJson("/owner/geofences/{$default->id}", $payload)->assertOk()
         ->assertJsonPath('data.polygonCoordinates', $payload['polygon_coordinates']);
-    $this->putJson("/admin/bookings/{$booking->id}/monitoring-zones/{$custom->json('data.id')}", $payload)->assertOk()
+    $this->putJson("/owner/bookings/{$booking->id}/monitoring-zones/{$custom->json('data.id')}", $payload)->assertOk()
         ->assertJsonPath('data.polygonCoordinates', $payload['polygon_coordinates']);
     expect($default->fresh()->polygon_coordinates)->toBe($payload['polygon_coordinates'])
         ->and($booking->bookingGeofences()->firstOrFail()->polygon_coordinates)->toBe($payload['polygon_coordinates']);
@@ -171,7 +171,7 @@ it('still rejects invalid polygons after removing the point cap', function (stri
         'geometry_type' => 'polygon', 'center_latitude' => null, 'center_longitude' => null, 'radius_meters' => null,
         'polygon_coordinates' => $points,
     ]);
-    $this->actingAs(monitoringAdmin())->postJson('/admin/geofences', $payload)->assertUnprocessable()
+    $this->actingAs(monitoringAdmin())->postJson('/owner/geofences', $payload)->assertUnprocessable()
         ->assertJsonValidationErrors($field);
     expect(Geofence::count())->toBe(0);
 })->with(['crossing', 'duplicate', 'latitude', 'too few', 'no area']);
@@ -212,7 +212,7 @@ it('records confirmed entry and exit independently for overlapping zones without
     expect($trip->events()->where('event_type', 'geofence_exit')->count())->toBe(3)
         ->and($trip->fresh()->status)->toBe('started')
         ->and($trip->locationPoints()->count())->toBe(8);
-    $this->actingAs(monitoringAdmin())->getJson("/admin/bookings/{$booking->id}")->assertOk()
+    $this->actingAs(monitoringAdmin())->getJson("/owner/bookings/{$booking->id}")->assertOk()
         ->assertJsonCount(6, 'data.geofenceActivity')->assertJsonFragment(['type' => 'geofence_initial_inside', 'zoneName' => 'Office']);
 });
 
@@ -286,9 +286,9 @@ it('keeps released zone edits and deletions denied through the website APIs', fu
     finalizeFoundationOutgoing($booking);
     readyFoundationSetup($booking);
     app(BookingService::class)->transition($booking, BookingStatus::Ongoing, vehicleManagerUser());
-    $this->actingAs($admin)->putJson("/admin/bookings/{$booking->id}/monitoring-zones/{$zone->id}", monitoringZonePayload())->assertUnprocessable();
-    $this->deleteJson("/admin/bookings/{$booking->id}/monitoring-zones/{$zone->id}")->assertUnprocessable();
-    $this->postJson("/admin/bookings/{$booking->id}/monitoring-zones", monitoringZonePayload())->assertUnprocessable();
+    $this->actingAs($admin)->putJson("/owner/bookings/{$booking->id}/monitoring-zones/{$zone->id}", monitoringZonePayload())->assertUnprocessable();
+    $this->deleteJson("/owner/bookings/{$booking->id}/monitoring-zones/{$zone->id}")->assertUnprocessable();
+    $this->postJson("/owner/bookings/{$booking->id}/monitoring-zones", monitoringZonePayload())->assertUnprocessable();
 });
 
 it('detects reliable crossings within ten metres of the boundary without an extra buffer', function () {

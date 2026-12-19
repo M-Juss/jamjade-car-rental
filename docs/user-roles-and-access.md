@@ -91,9 +91,99 @@ application source behavior did not change.
 
 ## Scope
 
-This guide defines the implemented Staff/Driver separation and Personnel. Owner, Admin and Staff have separate fixed responsibilities. Owner uses the existing `/admin` portal for business work, technical Admin uses that shell with different permissions, and Staff uses `/staff`. Owner-only accounts no longer need Admin membership. The current matrix is recorded below; earlier dated access descriptions are historical.
+This guide defines the implemented Staff/Driver separation and Personnel. Owner, Admin and Staff have separate fixed responsibilities. Owner uses `/owner` for business work, technical Admin uses `/admin` for research and monitoring, and Staff uses `/staff`. The three portals reuse the existing management shell with separate route and API namespaces. Owner-only accounts no longer need Admin membership. The current matrix is recorded below; earlier dated access descriptions are historical.
 
 Accounts remain in `users`, with role membership in the existing Spatie tables. Staff and Driver are fixed, separate roles; neither role name nor its module permissions can be edited through Personnel. Customers continue using their existing mobile workflows.
+
+## Separate management portal namespaces — 2026-12-19
+
+Implemented routes now match the effective management role:
+
+| Effective role | Website landing | Backend namespace |
+| --- | --- | --- |
+| Owner | `/owner` | `/owner/*` |
+| Technical Admin | `/admin/fleet` | `/admin/*` |
+| Staff | `/staff` | `/staff/*` |
+
+The single `/login` screen uses `POST /management/auth/login`,
+`GET /management/auth/me`, and `POST /management/auth/logout`. These retain
+Laravel's stateful web session, CSRF, active-account checks and shared account-login
+limits. The authenticated roles select the destination and service prefix; the
+browser URL does not select API authority. Existing Customer/Driver and mobile
+research bearer-token endpoints are unchanged.
+
+`EnsureManagementPortal` requires an exact match with `ManagementAccess::role`
+before the existing permission/policy/Form Request checks. Owner takes precedence
+over retained Admin/Staff membership; Driver membership still excludes management
+access. Wrong-role requests to registered endpoints return 403. Admin business
+endpoints and the old `/admin/login`, `/admin/me`, `/admin/logout` are retired
+without aliases; absent routes return 404. Owner/Staff research routes are absent.
+A browser visit to an existing page in another portal redirects to the account's
+own allowed landing; accounts without an allowed module return to sign-in.
+
+`backend/routes/management/{monitoring,business,owner,research}.php` register
+shared monitoring for all three roles, business workflows for Owner/Staff,
+Owner account management, and Admin research respectively. They reuse the
+existing `Web/Admin` controllers and domain services. No duplicate workflow,
+new identity table, data migration or record rewrite is required. Permission
+ceilings, protected Staff financial writes, research ownership, limited analysis
+responses and business validation remain unchanged. Route-dependent validation
+and Resource conditions now recognize the owning prefixes. `LoginRequest` and
+web `loginSchema` retain their email/password limits and normalization;
+`BookingStatusRequest` and `bookingDecisionSchema` retain required trimmed reasons
+for rejection. `ReportAnalyticsRequest` preserves its CSV-only `export_scope`
+and analytics-only `range` rules under Owner/Staff route names. No form field,
+payload mapping, client restriction or request/response DTO was added.
+
+Next.js `src/app/owner/` composes the existing business modules. Shared shell
+registry/guard/navigation support all three portals. Domain services use
+`src/services/management/portal.ts`, initialized by successful login/session reads
+and cleared on rejected session reads/logout. Concurrent page/session refreshes
+retain the current prefix until the session resolves. Research remains under
+Admin; Owner profile requests use `/owner/owner-profile/*`. Next.js header-sensitive
+rewrites preserve page/API collisions, including report downloads, and Laravel
+CORS/throttling/audit paths include the new namespaces. Fleet counts and private
+channel authorization remain available to each authorized role.
+
+Deploy backend routes/middleware/configuration and the rebuilt website together;
+clear deployment route/config caches and rebuild route caches. Existing sessions
+can use the neutral session lookup. Old business-page bookmarks must use `/owner`.
+Mobile clients do not require a rebuild for this namespace change.
+
+Verification: the full backend suite passed 1,829 tests / 14,432 assertions with
+`TEST_TOKEN=jamjade_portal_20261219 COMPOSER_PROCESS_TIMEOUT=0 composer test`.
+The token isolates Laravel fake disks from concurrent tests in the shared checkout.
+Web lint, TypeScript and the production build passed for the route separation.
+All 37 focused web service/navigation/guard checks passed.
+
+Verification follow-up — 2026-12-19: the complete Node suite now passes all
+220 tests. The eight AnnotationForm failures came from an outdated renderer
+harness: missing table/dialog dependencies and assertions for retired card
+markup. `AnnotationForm.test.mjs` now loads the actual table/card primitives and
+checks labeled Start/End/Movement cells while preserving field-array timing,
+ordering, removal, reset and directional-swerve assertions. Production form logic,
+schemas, annotations and requests are unchanged. Web lint and `git diff --check`
+pass. Full Pint now passes after whitespace-only formatting of
+`2026_11_11_210000_add_owner_and_admin_invitations.php`; PHP lint and a comparison
+of non-whitespace PHP tokens confirm no migration behavior changed. The migration
+was not reapplied to an existing database.
+
+Signed-in browser checks passed against an isolated local SQLite database and
+temporary Owner/Admin/Staff accounts: Owner dashboard and Bookings under `/owner`,
+Admin Fleet Monitoring and research navigation under `/admin`, Staff dashboard
+and read-only Driver directory under `/staff`, wrong-portal redirects, session
+persistence across direct navigation, logout and protected-page rejection after
+logout. The test environment used the existing cookie/CSRF flow through Next.js
+proxy routes. Temporary accounts, files and servers are removed after checking;
+existing development data/accounts are untouched. No real payment, email,
+location collection or personnel mutation was performed. Populated business
+flows and hosted rollout remain separate acceptance work.
+
+Earlier HTTP checks against the rebuilt production server and refreshed
+development server confirmed neutral auth and all three API prefixes reach
+Laravel, and retired Admin business/auth routes return 404.
+Earlier dated sections retain historical endpoint names; this section defines
+the active route contract.
 
 ## Technical Admin dashboard removal — 2026-12-18
 
@@ -203,7 +293,7 @@ Web booking rejection, confirmed-booking cancellation and no-show recording are 
 
 ## Management navigation counts
 
-`GET /admin/navigation-counts` is a stateful management read. It returns only aggregate counts, with `null` for modules the user cannot access. Booking requires `manage bookings`; Self-Drive Verification requires `review documents`. Accounts with neither permission, inactive accounts, and non-management roles cannot read the endpoint.
+`GET /{portal}/navigation-counts` is a stateful management read under the authenticated Owner, Admin or Staff namespace. It returns only aggregate counts, with `null` for modules the user cannot access. Booking requires `manage bookings`; Self-Drive Verification requires `review documents`; Fleet requires `view fleet tracker` and counts ongoing rentals. Accounts without any of these permissions, inactive accounts, and non-management roles cannot read the endpoint.
 
 Updated 2026-12-04: the Bookings sidebar badge counts records whose booking status is `pending`, including pending cash requests, across rental dates. Confirmed pickups, ongoing/returned/terminal bookings and legacy toll requests are excluded. `ManagementNavigationService` owns the authorized count; the sidebar and mobile web header reuse `PendingCountBadge`, just like Self-Drive Verification. Zero hides the badge; loading, unavailable and `99+` states retain the shared behavior. Counts refresh on visible-page polling, focus/navigation and existing booking mutations. Users without `manage bookings` receive no booking count; document-review counts and permissions are unchanged.
 
@@ -539,29 +629,30 @@ delivery or mail-client appearance.
 
 ## Personnel
 
-The existing Admin controls the web page `/admin/personnel` and these cookie/CSRF-protected endpoints:
+Owner controls `/owner/personnel` and its cookie/CSRF-protected management endpoints. Staff has a read-only Driver directory at `/staff/personnel`; technical Admin has no Personnel access:
 
-- `GET /admin/personnel`: paginated Staff/Driver account list, summary, and fixed role choices.
-- `POST /admin/personnel/users`: create a Staff or Driver account.
-- `PUT /admin/personnel/users/{user}`: edit account details, credentials, role, or active status.
-- `DELETE /admin/personnel/users/{user}`: soft-delete a Staff or Driver account.
+- `GET /owner/personnel`: paginated Admin/Staff/Driver account list, summary, and fixed role choices.
+- `GET /staff/personnel`: Driver contacts and availability only.
+- `POST /owner/personnel/users`: create an Admin, Staff or Driver account.
+- `PUT /owner/personnel/users/{user}`: edit account details, credentials, role, or active status.
+- `DELETE /owner/personnel/users/{user}`: soft-delete an eligible Admin, Staff or Driver account.
 
 Personnel uses one table with an All Personnel, Staff, or Driver filter (plus Admin for the Owner) in the search card and a shared account form. All Personnel is the default view; each row shows its role. The backend response supplies the authoritative `category`, `personnelId`, and role. `PER-` identifiers are display values derived from the existing user ID, not a new identity table or persisted identifier.
 
 Names, email, required Staff/Driver phone, role, password, and account status are validated by `StorePersonnelRequest` / `UpdatePersonnelRequest`. The web form uses the corresponding `createPersonnelAccountSchema`. Camel-case form values are mapped to snake-case payload fields in the personnel service. Modules and permissions cannot be supplied as account fields.
 
-Admin can delete a Staff or Driver from the Personnel row menu after confirmation.
+Owner can delete an eligible Admin, Staff or Driver from the Personnel row menu after confirmation.
 Deletion sets `users.deleted_at`, disables the account, revokes mobile tokens and
 rotates the remember token. Deleted personnel are excluded from the table,
 summary counts, login, editing and new assignment candidates. The user row,
 role membership, email/phone uniqueness, and linked records remain intact.
 There is no restore or permanent-delete endpoint, and no custom-role mutation
-endpoint. Admin, Customer and mixed-role accounts cannot be deleted here.
+endpoint. Owner, Customer and mixed-role accounts cannot be deleted here.
 
 Historical personnel relationships keep resolving deleted users so bookings,
 payments, charges, inspection signatures, maintenance, document reviews and
 activity attribution retain their identities. Personnel creation, updates and
-deletion record the acting Admin, target account, event and server timestamp in
+deletion record the acting Owner, target account, event and server timestamp in
 the existing activity log, within the same transaction. Update metadata records
 changed field names and a password-change flag, never password values, tokens,
 email addresses or contact values. Existing activity records remain readable;
@@ -590,14 +681,14 @@ Vehicle Management → Configure and its mutation endpoints are Owner-only. Staf
 
 ## Geofence management
 
-Owner manages default monitoring zones and custom booking zones on the website. Staff can read the library and booking zone/activity information, but Laravel denies all default-zone and custom-zone mutations to Staff, including direct calls with existing permissions. Geofence management remains separate from authorized Staff Start Handover and Start Rental. The Owner also retains Admin membership for management access.
+Owner manages default monitoring zones and custom booking zones on the website. Staff can read the library and booking zone/activity information, but Laravel denies all default-zone and custom-zone mutations to Staff, including direct calls with existing permissions. Geofence management remains separate from authorized Staff Start Handover and Start Rental. Owner uses the Owner role and namespace without needing Admin membership.
 
 ## Telematics boundary and future work
 
 Self Drive telematics is operated by the owning Customer; With Assigned Driver telematics is operated by the current assigned Driver. Driver Services provides entry to the assigned rental's setup and activity screens, while Laravel checks assignment and setup eligibility on every read and mutation. Staff retains inspection authority and can release rentals. The current assigned Driver can also explicitly start their own eligible With Assigned Driver rental after reported arrival, finalized Outgoing Inspection, full payment and completed setup/calibration. Customers cannot release rentals. Video recording, sending, auditing, and dashcam offerings remain outside scope.
 
 Fleet Monitoring reads ongoing rentals and authorized latest locations for active
-Admin/Staff accounts with `view fleet tracker`. The latest-point map and private
+Owner/Admin/Staff accounts with `view fleet tracker`. The latest-point map and private
 Reverb updates are implemented; route history and driving scores are not part of
 that resource. Module access does not establish physical tracking or AI accuracy.
 Customer Self Drive and current assigned-Driver setup, consent, and collection

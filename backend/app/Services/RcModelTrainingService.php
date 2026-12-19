@@ -16,8 +16,6 @@ use Throwable;
 
 class RcModelTrainingService
 {
-    public const SCALE_EXPERIMENT = 'motion-scale-86-v1';
-
     public function __construct(private readonly RcModelDatasetService $datasets, private readonly RcModelTrainingSourceService $sources) {}
 
     public function recipeHash(): string
@@ -38,7 +36,7 @@ class RcModelTrainingService
         abort_unless($this->available(), 503, 'Training is unavailable on this server.');
 
         if ($experimentVehicleId !== null) {
-            abort_unless(in_array($experimentRecipe, ['acceleration-scale-5pct-v1', self::SCALE_EXPERIMENT, RcFroudeTrainingService::RECIPE], true), 422);
+            abort_unless(in_array($experimentRecipe, ['acceleration-scale-5pct-v1', RcFroudeTrainingService::RECIPE], true), 422);
             Vehicle::findOrFail($experimentVehicleId);
             abort_unless($input['base_model_id'] === 'baseline' && $input['recording_ids'] === [], 422);
         }
@@ -64,10 +62,6 @@ class RcModelTrainingService
                     'physical_vehicle' => '125cc motorcycle', 'status' => 'experimental'];
                 if ($experimentRecipe === RcFroudeTrainingService::RECIPE) {
                     $basis['experiment'] += RcFroudeTrainingService::definition();
-                }
-                if ($experimentRecipe === self::SCALE_EXPERIMENT) {
-                    $basis['experiment'] += ['factor' => 86, 'channels' => 'six prepared acceleration/rotation axes',
-                        'live_scaling' => false, 'validation_input' => 'unscaled held-out sessions'];
                 }
             }
             $datasetHash = hash('sha256', RcNativeProtocol::canonical(['selection' => $selection, 'baseline_snapshot_sha256' => $basis['baseline_snapshot_sha256']]));

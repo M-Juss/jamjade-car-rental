@@ -1,3 +1,5 @@
+import * as managementPortal from '../management/portal.ts';
+managementPortal.setManagementApiUser({ roles: ['owner'] });
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -11,6 +13,7 @@ function load(file, imports) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   vm.runInNewContext(source, { exports, URLSearchParams, require(name) {
+    if (name === '@/services/management/portal') return managementPortal;
     if (name in imports) return imports[name];
     throw new Error(`Unexpected dependency ${name}`);
   } });

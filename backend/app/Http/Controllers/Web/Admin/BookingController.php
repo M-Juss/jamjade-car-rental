@@ -39,8 +39,10 @@ use App\Services\DriverAssignmentService;
 use App\Services\OwnerVerificationService;
 use App\Services\RentalDrivingAnalysisService;
 use App\Services\RentalDrivingOverviewService;
+use App\Services\RentalDrivingScoreService;
 use App\Services\RentalReadinessService;
 use App\Services\TelematicsSetupService;
+use App\Support\DrivingGradeRemarks;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 
@@ -91,6 +93,14 @@ class BookingController extends Controller
         abort_unless($booking->status === BookingStatus::Completed, 404);
 
         return $this->success('Driving analysis fetched.', new RentalDrivingAnalysisResource($analysis->forBooking($booking)))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function drivingGrading(): JsonResponse
+    {
+        $policy = app(RentalDrivingScoreService::class)->forReceivedReadings([], false);
+
+        return $this->success('Driving grading fetched.', DrivingGradeRemarks::present($policy))
             ->header('Cache-Control', 'private, no-store');
     }
 

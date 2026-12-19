@@ -109,11 +109,6 @@ export function LateReturnChargeForm({
             Review Late Return Charge
           </h2>
           <LateReturnSummary booking={booking} />
-          <p className="text-xs leading-5 text-muted-foreground">
-            Approve the calculated charge or enter an adjustment. Enter zero to
-            waive it. A waiver, changed amount, or legacy rate requires a
-            reason. Saving records this review once.
-          </p>
           {existingCharges.length ? (
             <p className="text-xs text-warning">
               A late charge is already recorded. Review its total; this action

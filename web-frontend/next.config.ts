@@ -36,19 +36,19 @@ const nextConfig: NextConfig = {
       // The existing HTTP client and report downloads both send this header.
       beforeFiles: [
         {
-          source: "/admin/:path*",
+          source: "/:portal(owner|admin|staff)/:path*",
           has: [{ type: "header", key: "x-requested-with", value: "XMLHttpRequest" }],
-          destination: `${backendUrl}/admin/:path*`,
+          destination: `${backendUrl}/:portal/:path*`,
         },
       ],
       afterFiles: [
         {
-          source: "/admin/(vehicles|bookings|maintenance|maintenance-plans|customers|reports|payments|document-verification|fleet-tracker)/:path*",
-          destination: `${backendUrl}/admin/$1/:path*`,
+          source: "/:portal(owner|admin|staff)/:resource(vehicles|bookings|maintenance|maintenance-plans|customers|reports|payments|document-verification|fleet-tracker)/:path*",
+          destination: `${backendUrl}/:portal/:resource/:path*`,
         },
         {
-          source: "/admin/(login|me|logout|dashboard)",
-          destination: `${backendUrl}/admin/$1`,
+          source: "/management/auth/:action(login|me|logout)",
+          destination: `${backendUrl}/management/auth/:action`,
         },
         {
           source: "/sanctum/:path*",

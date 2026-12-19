@@ -1,3 +1,4 @@
+import { managementApiPath } from "@/services/management/portal";
 import { TABLE_PAGE_SIZE } from "@/lib/table-pagination";
 import { apiGet } from "@/services/http";
 import { fleetQuerySchema, type FleetQuery } from "@/validations/fleet/schemas";
@@ -10,7 +11,7 @@ export async function getFleetRentals(filters: FleetQuery, signal?: AbortSignal)
   for (const [key, value] of Object.entries(values)) {
     if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
   }
-  const response = await apiGet<FleetRental[]>(`/admin/fleet-tracker?${query}`, { signal });
+  const response = await apiGet<FleetRental[]>(managementApiPath(`/fleet-tracker?${query}`), { signal });
   return {
     rentals: response.data,
     page: Number(response.meta?.current_page ?? 1),
@@ -51,5 +52,10 @@ export type RentalDrivingEvents = {
   events: { id: string; target: string; status: "confirmed" | "review_required"; start_ms: number; end_ms: number; occurred_at: string | null; received_at: string }[];
 };
 export function getRentalDrivingEvents(booking: string, signal?: AbortSignal) {
-  return apiGet<RentalDrivingEvents>(`/admin/fleet-tracker/${encodeURIComponent(booking)}/motion-monitoring`, { signal });
+  return apiGet<RentalDrivingEvents>(managementApiPath(`/fleet-tracker/${encodeURIComponent(booking)}/motion-monitoring`), { signal });
+}
+
+
+export async function getDrivingGrading(signal?: AbortSignal): Promise<RentalDrivingGrade> {
+  return (await apiGet<RentalDrivingGrade>(managementApiPath("/driving-analysis/grading"), { signal })).data;
 }

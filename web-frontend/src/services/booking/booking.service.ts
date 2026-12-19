@@ -1,3 +1,4 @@
+import { managementApiPath } from "@/services/management/portal";
 import { noShowSchema } from "@/validations/booking/decision";
 import { drivingAnalysisQuerySchema } from "@/validations/driving-analysis/schemas";
 import { refreshManagementCounts } from "@/services/management/navigation.service";
@@ -26,7 +27,7 @@ export async function getBookings(filters: {
 
   if (filters.attention && filters.attention !== "all") params.set("attention", filters.attention);
 
-  const response = await apiGet<BookingRecord[]>(`/admin/bookings?${params.toString()}`);
+  const response = await apiGet<BookingRecord[]>(managementApiPath(`/bookings?${params.toString()}`));
   return {
     attentionCounts: (response.meta?.attention_counts ?? {}) as Record<string, number>,
     bookings: response.data,
@@ -39,7 +40,7 @@ export async function getBookings(filters: {
 
 export async function cancelBooking(booking: BookingRecord, reason: string, refund?: { mode: 'full' | 'custom'; amount: string }) {
   const response = await apiPost<BookingRecord>(
-    `/admin/bookings/${booking.backendId}/cancel`,
+    managementApiPath(`/bookings/${booking.backendId}/cancel`),
     { reason, ...(refund ? { refund_mode: refund.mode, ...(refund.mode === 'custom' ? { refund_amount: refund.amount } : {}) } : {}) },
   );
 
@@ -48,14 +49,14 @@ export async function cancelBooking(booking: BookingRecord, reason: string, refu
 }
 
 export async function rejectBooking(booking: BookingRecord, reason: string) {
-  const response = await apiPost<BookingRecord>(`/admin/bookings/${booking.backendId}/reject`, { reason });
+  const response = await apiPost<BookingRecord>(managementApiPath(`/bookings/${booking.backendId}/reject`), { reason });
   refreshManagementCounts();
   return response.data;
 }
 
 export async function getBooking(booking: BookingRecord | number) {
   const id = typeof booking === "number" ? booking : booking.backendId;
-  return (await apiGet<BookingRecord>(`/admin/bookings/${id}`)).data;
+  return (await apiGet<BookingRecord>(managementApiPath(`/bookings/${id}`))).data;
 }
 
 export type DrivingAnalysisSummary = {
@@ -86,14 +87,14 @@ function drivingAnalysisParams(filters: DrivingAnalysisFilters) {
 }
 
 export async function getDrivingOperators(filters: DrivingAnalysisFilters) {
-  const response = await apiGet<DrivingOperator[]>(`/admin/driving-analysis/operators?${drivingAnalysisParams(filters)}`);
+  const response = await apiGet<DrivingOperator[]>(managementApiPath(`/driving-analysis/operators?${drivingAnalysisParams(filters)}`));
   return { operators: response.data, vehicleOptions: (response.meta?.vehicle_options ?? []) as DrivingVehicleOption[], summary: response.meta?.summary as DrivingAnalysisSummary,
     total: Number(response.meta?.total ?? 0), lastPage: Number(response.meta?.last_page ?? 1) };
 }
 
 export async function getDrivingAnalysisBookings(filters: DrivingAnalysisFilters) {
   const params = drivingAnalysisParams(filters);
-  const response = await apiGet<import("./types").DrivingAnalysisBooking[]>(`/admin/driving-analysis?${params}`);
+  const response = await apiGet<import("./types").DrivingAnalysisBooking[]>(managementApiPath(`/driving-analysis?${params}`));
   return {
     bookings: response.data,
     grades: (response.meta?.driving_grades ?? {}) as Record<string, RentalDrivingGrade>,
@@ -107,11 +108,11 @@ export async function getDrivingAnalysisBookings(filters: DrivingAnalysisFilters
 }
 
 export function getBookingDrivingAnalysis(bookingId: number, signal?: AbortSignal) {
-  return apiGet<RentalDrivingEvents>(`/admin/bookings/${bookingId}/driving-analysis`, { signal });
+  return apiGet<RentalDrivingEvents>(managementApiPath(`/bookings/${bookingId}/driving-analysis`), { signal });
 }
 
 async function bookingAction(booking: BookingRecord, action: "start" | "complete" | "finalize-return") {
-  const response = await apiPost<BookingRecord>(`/admin/bookings/${booking.backendId}/${action}`, {});
+  const response = await apiPost<BookingRecord>(managementApiPath(`/bookings/${booking.backendId}/${action}`), {});
   refreshManagementCounts();
   return response.data;
 }
@@ -122,7 +123,7 @@ export const finalizeBookingReturn = (booking: BookingRecord) => bookingAction(b
 
 export async function startTelematicsHandover(booking: BookingRecord) {
   const response = await apiPost<BookingRecord>(
-    `/admin/bookings/${booking.backendId}/telematics-setup/start`,
+    managementApiPath(`/bookings/${booking.backendId}/telematics-setup/start`),
     {},
   );
 
@@ -137,7 +138,7 @@ export async function finalizeBookingInspection(
 ) {
   const action = type === "outgoing" && booking.driverOption === "self_drive"
     ? "outgoing-inspection-handover" : `${type}-inspection`;
-  await apiPost(`/admin/bookings/${booking.backendId}/${action}`, {
+  await apiPost(managementApiPath(`/bookings/${booking.backendId}/${action}`), {
     condition: toConditionRequest(condition),
     operator_signature_data: operatorSignatureData,
   });
@@ -151,7 +152,7 @@ export type AdditionalChargePayload = {
 };
 
 export async function addAdditionalCharges(booking: BookingRecord, charges: AdditionalChargePayload[]) {
-  await apiPost(`/admin/bookings/${booking.backendId}/additional-charges`, {
+  await apiPost(managementApiPath(`/bookings/${booking.backendId}/additional-charges`), {
     charges: charges.map((charge) => ({
       type: charge.type,
       description: charge.description,
@@ -162,18 +163,18 @@ export async function addAdditionalCharges(booking: BookingRecord, charges: Addi
 }
 
 export async function updateAdditionalCharge(booking: BookingRecord, chargeId: string, charge: AdditionalChargePayload) {
-  await apiPut(`/admin/bookings/${booking.backendId}/additional-charges/${chargeId}`, {
+  await apiPut(managementApiPath(`/bookings/${booking.backendId}/additional-charges/${chargeId}`), {
     charges: [{ ...charge, amount: Number(charge.amount), responsibility: booking.driverOption === "self_drive" ? "customer" : charge.responsibility }],
   });
 }
 
 export async function deleteAdditionalCharge(booking: BookingRecord, chargeId: string) {
-  await apiDelete(`/admin/bookings/${booking.backendId}/additional-charges/${chargeId}`);
+  await apiDelete(managementApiPath(`/bookings/${booking.backendId}/additional-charges/${chargeId}`));
 }
 
 export async function getDrivers() {
   const response = await apiGet<{ drivers: DriverCandidate[] }>(
-    "/admin/bookings/drivers",
+    managementApiPath("/bookings/drivers"),
   );
 
   return response.data.drivers;
@@ -181,7 +182,7 @@ export async function getDrivers() {
 
 export async function assignDriver(booking: BookingRecord, driverId: number) {
   const response = await apiPost<BookingRecord>(
-    `/admin/bookings/${booking.backendId}/assign-driver`,
+    managementApiPath(`/bookings/${booking.backendId}/assign-driver`),
     { driver_id: driverId },
   );
 
@@ -189,33 +190,33 @@ export async function assignDriver(booking: BookingRecord, driverId: number) {
 }
 
 export async function receiveVehicle(booking: BookingRecord, receivedAt: string) {
-  return (await apiPost<BookingRecord>(`/admin/bookings/${booking.backendId}/receive-vehicle`, { vehicle_received_at: receivedAt })).data;
+  return (await apiPost<BookingRecord>(managementApiPath(`/bookings/${booking.backendId}/receive-vehicle`), { vehicle_received_at: receivedAt })).data;
 }
 export async function reviewLateCharge(booking: BookingRecord, data: { amount: number; adjustment_reason: string; responsibility: "customer" | "driver" }) {
-  return (await apiPost<BookingRecord>(`/admin/bookings/${booking.backendId}/review-late-charge`, data)).data;
+  return (await apiPost<BookingRecord>(managementApiPath(`/bookings/${booking.backendId}/review-late-charge`), data)).data;
 }
 export async function saveReturnFollowUp(booking: BookingRecord, note: string, expectedReturnAt: string | null) {
-  return (await apiPost<BookingRecord>(`/admin/bookings/${booking.backendId}/return-follow-up`, { note, expected_return_at: expectedReturnAt })).data;
+  return (await apiPost<BookingRecord>(managementApiPath(`/bookings/${booking.backendId}/return-follow-up`), { note, expected_return_at: expectedReturnAt })).data;
 }
 
 export async function recordBookingNoShow(booking: BookingRecord, reason: string, confirmed: true) {
-  const response = await apiPost<BookingRecord>(`/admin/bookings/${booking.backendId}/no-show`, noShowSchema.parse({ reason, confirmed }));
+  const response = await apiPost<BookingRecord>(managementApiPath(`/bookings/${booking.backendId}/no-show`), noShowSchema.parse({ reason, confirmed }));
   refreshManagementCounts();
   return response.data;
 }
 export async function reviewCancellationRefund(booking: BookingRecord, values: { amount: string; reason: string }) {
-  return (await apiPost<BookingRecord>(`/admin/bookings/${booking.backendId}/refund-review`, { amount: Number(values.amount), reason: values.reason })).data;
+  return (await apiPost<BookingRecord>(managementApiPath(`/bookings/${booking.backendId}/refund-review`), { amount: Number(values.amount), reason: values.reason })).data;
 }
 export async function recordCancellationRefund(booking: BookingRecord, confirmed: boolean) {
-  return (await apiPost<BookingRecord>(`/admin/bookings/${booking.backendId}/record-refund`, { confirmed })).data;
+  return (await apiPost<BookingRecord>(managementApiPath(`/bookings/${booking.backendId}/record-refund`), { confirmed })).data;
 }
 
 export async function getAnalysisBooking(id: number) {
-  return (await apiGet<import("./types").DrivingAnalysisBooking>(`/admin/driving-analysis/bookings/${id}`)).data;
+  return (await apiGet<import("./types").DrivingAnalysisBooking>(managementApiPath(`/driving-analysis/bookings/${id}`))).data;
 }
 
 export async function receiveCashPayment(paymentId: number, values: { amount: string; notes: string }) {
-  const response = await apiPost(`/admin/cash/payments/${paymentId}/receive`, { amount: values.amount, notes: values.notes || null });
+  const response = await apiPost(managementApiPath(`/cash/payments/${paymentId}/receive`), { amount: values.amount, notes: values.notes || null });
   refreshManagementCounts();
   return response.data;
 }

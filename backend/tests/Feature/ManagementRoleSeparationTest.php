@@ -30,10 +30,10 @@ function managementRoleUser(string $role): User
 it('allows an Owner-only account to log in and retain business access without Admin membership', function () {
     $owner = managementRoleUser('owner');
     $owner->update(['password' => 'SecurePassword123!']);
-    $this->postJson('/admin/login', ['email' => $owner->email, 'password' => 'SecurePassword123!'])->assertOk()
+    $this->postJson('/management/auth/login', ['email' => $owner->email, 'password' => 'SecurePassword123!'])->assertOk()
         ->assertJsonPath('data.user.roles', ['owner']);
-    $this->getJson('/admin/bookings')->assertOk();
-    $this->getJson('/admin/personnel')->assertOk();
+    $this->getJson('/owner/bookings')->assertOk();
+    $this->getJson('/owner/personnel')->assertOk();
     $this->getJson('/admin/technical-dashboard')->assertNotFound();
     $this->getJson('/admin/rc-research/native-recordings')->assertForbidden();
 });
@@ -43,7 +43,7 @@ it('denies obsolete direct business grants to a technical Admin', function (stri
     $admin->givePermissionTo(['manage bookings', 'manage vehicles', 'manage personnel', 'view personnel', 'view reports', 'manage delivery pricing']);
     expect($admin->can('manage bookings'))->toBeFalse();
     $this->actingAs($admin)->getJson($url)->assertForbidden();
-})->with(['/admin/bookings', '/admin/vehicles', '/admin/personnel', '/admin/reports', '/admin/delivery-pricing']);
+})->with(['/owner/bookings', '/owner/vehicles', '/owner/personnel', '/owner/reports', '/owner/delivery-pricing']);
 
 it('keeps technical views available without exposing financial or document access', function () {
     $admin = managementRoleUser('admin');
@@ -52,9 +52,9 @@ it('keeps technical views available without exposing financial or document acces
     $this->getJson('/admin/fleet-tracker')->assertOk();
     $this->getJson('/admin/driving-analysis')->assertOk();
     $this->getJson('/admin/errors')->assertOk();
-    $this->getJson('/admin/self-drive-verification/customers')->assertForbidden();
-    $this->getJson('/admin/dashboard?start=2026-11-01&end=2026-11-30')->assertForbidden();
-    $this->putJson('/admin/fee-pricing', [])->assertForbidden();
+    $this->getJson('/owner/self-drive-verification/customers')->assertForbidden();
+    $this->getJson('/owner/dashboard?start=2026-11-01&end=2026-11-30')->assertForbidden();
+    $this->putJson('/owner/fee-pricing', [])->assertForbidden();
     Mail::assertNothingSent();
 });
 
@@ -62,7 +62,7 @@ it('uses Owner precedence for any retained mixed Owner Admin membership', functi
     $owner = managementRoleUser('owner');
     $owner->assignRole('admin');
     expect($owner->can('manage bookings'))->toBeTrue()->and($owner->can('view research'))->toBeFalse();
-    $this->actingAs($owner)->getJson('/admin/me')->assertOk();
+    $this->actingAs($owner)->getJson('/management/auth/me')->assertOk();
     $this->getJson('/admin/technical-dashboard')->assertNotFound();
 });
 
@@ -71,30 +71,30 @@ it('lets Staff read only the Driver directory and denies account mutations', fun
     $driver = createDriverUser();
     managementRoleUser('admin');
     managementRoleUser('staff');
-    $this->actingAs($staff)->getJson('/admin/personnel')->assertOk()
+    $this->actingAs($staff)->getJson('/staff/personnel')->assertOk()
         ->assertJsonCount(1, 'data.users')->assertJsonPath('data.users.0.id', $driver->id)
         ->assertJsonPath('data.users.0.availableNow', true);
-    $this->postJson('/admin/personnel/users', [])->assertForbidden();
-    $this->putJson('/admin/personnel/users/'.$driver->id, [])->assertForbidden();
-    $this->deleteJson('/admin/personnel/users/'.$driver->id)->assertForbidden();
-    $this->deleteJson('/admin/personnel/users/'.$driver->id.'/photo')->assertForbidden();
-    $this->getJson('/admin/personnel?role=staff')->assertUnprocessable();
+    $this->postJson('/staff/personnel/users', [])->assertForbidden();
+    $this->putJson('/staff/personnel/users/'.$driver->id, [])->assertForbidden();
+    $this->deleteJson('/staff/personnel/users/'.$driver->id)->assertForbidden();
+    $this->deleteJson('/staff/personnel/users/'.$driver->id.'/photo')->assertForbidden();
+    $this->getJson('/staff/personnel?role=staff')->assertUnprocessable();
 });
 
 it('limits Staff to operational report sections and denies financial exports', function () {
     $this->actingAs(managementRoleUser('staff'));
     foreach (['bookings', 'telematics'] as $section) {
-        $response = $this->getJson('/admin/reports?section='.$section)->assertOk();
+        $response = $this->getJson('/staff/reports?section='.$section)->assertOk();
         expect(collect($response->json('data.metrics'))->pluck('format')->all())->not->toContain('money');
     }
     foreach (['overview', 'revenue', 'customers', 'fleet'] as $section) {
-        $this->getJson('/admin/reports?section='.$section)->assertForbidden();
-        $this->getJson('/admin/reports/csv?section='.$section)->assertForbidden();
+        $this->getJson('/staff/reports?section='.$section)->assertForbidden();
+        $this->getJson('/staff/reports/csv?section='.$section)->assertForbidden();
     }
-    $this->getJson('/admin/reports?range=all_time')->assertForbidden();
-    $this->getJson('/admin/reports/pdf')->assertForbidden();
-    $this->getJson('/admin/reports/excel')->assertForbidden();
-    $this->getJson('/admin/dashboard?start=2026-11-01&end=2026-11-30')->assertOk()
+    $this->getJson('/staff/reports?range=all_time')->assertForbidden();
+    $this->getJson('/staff/reports/pdf')->assertForbidden();
+    $this->getJson('/staff/reports/excel')->assertForbidden();
+    $this->getJson('/staff/dashboard?start=2026-11-01&end=2026-11-30')->assertOk()
         ->assertJsonPath('data.summary.monthRevenue', null)->assertJsonPath('data.overview.balances', null);
 });
 
@@ -103,14 +103,14 @@ it('holds a sensitive Staff edit until the Owner code succeeds and audits the ap
     $staff = managementRoleUser('staff');
     $before = DeliveryPricingSetting::current()->minimum_fee;
     $data = ['minimum_fee' => 888, 'included_km' => 2, 'per_km_rate' => 40];
-    $this->actingAs($staff)->putJson('/admin/delivery-pricing', $data)->assertStatus(428);
-    $issued = $this->withHeaders(['X-Owner-Verification' => 'request'])->putJson('/admin/delivery-pricing', $data)->assertOk();
+    $this->actingAs($staff)->putJson('/staff/delivery-pricing', $data)->assertStatus(428);
+    $issued = $this->withHeaders(['X-Owner-Verification' => 'request'])->putJson('/staff/delivery-pricing', $data)->assertOk();
     expect(DeliveryPricingSetting::current()->minimum_fee)->toBe($before);
     $mail = Mail::sent(OwnerVerificationMail::class)->last();
     expect($mail->hasTo($owner->email))->toBeTrue();
     $this->flushHeaders();
     $this->withHeaders(['X-Owner-Verification-Id' => $issued->json('data.verificationId'), 'X-Owner-Code' => $mail->code])
-        ->putJson('/admin/delivery-pricing', $data)->assertOk();
+        ->putJson('/staff/delivery-pricing', $data)->assertOk();
     expect((float) DeliveryPricingSetting::current()->minimum_fee)->toBe(888.0);
     $this->assertDatabaseHas('activity_log', ['event' => 'owner_verified_change', 'causer_id' => $staff->id]);
     expect(DB::table('activity_log')->where('event', 'owner_verified_change')->value('properties'))->not->toContain($mail->code);
@@ -119,13 +119,13 @@ it('holds a sensitive Staff edit until the Owner code succeeds and audits the ap
 it('permits ordinary Staff vehicle edits but requires verification for a rate change', function () {
     managementRoleUser('owner');
     $vehicle = availableVehicle();
-    $this->actingAs(managementRoleUser('staff'))->putJson('/admin/vehicles/'.$vehicle->id, ['description' => 'Updated rental details'])->assertOk();
-    $this->putJson('/admin/vehicles/'.$vehicle->id, ['price_per_day' => 4000])->assertStatus(428);
+    $this->actingAs(managementRoleUser('staff'))->putJson('/staff/vehicles/'.$vehicle->id, ['description' => 'Updated rental details'])->assertOk();
+    $this->putJson('/staff/vehicles/'.$vehicle->id, ['price_per_day' => 4000])->assertStatus(428);
     expect($vehicle->fresh()->description)->toBe('Updated rental details')->and((float) $vehicle->fresh()->price_per_day)->not->toBe(4000.0);
-    $this->postJson('/admin/vehicles', [])->assertForbidden();
-    $this->deleteJson('/admin/vehicles/'.$vehicle->id)->assertForbidden();
-    $this->postJson('/admin/geofences', [])->assertForbidden();
-    $this->postJson('/admin/maintenance-plans', [])->assertForbidden();
+    $this->postJson('/staff/vehicles', [])->assertForbidden();
+    $this->deleteJson('/staff/vehicles/'.$vehicle->id)->assertForbidden();
+    $this->postJson('/staff/geofences', [])->assertForbidden();
+    $this->postJson('/staff/maintenance-plans', [])->assertForbidden();
 });
 
 it('returns only driving-analysis fields to the technical Admin', function () {
@@ -142,7 +142,7 @@ it('returns only driving-analysis fields to the technical Admin', function () {
         ->assertOk()->assertJsonPath('data.bookingCode', 'ROLE-ANALYSIS')->assertJsonMissingPath('data.totalAmount')
         ->assertJsonMissingPath('data.customer.email')->assertJsonMissingPath('data.payments')
         ->assertJsonMissingPath('data.adminNotes')->assertJsonMissingPath('data.inspections');
-    $this->getJson('/admin/bookings/'.$booking->id)->assertForbidden();
+    $this->getJson('/owner/bookings/'.$booking->id)->assertForbidden();
 });
 
 it('keeps technical activity account-bound and excludes business activity', function () {
@@ -172,7 +172,7 @@ it('leaves a sensitive Staff edit unchanged when approval email cannot be delive
     $before = DeliveryPricingSetting::current()->minimum_fee;
     Mail::shouldReceive('to')->once()->with($owner->email)->andThrow(new RuntimeException('Synthetic delivery failure'));
     $this->actingAs(managementRoleUser('staff'))->withHeaders(['X-Owner-Verification' => 'request'])
-        ->putJson('/admin/delivery-pricing', ['minimum_fee' => 999, 'included_km' => 2, 'per_km_rate' => 40])->assertStatus(503);
+        ->putJson('/staff/delivery-pricing', ['minimum_fee' => 999, 'included_km' => 2, 'per_km_rate' => 40])->assertStatus(503);
     expect(DeliveryPricingSetting::current()->minimum_fee)->toBe($before);
     $this->assertDatabaseCount('owner_verifications', 0);
 });
@@ -180,10 +180,10 @@ it('leaves a sensitive Staff edit unchanged when approval email cannot be delive
 it('fails closed for Staff when an approval Owner is missing or ambiguous', function () {
     $this->actingAs(managementRoleUser('staff'));
     $values = ['minimum_fee' => 999, 'included_km' => 2, 'per_km_rate' => 40];
-    $this->putJson('/admin/delivery-pricing', $values)->assertStatus(503);
+    $this->putJson('/staff/delivery-pricing', $values)->assertStatus(503);
     managementRoleUser('owner');
     managementRoleUser('owner');
-    $this->putJson('/admin/delivery-pricing', $values)->assertStatus(503);
+    $this->putJson('/staff/delivery-pricing', $values)->assertStatus(503);
     Mail::assertNothingSent();
 });
 
@@ -209,8 +209,8 @@ it('removes dashboard permission from technical Admins even when old role and di
     Role::findByName('admin')->givePermissionTo('view dashboard');
 
     expect($admin->can('view dashboard'))->toBeFalse();
-    $response = $this->actingAs($admin)->getJson('/admin/me')->assertOk();
+    $response = $this->actingAs($admin)->getJson('/management/auth/me')->assertOk();
     expect($response->json('data.user.permissions'))->not->toContain('view dashboard');
-    $this->getJson('/admin/dashboard?start=2026-11-01&end=2026-11-30')->assertForbidden();
+    $this->getJson('/owner/dashboard?start=2026-11-01&end=2026-11-30')->assertForbidden();
     $this->getJson('/admin/technical-dashboard')->assertNotFound();
 });

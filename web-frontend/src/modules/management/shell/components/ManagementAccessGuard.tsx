@@ -1,5 +1,7 @@
 "use client";
 
+import { managementPortalForRoles } from "@/services/management/portal";
+
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -20,14 +22,10 @@ export function ManagementAccessGuard({
   const currentModule = managementModuleForPath(pathname, portal);
   const roles = user ? getUserRoleNames(user) : [];
   const permissions = new Set(user?.permissions ?? []);
-  const isAdmin = roles.includes("owner") || roles.includes("admin");
+  const userPortal = managementPortalForRoles(roles);
   const moduleAllowed = managementModulesForPortal(portal, permissions, roles).some((module) => module.id === currentModule?.id);
-  const profileAllowed = pathname === "/admin/profile" && roles.includes("owner");
-  const isAuthorized = status === "ready" && Boolean(
-    portal === "admin"
-      ? isAdmin && (moduleAllowed || profileAllowed)
-      : roles.includes("staff") && !isAdmin && moduleAllowed,
-  );
+  const profileAllowed = pathname === "/owner/profile" && userPortal === "owner";
+  const isAuthorized = status === "ready" && userPortal === portal && (moduleAllowed || profileAllowed);
 
   useEffect(() => {
     if (status === "loading") return;
@@ -37,18 +35,8 @@ export function ManagementAccessGuard({
       return;
     }
 
-    if (portal === "admin" && !isAdmin) {
-      router.replace(getDashboardPathForUser(user));
-      return;
-    }
-
-    if (portal === "staff" && isAdmin) {
-      router.replace(getDashboardPathForUser(user));
-      return;
-    }
-
     if (!isAuthorized) router.replace(getDashboardPathForUser(user));
-  }, [isAuthorized, isAdmin, portal, router, status, user]);
+  }, [isAuthorized, router, status, user]);
 
   if (!isAuthorized) {
     return (

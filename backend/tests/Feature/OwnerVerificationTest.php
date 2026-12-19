@@ -20,7 +20,7 @@ beforeEach(function () {
     $this->staffActor->assignRole('staff');
     $this->actingAs($this->staffActor, 'web');
     $this->values = ['minimum_fee' => 200, 'included_km' => 2, 'per_km_rate' => 40];
-    $this->url = '/admin/delivery-pricing';
+    $this->url = '/staff/delivery-pricing';
 });
 
 function issueOwnerCode($test): array
@@ -84,7 +84,7 @@ it('does not allow another actor or a removed owner to use a code', function () 
 });
 
 it('guards the combined pricing save and commits both settings', function () {
-    $this->url = '/admin/fee-pricing';
+    $this->url = '/staff/fee-pricing';
     $this->values += ['small_vehicle_hourly_rate' => 100, 'large_vehicle_hourly_rate' => 200];
     $this->putJson($this->url, $this->values)->assertStatus(428);
     [$id, $code] = issueOwnerCode($this);
@@ -101,6 +101,7 @@ it('rejects a code sent to an earlier owner email address', function () {
 });
 
 it('lets the owner save without a code and does not send mail', function () {
+    $this->url = '/owner/delivery-pricing';
     $this->actingAs($this->owner, 'web')->withHeaders(['X-Owner-Verification' => 'request'])
         ->putJson($this->url, $this->values)->assertOk()->assertJsonPath('data.verificationRequired', false);
     expect((float) DeliveryPricingSetting::current()->minimum_fee)->not->toBe(200.0);

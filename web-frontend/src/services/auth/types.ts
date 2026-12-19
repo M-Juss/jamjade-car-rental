@@ -1,4 +1,4 @@
-export type UserRole = "owner" | "admin" | "staff" | "customer";
+export type UserRole = "owner" | "admin" | "staff" | "customer" | "driver";
 
 export type BackendRole = UserRole | { name?: UserRole | string };
 

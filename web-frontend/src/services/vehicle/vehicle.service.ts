@@ -1,3 +1,4 @@
+import { managementApiPath } from "@/services/management/portal";
 import { apiDelete, apiGet, apiPost, apiPut, resolveAssetUrl } from "@/services/http";
 import type {
   CreateVehicleRequestPayload,
@@ -113,7 +114,7 @@ function normalizeVehicle(record: VehicleRecord): VehicleRecord {
 }
 
 export async function getVehicles() {
-  const response = await apiGet<VehicleRecord[]>("/admin/vehicles?per_page=100");
+  const response = await apiGet<VehicleRecord[]>(managementApiPath("/vehicles?per_page=100"));
 
   return response.data.map(normalizeVehicle);
 }
@@ -132,44 +133,44 @@ export async function getAvailableShowcaseVehicles() {
 }
 
 export async function getVehicle(vehicleId: string) {
-  const response = await apiGet<VehicleRecord>(`/admin/vehicles/${vehicleId}`);
+  const response = await apiGet<VehicleRecord>(managementApiPath(`/vehicles/${vehicleId}`));
 
   return normalizeVehicle(response.data);
 }
 
 export async function createVehicle(payload: CreateVehicleRequestPayload) {
-  const response = await apiPost<VehicleRecord>("/admin/vehicles", toVehicleFormData(payload));
+  const response = await apiPost<VehicleRecord>(managementApiPath("/vehicles"), toVehicleFormData(payload));
 
   return normalizeVehicle(response.data);
 }
 
 export async function updateVehicle(vehicleId: string, payload: Partial<CreateVehicleRequestPayload>) {
-  const response = await apiPut<VehicleRecord>(`/admin/vehicles/${vehicleId}`, payload);
+  const response = await apiPut<VehicleRecord>(managementApiPath(`/vehicles/${vehicleId}`), payload);
 
   return normalizeVehicle(response.data);
 }
 
 export async function deleteVehicle(vehicleId: string) {
-  await apiDelete<null>(`/admin/vehicles/${vehicleId}`);
+  await apiDelete<null>(managementApiPath(`/vehicles/${vehicleId}`));
 }
 
 export async function getCurrentVehicleCondition(vehicleId: string) {
   const response = await apiGet<VehicleInspectionRecord | null>(
-    `/admin/vehicles/${vehicleId}/current-condition`,
+    managementApiPath(`/vehicles/${vehicleId}/current-condition`),
   );
   return response.data;
 }
 
 export async function getVehicleInspectionHistory(vehicleId: string) {
   const response = await apiGet<VehicleInspectionRecord[]>(
-    `/admin/vehicles/${vehicleId}/inspections`,
+    managementApiPath(`/vehicles/${vehicleId}/inspections`),
   );
   return response.data;
 }
 
 export async function getVehicleInspection(vehicleId: string, inspectionId: string) {
   const response = await apiGet<VehicleInspectionRecord>(
-    `/admin/vehicles/${vehicleId}/inspections/${inspectionId}`,
+    managementApiPath(`/vehicles/${vehicleId}/inspections/${inspectionId}`),
   );
   return response.data;
 }
@@ -179,7 +180,7 @@ export async function setInitialVehicleCondition(
   condition: VehicleConditionRequestPayload,
 ) {
   const response = await apiPost<VehicleInspectionRecord>(
-    `/admin/vehicles/${vehicleId}/initial-condition`,
+    managementApiPath(`/vehicles/${vehicleId}/initial-condition`),
     { condition: toConditionRequest(condition) },
   );
   return response.data;
@@ -190,7 +191,7 @@ export async function updateCurrentVehicleCondition(
   payload: VehicleConditionUpdateRequestPayload,
 ) {
   const response = await apiPost<VehicleInspectionRecord>(
-    `/admin/vehicles/${vehicleId}/condition-updates`,
+    managementApiPath(`/vehicles/${vehicleId}/condition-updates`),
     {
       reason: payload.reason,
       notes: payload.notes || null,

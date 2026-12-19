@@ -10,14 +10,13 @@ use App\Services\RcModelTrainingService;
 use App\Services\RcResearchAccessService;
 use App\Services\RcVehicleModelService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 
 class TrainFroudeExperiment extends Command
 {
     protected $signature = 'rc:models:froude-experiment {vehicle : Demo booking vehicle ID} {admin : Technical Admin ID}
         {--assign= : Use an existing ready Froude candidate instead of training}';
 
-    protected $description = 'Train a separate Giorno wheelbase Froude experiment and replace the vehicle’s x86 assignment';
+    protected $description = 'Train a separate Giorno wheelbase Froude experiment and assign it to the vehicle';
 
     public function handle(RcModelTrainingService $training, RcVehicleModelService $vehicles): int
     {
@@ -37,16 +36,8 @@ class TrainFroudeExperiment extends Command
             return self::FAILURE;
         }
         abort_unless(($model->training_basis['experiment']['augmentation'] ?? null) === RcFroudeTrainingService::RECIPE, 422);
-        DB::transaction(function () use ($actor, $vehicle, $model, $vehicles) {
-            $vehicles->assign($actor, $vehicle, $model);
-            foreach (RcModelVersion::where('user_id', $actor->id)->where('state', 'ready')->get() as $old) {
-                if (($old->training_basis['experiment']['augmentation'] ?? null) === RcModelTrainingService::SCALE_EXPERIMENT
-                    && ($old->training_basis['experiment']['vehicle_id'] ?? null) === $vehicle->id) {
-                    $vehicles->removeExperiment($actor, $vehicle, $old->id);
-                }
-            }
-        });
-        $this->info('Froude experiment '.$model->id.' assigned to vehicle '.$vehicle->id.'. Matching x86 versions removed from selection.');
+        $vehicles->assign($actor, $vehicle, $model);
+        $this->info('Froude experiment '.$model->id.' assigned to vehicle '.$vehicle->id.'.');
         $validation = $model->metrics['validation'];
         $baseline = $validation['unaugmented_comparison'];
         $derived = $validation['scaled_input_comparison'];

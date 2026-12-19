@@ -2,7 +2,7 @@ import sys, unittest
 
 import numpy as np
 from unittest.mock import patch
-from train_rc_model_version import train, augment_acceleration, EXPERIMENT, SCALE_EXPERIMENT, FROUDE_EXPERIMENT
+from train_rc_model_version import train, augment_acceleration, EXPERIMENT, FROUDE_EXPERIMENT
 from train_pilot_v2 import CLASSES
 class TrainingTests(unittest.TestCase):
     def payload(self):
@@ -53,43 +53,6 @@ class TrainingTests(unittest.TestCase):
         self.assertIn('unaugmented_comparison', validation)
         self.assertEqual(len(result['parity']), 42)
         self.assertEqual(result['forest']['model_sha256'], train(p)['forest']['model_sha256'])
-
-    def test_scale_recipe_trains_only_scaled_rows_and_validates_unscaled_sessions(self):
-        p = self.payload(); p['augmentation'] = SCALE_EXPERIMENT
-        factors = np.ones(35); factors[:30] = 86; factors[31] = 86
-        for row in p['examples']:
-            row['scaled_features'] = (np.array(row['features']) * factors).tolist()
-        original = np.array([r['features'] for r in p['examples']])
-        from sklearn.base import clone as real_clone
-        fits, evaluations = [], []
-        def tracked_clone(recipe):
-            estimator = real_clone(recipe)
-            fit, predict = estimator.fit, estimator.predict
-            def tracked_fit(x, y):
-                fits.append(x.copy()); return fit(x, y)
-            def tracked_predict(x):
-                evaluations.append(x.copy()); return predict(x)
-            estimator.fit, estimator.predict = tracked_fit, tracked_predict
-            return estimator
-        with patch('train_rc_model_version.clone', side_effect=tracked_clone):
-            result = train(p)
-        # Each fold fits its unscaled comparator, then the scaled candidate.
-        self.assertEqual([len(x) for x in fits], [28,28,28,28,28,28,42])
-        for i in (0,2,4):
-            np.testing.assert_allclose(fits[i+1], fits[i] * factors)
-        np.testing.assert_allclose(fits[-1], original * factors)
-        for i, x in enumerate(evaluations):
-            sources = original * factors if i % 3 == 2 else original
-            self.assertTrue(all(any(np.array_equal(row, source) for source in sources) for row in x))
-        self.assertEqual(len(evaluations), 9)
-        self.assertEqual(result['validation']['scaled_input_comparison']['accuracy'], result['validation']['unaugmented_comparison']['accuracy'])
-        self.assertEqual(result['validation']['scaled_input_comparison']['per_class'], result['validation']['unaugmented_comparison']['per_class'])
-        self.assertEqual(result['validation']['fit_examples'], 42)
-        self.assertEqual(result['validation']['factors'], [86])
-        self.assertFalse(result['validation']['live_scaling'])
-        self.assertEqual(result['forest']['model_sha256'], train(p)['forest']['model_sha256'])
-        p['examples'][0]['scaled_features'][32] *= 86
-        with self.assertRaises(ValueError): train(p)
 
     def test_froude_recipe_scores_original_and_transformed_heldout_without_extra_training_rows(self):
         p = self.payload(); p['augmentation'] = FROUDE_EXPERIMENT

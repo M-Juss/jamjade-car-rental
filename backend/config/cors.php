@@ -4,6 +4,8 @@ return [
     'paths' => [
         'api/*',
         'sanctum/csrf-cookie',
+        'management/auth/*',
+        'owner/*',
         'admin/*',
         'staff/*',
     ],

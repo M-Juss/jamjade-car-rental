@@ -21,7 +21,7 @@ export function formatDrivingGrade(grading?: RentalDrivingGrade) {
   return value;
 }
 
-export function GradingDialog({ grading }: { grading: RentalDrivingGrade | null }) {
+export function GradingDialog({ grading, error = false, onRetry }: { grading: RentalDrivingGrade | null; error?: boolean; onRetry?: () => void }) {
   const [open, setOpen] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild><Button type="button" variant="outline" size="sm"><Info className="size-4" aria-hidden="true" />Grading</Button></DialogTrigger>
@@ -35,7 +35,8 @@ export function GradingDialog({ grading }: { grading: RentalDrivingGrade | null 
             <h2 className="font-semibold">Remarks</h2>
             <dl className="divide-y divide-border">{grading.remark_bands.map(band => <div key={band.key} className="flex items-center justify-between gap-4 py-2"><dt className="tabular-nums">{band.minimum.toFixed(1)}–{band.maximum.toFixed(1)}</dt><dd><DrivingRemarkBadge remark={band.key} /></dd></div>)}</dl>
           </section> : null}
-        </> : <p role="status" className="text-muted-foreground">Grading details are unavailable until analysis loads.</p>}
+        </> : error ? <div role="alert" className="space-y-3"><p className="text-destructive">Grading details could not be loaded.</p>{onRetry && <Button type="button" variant="outline" size="sm" onClick={onRetry}>Retry</Button>}</div>
+          : <p role="status" className="text-muted-foreground">Loading grading details…</p>}
       </div>
     </FormDialogContent>
   </Dialog>;

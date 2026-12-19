@@ -1,3 +1,4 @@
+import { managementApiPath } from "@/services/management/portal";
 import { TABLE_PAGE_SIZE } from "@/lib/table-pagination";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/services/http";
 import type { PersonnelAccountFormValues } from "@/validations/personnel/schemas";
@@ -16,7 +17,7 @@ export async function getPersonnel(params: {
     per_page: String(TABLE_PAGE_SIZE),
   });
   if (params.search) query.set("search", params.search);
-  const response = await apiGet<PersonnelResponse>(`/admin/personnel?${query}`);
+  const response = await apiGet<PersonnelResponse>(managementApiPath(`/personnel?${query}`));
   return response.data;
 }
 
@@ -36,34 +37,34 @@ function accountPayload(values: PersonnelAccountFormValues) {
 }
 
 export async function createPersonnel(values: PersonnelAccountFormValues) {
-  const response = await apiPost<{ user: PersonnelUser }>("/admin/personnel/users", accountPayload(values));
+  const response = await apiPost<{ user: PersonnelUser }>(managementApiPath("/personnel/users"), accountPayload(values));
   return response.data.user;
 }
 
 export async function updatePersonnel(id: number, values: PersonnelAccountFormValues) {
-  const response = await apiPut<{ user: PersonnelUser }>(`/admin/personnel/users/${id}`, accountPayload(values));
+  const response = await apiPut<{ user: PersonnelUser }>(managementApiPath(`/personnel/users/${id}`), accountPayload(values));
   return response.data.user;
 }
 
 export async function deletePersonnel(id: number) {
-  await apiDelete<null>(`/admin/personnel/users/${id}`);
+  await apiDelete<null>(managementApiPath(`/personnel/users/${id}`));
 }
 
 export async function getAdmins() {
-  return (await apiGet<{ accounts: PersonnelUser[] }>("/admin/admins")).data.accounts;
+  return (await apiGet<{ accounts: PersonnelUser[] }>(managementApiPath("/admins"))).data.accounts;
 }
 
 export async function createAdmin(values: PersonnelAccountFormValues) {
-  return (await apiPost<{ user: PersonnelUser }>("/admin/admins/users", accountPayload(values))).data.user;
+  return (await apiPost<{ user: PersonnelUser }>(managementApiPath("/admins/users"), accountPayload(values))).data.user;
 }
 
 export async function revokeAdmin(id: number) {
-  await apiPost(`/admin/admins/${id}/revoke`, {});
+  await apiPost(managementApiPath(`/admins/${id}/revoke`), {});
 }
 
 export async function updatePersonnelPhoto(id: number, photo: File | null) {
-  if (!photo) return (await apiDelete<{ user: PersonnelUser }>(`/admin/personnel/users/${id}/photo`)).data.user;
+  if (!photo) return (await apiDelete<{ user: PersonnelUser }>(managementApiPath(`/personnel/users/${id}/photo`))).data.user;
   const body = new FormData();
   body.append("photo", photo);
-  return (await apiPost<{ user: PersonnelUser }>(`/admin/personnel/users/${id}/photo`, body)).data.user;
+  return (await apiPost<{ user: PersonnelUser }>(managementApiPath(`/personnel/users/${id}/photo`), body)).data.user;
 }

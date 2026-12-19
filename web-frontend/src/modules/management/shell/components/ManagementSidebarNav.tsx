@@ -213,7 +213,7 @@ function ManagementSidebarNavContent({
   return (
     <>
       <nav
-        aria-label={`${portal === "admin" ? "Admin" : "Staff"} navigation`}
+        aria-label={`${portal === "owner" ? "Owner" : portal === "admin" ? "Admin" : "Staff"} navigation`}
         className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-2"
       >
         {mainItems.map((module) => renderLink(module))}
@@ -255,7 +255,7 @@ function ManagementSidebarNavContent({
               <span className="block truncate pt-0.5 text-xs font-normal text-muted-foreground">{roleLabel ?? ""}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {roleNames.includes("owner") && <DropdownMenuItem onSelect={() => router.push("/admin/profile")} className="min-h-9 px-2 text-sm">Profile</DropdownMenuItem>}
+            {roleNames.includes("owner") && <DropdownMenuItem onSelect={() => router.push("/owner/profile")} className="min-h-9 px-2 text-sm">Profile</DropdownMenuItem>}
             <Dialog open={logoutOpen} onOpenChange={setLogoutOpen}>
               <DialogTrigger asChild>
                 <DropdownMenuItem onSelect={(event) => event.preventDefault()} variant="destructive" className="min-h-9 gap-2 px-2 text-sm">

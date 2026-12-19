@@ -1,3 +1,4 @@
+import { managementPortalForRoles, setManagementApiUser } from "@/services/management/portal";
 import { apiGet, apiPost } from "@/services/http";
 import { managementModulesForPortal, managementPath } from "@/modules/management/shell/config/module-registry";
 import type { AuthenticatedUser, AuthResponse, BackendRole, LoginPayload, UserRole } from "./types";
@@ -10,43 +11,44 @@ function normalizeRole(role: BackendRole): string | null {
 export function getUserRoleNames(user: AuthenticatedUser): UserRole[] {
   return (user.roles ?? [])
     .map(normalizeRole)
-    .filter((role): role is UserRole => role === "owner" || role === "admin" || role === "staff" || role === "customer");
+    .filter((role): role is UserRole => role === "owner" || role === "admin" || role === "staff" || role === "customer" || role === "driver");
 }
 
 export function getDashboardPathForUser(user: AuthenticatedUser) {
   const roles = getUserRoleNames(user);
 
-  if (roles.includes("owner")) return "/admin";
+  const portal = managementPortalForRoles(roles);
+  if (!portal) return "/login";
 
-  const permissions = new Set(user.permissions ?? []);
-  if (roles.includes("admin")) {
-    const modules = managementModulesForPortal("admin", permissions, roles);
-    const landing = modules.find((module) => module.id === "fleetTracker") ?? modules[0];
-    return landing ? managementPath("admin", landing.id) ?? "/login" : "/login";
-  }
-
-  if (!roles.includes("staff")) return "/login";
-
-  const firstAllowedModule = managementModulesForPortal("staff", permissions, roles)[0];
-
-  if (firstAllowedModule) return managementPath("staff", firstAllowedModule.id) ?? "/staff";
-  if (roles.includes("staff")) return "/staff";
-
-  return "/login";
+  const modules = managementModulesForPortal(portal, new Set(user.permissions ?? []), roles);
+  const preferred = portal === "admin" ? "fleetTracker" : "dashboard";
+  const landing = modules.find((module) => module.id === preferred) ?? modules[0];
+  return landing ? managementPath(portal, landing.id) ?? "/login" : "/login";
 }
 
 export async function login(payload: LoginPayload) {
-  const response = await apiPost<AuthResponse>("/admin/login", payload);
+  setManagementApiUser(null);
+  const response = await apiPost<AuthResponse>("/management/auth/login", payload);
 
+  setManagementApiUser(response.data.user);
   return response.data;
 }
 
 export async function getAuthenticatedUser() {
-  const response = await apiGet<AuthResponse>("/admin/me");
-
-  return response.data;
+  try {
+    const response = await apiGet<AuthResponse>("/management/auth/me");
+    setManagementApiUser(response.data.user);
+    return response.data;
+  } catch (error) {
+    setManagementApiUser(null);
+    throw error;
+  }
 }
 
 export async function logout() {
-  await apiPost<null>("/admin/logout");
+  try {
+    await apiPost<null>("/management/auth/logout");
+  } finally {
+    setManagementApiUser(null);
+  }
 }

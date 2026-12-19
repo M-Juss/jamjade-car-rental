@@ -62,7 +62,7 @@ it('starts inspection and handover before pickup without releasing the rental', 
     $manager = vehicleManagerUser();
     finalizeLifecycleInspection($booking, 'outgoing', $manager, 1300);
     $this->actingAs($manager)->withSession(['_token' => 'EARLY-SETUP-CSRF'])
-        ->withHeader('X-CSRF-TOKEN', 'EARLY-SETUP-CSRF')->postJson("/admin/bookings/{$booking->id}/telematics-setup/start")
+        ->withHeader('X-CSRF-TOKEN', 'EARLY-SETUP-CSRF')->postJson("/owner/bookings/{$booking->id}/telematics-setup/start")
         ->assertOk()->assertJsonPath('data.telematicsHandover.eligibility.setupTimeEligible', true)
         ->assertJsonPath('data.telematicsHandover.eligibility.rentalPeriodEligible', true);
     Sanctum::actingAs($booking->user);
@@ -128,7 +128,7 @@ it('allows early inspection and staff handover while still requiring all eleven 
     $booking = earlyStartRental();
     $manager = vehicleManagerUser();
     finalizeLifecycleInspection($booking, 'outgoing', vehicleManagerUser(), 1300);
-    $this->actingAs($manager)->postJson("/admin/bookings/{$booking->id}/telematics-setup/start")
+    $this->actingAs($manager)->postJson("/owner/bookings/{$booking->id}/telematics-setup/start")
         ->assertOk()->assertJsonPath('data.telematicsHandover.eligibility.testMode', false)
         ->assertJsonPath('data.telematicsHandover.eligibility.rentalPeriodEligible', true);
     Sanctum::actingAs($booking->user);
@@ -177,11 +177,11 @@ it('allows early assigned-driver inspection and release only after normal readin
     $booking = earlyStartRental(RentalType::OwnersDriver);
     $manager = vehicleManagerUser();
     finalizeLifecycleInspection($booking, 'outgoing', vehicleManagerUser(), 1300);
-    $this->actingAs($manager)->getJson("/admin/bookings/{$booking->id}")
+    $this->actingAs($manager)->getJson("/owner/bookings/{$booking->id}")
         ->assertOk()->assertJsonPath('data.readiness.rentalPeriodEligible', true);
-    $this->postJson("/admin/bookings/{$booking->id}/start")->assertUnprocessable()->assertJsonValidationErrors('readiness');
+    $this->postJson("/owner/bookings/{$booking->id}/start")->assertUnprocessable()->assertJsonValidationErrors('readiness');
     completeTelematicsSetup($booking);
-    $this->postJson("/admin/bookings/{$booking->id}/start")->assertOk();
+    $this->postJson("/owner/bookings/{$booking->id}/start")->assertOk();
     expect($booking->fresh()->status)->toBe(BookingStatus::Ongoing)
         ->and($booking->fresh()->rental_start_at->toISOString())->toBe('2026-10-17T12:20:00.000000Z');
 });

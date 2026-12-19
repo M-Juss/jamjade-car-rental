@@ -20,7 +20,7 @@ class DrivingAnalysisBookingResource extends JsonResource
             'rentalType' => $this->rental_type->value, 'driverOption' => $this->driver_option,
             'customer' => ['id' => $this->user_id, 'name' => $this->user?->name],
             'assignedDriver' => $this->assignedDriver ? ['id' => $this->assignedDriver->id, 'name' => $this->assignedDriver->name] : null,
-            'geofenceActivity' => $this->when($request->routeIs('admin.driving-analysis.booking'), fn () => $this->telematicsEvents()
+            'geofenceActivity' => $this->when($request->routeIs('owner.driving-analysis.booking', 'admin.driving-analysis.booking', 'staff.driving-analysis.booking'), fn () => $this->telematicsEvents()
                 ->whereIn('event_type', ['geofence_enter', 'geofence_exit', 'geofence_initial_inside'])
                 ->orderByDesc('occurred_at')->limit(100)->get()->map(fn ($event) => [
                     'id' => (string) $event->id, 'type' => $event->event_type->value,

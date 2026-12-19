@@ -17,8 +17,8 @@ it('denies Staff photo mutations even for Drivers in their directory', function 
     $staff = User::factory()->create();
     $staff->assignRole('staff');
     $driver = createDriverUser();
-    $this->actingAs($staff)->postJson("/admin/personnel/users/{$driver->id}/photo", ['photo' => UploadedFile::fake()->image('portrait.jpg')])->assertForbidden();
-    $this->deleteJson("/admin/personnel/users/{$driver->id}/photo")->assertForbidden();
+    $this->actingAs($staff)->postJson("/staff/personnel/users/{$driver->id}/photo", ['photo' => UploadedFile::fake()->image('portrait.jpg')])->assertForbidden();
+    $this->deleteJson("/staff/personnel/users/{$driver->id}/photo")->assertForbidden();
     expect($driver->fresh()->personnel_photo_path)->toBeNull();
 });
 
@@ -27,8 +27,8 @@ it('prevents staff changing their own or staff photos', function () {
     $staff->assignRole('staff');
     $other = User::factory()->create();
     $other->assignRole('staff');
-    $this->actingAs($staff)->postJson("/admin/personnel/users/{$staff->id}/photo", ['photo' => UploadedFile::fake()->image('portrait.jpg')])->assertForbidden();
-    $this->postJson("/admin/personnel/users/{$other->id}/photo", ['photo' => UploadedFile::fake()->image('portrait.jpg')])->assertForbidden();
+    $this->actingAs($staff)->postJson("/staff/personnel/users/{$staff->id}/photo", ['photo' => UploadedFile::fake()->image('portrait.jpg')])->assertForbidden();
+    $this->postJson("/staff/personnel/users/{$other->id}/photo", ['photo' => UploadedFile::fake()->image('portrait.jpg')])->assertForbidden();
 });
 
 it('lets the owner manage personnel photos and returns the photo in the signed-in account', function () {
@@ -36,12 +36,12 @@ it('lets the owner manage personnel photos and returns the photo in the signed-i
     $owner->assignRole('owner');
     $staff = User::factory()->create();
     $staff->assignRole('staff');
-    $response = $this->actingAs($owner)->postJson("/admin/personnel/users/{$staff->id}/photo", [
+    $response = $this->actingAs($owner)->postJson("/owner/personnel/users/{$staff->id}/photo", [
         'photo' => UploadedFile::fake()->image('portrait.jpg'),
     ])->assertOk();
     $url = $response->json('data.user.photoUrl');
     expect($url)->toBeString()->not->toBeEmpty();
-    $this->actingAs($staff->fresh())->getJson('/admin/me')->assertOk()->assertJsonPath('data.user.photoUrl', $url);
+    $this->actingAs($staff->fresh())->getJson('/management/auth/me')->assertOk()->assertJsonPath('data.user.photoUrl', $url);
 });
 
 it('rejects invalid personnel photo files', function () {
@@ -49,10 +49,10 @@ it('rejects invalid personnel photo files', function () {
     $owner->assignRole('owner');
     $driver = User::factory()->create();
     $driver->assignRole('driver');
-    $this->actingAs($owner)->postJson("/admin/personnel/users/{$driver->id}/photo", [
+    $this->actingAs($owner)->postJson("/owner/personnel/users/{$driver->id}/photo", [
         'photo' => UploadedFile::fake()->create('document.pdf', 100, 'application/pdf'),
     ])->assertUnprocessable()->assertJsonValidationErrors('photo');
-    $this->postJson("/admin/personnel/users/{$driver->id}/photo", [
+    $this->postJson("/owner/personnel/users/{$driver->id}/photo", [
         'photo' => UploadedFile::fake()->image('portrait.jpg')->size(5121),
     ])->assertUnprocessable()->assertJsonValidationErrors('photo');
     expect($driver->fresh()->personnel_photo_path)->toBeNull();

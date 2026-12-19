@@ -19,6 +19,12 @@ function load(file, dependencies) {
   return exports;
 }
 const schema = load("../../validations/research/annotations.ts", { zod });
+const primitives = { react: React, "react/jsx-runtime": jsx, "@/lib/utils": { cn: (...values) => values.filter(Boolean).join(" ") } };
+const table = load("../../components/ui/table.tsx", primitives);
+const card = load("../../components/ui/card.tsx", primitives);
+const managementTable = load("../../components/common/tables/ManagementTable.tsx", {
+  ...primitives, "@/components/ui/table": table, "@/components/ui/card": card,
+});
 const metadata = load("../../components/common/data-display/MetadataList.tsx", {
   "react/jsx-runtime": jsx, "@/lib/utils": { cn: (...values) => values.filter(Boolean).join(' ') },
 });
@@ -28,6 +34,12 @@ const timeline = load("../../modules/management/research/components/ReviewTimeli
 });
 const interval = (start, end, movement = "stationary") => ({ start_ms: start, end_ms: end, movement,
   direction: "not_applicable", severity: "not_applicable", certainty: "uncertain", source: "operator_report", notes: "" });
+
+function intervalRows(html) {
+  return Array.from(html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g), ([, row]) =>
+    Object.fromEntries(Array.from(row.matchAll(/<td\b[^>]*data-label="([^"]+)"[^>]*>([\s\S]*?)<\/td>/g),
+      ([, label, value]) => [label, value.replace(/<[^>]*>/g, "")]))).filter(row => "Start" in row);
+}
 
 // A structural field-array update changes its rows before the watch subscription
 // publishes. Exercise the actual form renderer during that intermediate render.
@@ -57,6 +69,12 @@ function harness(current, watched, protocolCode, saved = null) {
     "@/components/common/forms/SelectWithLabel": { SelectWithLabel: empty },
     "@/components/common/forms/TextAreaWithLabel": { TextAreaWithLabel: empty },
     "@/components/common/tables/TablePagination": { TablePagination: empty },
+    "@/components/common/tables/ManagementTable": managementTable,
+    "@/components/ui/table": table,
+    "@/components/ui/dialog": {
+      Dialog: ({ open, children }) => open ? children : null,
+      DialogContent: empty, DialogDescription: empty, DialogHeader: empty, DialogTitle: empty,
+    },
     "@/lib/table-pagination": { TABLE_PAGE_SIZE: 10 },
     "@/components/common/forms/FormFieldError": { FormFieldError: empty },
     "@/components/common/data-display/MetadataList": metadata,
@@ -87,14 +105,16 @@ test("adding the first label renders before the watch subscription catches up", 
   assert.match(view.render(), /No labeled intervals yet/);
   view.handlers.get("Label selected interval")();
   assert.equal(current.length, 1);
-  assert.match(view.render(), /0s–5s/);
+  const rows = intervalRows(view.render());
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].Start, "0s");
+  assert.equal(rows[0].End, "5s");
 });
 
 test("inserting a label between existing rows renders current times in order", () => {
   const first = interval(0, 1000), middle = interval(1000, 2000), last = interval(2000, 3000);
   const html = harness([first, middle, last], [first, last]).render();
-  assert.ok(html.indexOf("0s–1s") < html.indexOf("1s–2s"));
-  assert.ok(html.indexOf("1s–2s") < html.indexOf("2s–3s"));
+  assert.deepEqual(intervalRows(html).map(row => [row.Start, row.End]), [["0s", "1s"], ["1s", "2s"], ["2s", "3s"]]);
 });
 
 test("removing a label does not display the old watched row under the surviving row", () => {
@@ -104,8 +124,7 @@ test("removing a label does not display the old watched row under the surviving 
   view.render();
   view.handlers.get("Remove interval 1 from draft")();
   const html = view.render();
-  assert.doesNotMatch(html, /0s–1s/);
-  assert.match(html, /2s–3s/);
+  assert.deepEqual(intervalRows(html).map(row => [row.Start, row.End]), [["2s", "3s"]]);
 });
 
 test("sorting and clearing drafts render the current array despite stale watched values", () => {
@@ -115,17 +134,19 @@ test("sorting and clearing drafts render the current array despite stale watched
   view.render();
   view.handlers.get("Sort by time")();
   const sorted = view.render();
-  assert.ok(sorted.indexOf("0s–1s") < sorted.indexOf("2s–3s"));
+  assert.deepEqual(intervalRows(sorted).map(row => [row.Start, row.End]), [["0s", "1s"], ["2s", "3s"]]);
   current.splice(0);
   assert.match(view.render(), /No labeled intervals yet/);
-  assert.doesNotMatch(view.render(), /2s–3s/);
+  assert.deepEqual(intervalRows(view.render()), []);
 });
 
 test("resetting to saved intervals displays the new snapshot rather than the previous draft", () => {
   const html = harness([interval(3000, 4000, "braking")], [interval(0, 1000)]).render();
-  assert.match(html, /3s–4s/);
-  assert.match(html, /braking/);
-  assert.doesNotMatch(html, /0s–1s/);
+  const rows = intervalRows(html);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].Start, "3s");
+  assert.equal(rows[0].End, "4s");
+  assert.equal(rows[0].Movement, "braking");
 });
 
 test("discarding a legacy draft restores the effective lane-change labels", () => {

@@ -42,9 +42,9 @@ function attentionRental(User $customer, ?User $operator, ?int $score, string $c
     return $booking;
 }
 
-function attentionReportUrl(array $filters = []): string
+function attentionReportUrl(array $filters = [], string $portal = 'owner'): string
 {
-    return '/admin/reports?'.http_build_query(['section' => 'telematics', 'period' => 'month', 'date' => '2026-11-22', ...$filters]);
+    return '/'.$portal.'/reports?'.http_build_query(['section' => 'telematics', 'period' => 'month', 'date' => '2026-11-22', ...$filters]);
 }
 
 it('flags only below-threshold final averages and orders lowest first with exact graded counts', function () {
@@ -91,7 +91,7 @@ it('separates Customer and Driver roles and uses the recorded operator instead o
         ->assertJsonPath('data.operatorAttention.operators.1.average_score', 58);
     $this->getJson(attentionReportUrl(['rental_type' => 'owners_driver']))->assertOk()
         ->assertJsonPath('data.operatorAttention.total', 1)->assertJsonPath('data.operatorAttention.operators.0.operator_type', 'driver');
-    $this->getJson('/admin/driving-analysis?'.http_build_query(['operator_id' => $operator->id, 'operator_type' => 'driver',
+    $this->getJson('/owner/driving-analysis?'.http_build_query(['operator_id' => $operator->id, 'operator_type' => 'driver',
         'period' => 'month', 'date' => '2026-11-22', 'graded_only' => 1]))->assertOk()
         ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.backendId', $assigned->id);
 });
@@ -105,7 +105,7 @@ it('uses completion dates with Manila boundaries and preserves the same grade-on
     attentionRental($customer, $operator, null);
     $this->getJson(attentionReportUrl())->assertOk()->assertJsonPath('data.operatorAttention.operators.0.average_score', 58)
         ->assertJsonPath('data.operatorAttention.operators.0.monitored_rentals', 1);
-    $this->getJson('/admin/driving-analysis?'.http_build_query(['operator_id' => $operator->id, 'period' => 'month',
+    $this->getJson('/owner/driving-analysis?'.http_build_query(['operator_id' => $operator->id, 'period' => 'month',
         'date' => '2026-11-22', 'graded_only' => 1]))->assertOk()->assertJsonPath('meta.total', 1)
         ->assertJsonPath('data.0.backendId', $included->id)->assertJsonPath('meta.summary.average_score', 58);
 });
@@ -119,12 +119,12 @@ it('applies literal search and vehicle filters before averages and matches drill
     $this->getJson(attentionReportUrl(['search' => '100%']))->assertOk()->assertJsonPath('data.operatorAttention.total', 0);
     $this->getJson(attentionReportUrl(['search' => '100%', 'vehicle_id' => $low->vehicle_id]))->assertOk()
         ->assertJsonPath('data.operatorAttention.total', 1)->assertJsonPath('data.operatorAttention.operators.0.average_score', 58);
-    $this->getJson('/admin/driving-analysis?'.http_build_query(['operator_id' => $operator->id, 'period' => 'month',
+    $this->getJson('/owner/driving-analysis?'.http_build_query(['operator_id' => $operator->id, 'period' => 'month',
         'date' => '2026-11-22', 'graded_only' => 1, 'vehicle_id' => $low->vehicle_id, 'search' => '100%']))->assertOk()->assertJsonPath('meta.total', 1);
     foreach (['brand' => 'AttentionBrand', 'model' => 'AttentionModel'] as $column => $value) {
         $low->vehicle->update([$column => $value]);
         $this->getJson(attentionReportUrl(['search' => $value]))->assertOk()->assertJsonPath('data.operatorAttention.total', 1);
-        $this->getJson('/admin/driving-analysis?'.http_build_query(['operator_id' => $operator->id, 'period' => 'month',
+        $this->getJson('/owner/driving-analysis?'.http_build_query(['operator_id' => $operator->id, 'period' => 'month',
             'date' => '2026-11-22', 'graded_only' => 1, 'search' => $value]))->assertOk()->assertJsonPath('meta.total', 1);
     }
 });
@@ -147,15 +147,15 @@ it('validates pagination and report-scope filters and preserves report and drivi
     $this->getJson(attentionReportUrl(['operator_page' => 0]))->assertUnprocessable()->assertJsonValidationErrors('operator_page');
     foreach (['period=month', 'date=2026-11-22', 'period=hour&date=2026-11-22', 'period=month&date=2026-02-30',
         'period=month&date=2026-11-23', 'period=month&date=1899-12-31', 'graded_only=yes'] as $query) {
-        $this->getJson('/admin/driving-analysis?'.$query)->assertUnprocessable();
+        $this->getJson('/owner/driving-analysis?'.$query)->assertUnprocessable();
     }
     $staff = User::factory()->create();
     $staff->assignRole('staff')->roles()->firstOrFail()->syncPermissions(['view reports']);
-    $this->actingAs($staff)->getJson(attentionReportUrl())->assertOk()->assertJsonMissingPath('data.operatorAttention');
-    $this->getJson('/admin/driving-analysis?period=month&date=2026-11-22&graded_only=1')->assertForbidden();
+    $this->actingAs($staff)->getJson(attentionReportUrl(portal: 'staff'))->assertOk()->assertJsonMissingPath('data.operatorAttention');
+    $this->getJson('/staff/driving-analysis?period=month&date=2026-11-22&graded_only=1')->assertForbidden();
     $staff->givePermissionTo(['manage bookings', 'view fleet tracker']);
-    $this->getJson(attentionReportUrl())->assertOk()->assertJsonPath('data.operatorAttention.total', 0);
-    $this->actingAs(customerUser())->getJson(attentionReportUrl())->assertForbidden();
+    $this->getJson(attentionReportUrl(portal: 'staff'))->assertOk()->assertJsonPath('data.operatorAttention.total', 0);
+    $this->actingAs(customerUser())->getJson(attentionReportUrl(portal: 'staff'))->assertForbidden();
 });
 
 it('uses the existing displayed average precision at the attention threshold', function () {
@@ -203,7 +203,7 @@ it('totals the four saved confirmed maneuvers by completed rental period and exp
     $this->getJson(attentionReportUrl(['search' => $boundary->booking_code]))->assertOk()
         ->assertJsonPath('data.metrics.0.value', 0)->assertJsonPath('data.metrics.1.value', 1);
     $this->getJson(attentionReportUrl(['search' => 'no matching booking']))->assertOk()->assertJsonPath('data.metrics.1.value', 0);
-    $csv = $this->get(str_replace('/admin/reports?', '/admin/reports/csv?', attentionReportUrl()))->assertOk()->streamedContent();
+    $csv = $this->get(str_replace('/owner/reports?', '/owner/reports/csv?', attentionReportUrl()))->assertOk()->streamedContent();
     expect($csv)->toContain('Maneuver,Count', '"Harsh acceleration",3', '"Harsh braking",6', '"Harsh cornering",7', '"Harsh swerving",9')
         ->not->toContain('Event', 'Latitude');
 });

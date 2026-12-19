@@ -60,12 +60,12 @@ it('counts pending bookings across rental dates without counting confirmed picku
     navigationToll('awaiting_review', '-1 second');
     navigationToll('ready');
     navigationToll('rejected');
-    $this->actingAs(vehicleManagerUser())->getJson('/admin/navigation-counts')->assertOk()
+    $this->actingAs(vehicleManagerUser())->getJson('/owner/navigation-counts')->assertOk()
         ->assertExactJson(['success' => true, 'message' => 'Navigation counts.', 'data' => ['bookings' => 3, 'verification' => 0, 'fleet' => 1]]);
 
     $pending->update(['status' => 'confirmed']);
     $toll->update(['status' => 'ready']);
-    $this->getJson('/admin/navigation-counts')->assertOk()->assertJsonPath('data.bookings', 2);
+    $this->getJson('/owner/navigation-counts')->assertOk()->assertJsonPath('data.bookings', 2);
 });
 
 it('counts required pending documents individually without counting sides legacy records or other roles', function () {
@@ -80,21 +80,21 @@ it('counts required pending documents individually without counting sides legacy
     $deleted = $other->documents()->create(['document_type' => CustomerDocument::PROOF_OF_BILLING, 'status' => 'pending']);
     $deleted->delete();
     User::factory()->create()->documents()->create(['document_type' => CustomerDocument::DRIVERS_LICENSE, 'status' => 'pending']);
-    $this->actingAs(vehicleManagerUser())->getJson('/admin/navigation-counts')->assertOk()->assertJsonPath('data.verification', 2);
+    $this->actingAs(vehicleManagerUser())->getJson('/owner/navigation-counts')->assertOk()->assertJsonPath('data.verification', 2);
     $customer->documents()->where('document_type', CustomerDocument::DRIVERS_LICENSE)->update(['status' => 'approved']);
-    $this->getJson('/admin/navigation-counts')->assertOk()->assertJsonPath('data.verification', 1);
+    $this->getJson('/owner/navigation-counts')->assertOk()->assertJsonPath('data.verification', 1);
     $customer->documents()->where('document_type', CustomerDocument::PROOF_OF_BILLING)->update(['status' => 'rejected']);
-    $this->getJson('/admin/navigation-counts')->assertOk()->assertJsonPath('data.verification', 0);
+    $this->getJson('/owner/navigation-counts')->assertOk()->assertJsonPath('data.verification', 0);
 });
 
 it('returns only counts authorized for the staff member', function (string $permission, string $visible, string $hidden) {
     Role::findByName('staff')->syncPermissions([$permission]);
     $staff = User::factory()->create();
     $staff->assignRole('staff');
-    $this->actingAs($staff)->getJson('/admin/navigation-counts')->assertOk()
+    $this->actingAs($staff)->getJson('/staff/navigation-counts')->assertOk()
         ->assertJsonPath('data.'.$visible, 0)->assertJsonPath('data.'.$hidden, null);
     if ($permission !== 'view fleet tracker') {
-        $this->getJson('/admin/navigation-counts')->assertOk()->assertJsonPath('data.fleet', null);
+        $this->getJson('/staff/navigation-counts')->assertOk()->assertJsonPath('data.fleet', null);
     }
 })->with([
     ['manage bookings', 'bookings', 'verification'],
@@ -103,18 +103,18 @@ it('returns only counts authorized for the staff member', function (string $perm
 ]);
 
 it('rejects guests inactive accounts drivers and staff without either permission', function () {
-    $this->getJson('/admin/navigation-counts')->assertUnauthorized();
+    $this->getJson('/owner/navigation-counts')->assertUnauthorized();
     Role::findByName('staff')->syncPermissions([]);
     $staff = User::factory()->create();
     $staff->assignRole('staff');
-    $this->actingAs($staff)->getJson('/admin/navigation-counts')->assertForbidden();
+    $this->actingAs($staff)->getJson('/staff/navigation-counts')->assertForbidden();
     $driver = User::factory()->create();
     $driver->assignRole('driver');
     $driver->givePermissionTo(['manage bookings', 'review documents']);
-    $this->actingAs($driver)->getJson('/admin/navigation-counts')->assertForbidden();
+    $this->actingAs($driver)->getJson('/owner/navigation-counts')->assertForbidden();
     $admin = vehicleManagerUser();
     $admin->update(['is_active' => false]);
-    $this->actingAs($admin)->getJson('/admin/navigation-counts')->assertForbidden();
+    $this->actingAs($admin)->getJson('/owner/navigation-counts')->assertForbidden();
 });
 
 it('counts only ongoing fleet rentals and updates when they leave monitoring', function () {

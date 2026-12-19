@@ -1,3 +1,5 @@
+import * as managementPortal from '../management/portal.ts';
+managementPortal.setManagementApiUser({ roles: ['owner'] });
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -12,6 +14,7 @@ test('attention pagination is independent and keeps the existing report filters'
   }).outputText;
   const data = { operatorAttention: { operators: [], threshold: 70, total: 0 } };
   vm.runInNewContext(source, { exports, URLSearchParams, require(name) {
+    if (name === '@/services/management/portal') return managementPortal;
     if (name === '@/services/http') return { apiGet: async path => { calls.push(path); return { data }; } };
     if (name === '@/lib/table-pagination') return { TABLE_PAGE_SIZE: 10 };
     throw new Error(`Unexpected import: ${name}`);
@@ -43,6 +46,7 @@ test('combined CSV download preserves scope and credentials, excludes selected t
     URL: { createObjectURL(value) { assert.equal(value, blob); return 'blob:combined'; }, revokeObjectURL: value => revoked.push(value) },
     document: { createElement() { const link = { click() { this.clicked = true; }, remove() { this.removed = true; } }; links.push(link); return link; }, body: { appendChild() {} } },
     require(name) {
+    if (name === '@/services/management/portal') return managementPortal;
       if (name === '@/services/http') return { buildApiUrl: path => `http://127.0.0.1:8103${path}` };
       if (name === '@/lib/table-pagination') return { TABLE_PAGE_SIZE: 10 };
       throw new Error(`Unexpected import: ${name}`);

@@ -1,7 +1,7 @@
 # Project status and roadmap
 
 **2026-12-17 Froude replacement experiment:** a separate wheelbase-derived
-Giorno+ candidate now replaces the local ×86 selection. Prepared acceleration is
+Giorno+ candidate replaced the local ×86 selection. Prepared acceleration is
 unchanged, gyro scales by 0.402924 and time by 2.481859 before 50 Hz resampling.
 Original RC data/model and live inputs remain unchanged. Grouped accuracy is
 94.62% on synthetic derived RC intervals and 76.49% on original RC intervals;
@@ -9,20 +9,10 @@ neither is motorcycle accuracy. Some transformed intervals exceed the unchanged
 live windows. Hosted replacement and physical validation remain pending. See the
 [central experiment contract](telematics-master-plan.md#froude-derived-rc-replacement-experiment--2026-12-17).
 
-**2026-12-16 matched-scale recalculation:** using ×86 copies for held-out
-validation now reproduces the unscaled comparator's 94.05% accuracy / 90.60%
-macro F1 and class recalls on the same session folds. This is separately saved
-scale-consistency evidence; original models and actual live readings are unchanged.
-The unscaled-input mismatch result remains retained. See the
-[experiment contract](telematics-master-plan.md#separate-86-training-experiment--2026-12-16).
-
-**2026-12-16 separate ×86 experiment:** a new private candidate scales only the
-locked RC development signals; live inputs and the original RC model remain
-unchanged. Local Avanza assignment is experimental. On unchanged held-out RC
-sessions it predicts every interval as normal (71.95% accuracy, 11.96% macro F1),
-versus 94.05% / 90.60% for the unscaled comparator. This does not establish
-motorcycle or real-car validity. Hosted assignment is pending. See the
-[measured experiment](telematics-master-plan.md#separate-86-training-experiment--2026-12-16).
+**2026-12-19 ×86 experiment removed:** the training-only `motion-scale-86-v1`
+recipe, its command and tests are gone. No active or assigned model used it, locally
+or hosted. See the
+[removal note](telematics-master-plan.md#86-scale-experiment-removed--2026-12-19).
 
 Independent motorcycle collection — **2026-12-14**: mobile Admin Research now
 supports a capability-gated iPhone motorcycle profile through the existing

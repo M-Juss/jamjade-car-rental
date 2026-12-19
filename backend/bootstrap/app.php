@@ -1,6 +1,7 @@
 <?php
 
-use App\Http\Middleware\EnsureAdminUserIsActive;
+use App\Http\Middleware\EnsureManagementPortal;
+use App\Http\Middleware\EnsureManagementUserIsActive;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\RecordBusinessFailure;
 use Illuminate\Foundation\Application;
@@ -38,7 +39,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : route('login'));
 
         $middleware->alias([
-            'active_admin' => EnsureAdminUserIsActive::class,
+            'active_management' => EnsureManagementUserIsActive::class,
+            'management_portal' => EnsureManagementPortal::class,
             'active_user' => EnsureUserIsActive::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
@@ -48,7 +50,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
             if ($request->expectsJson() && $exception->getStatusCode() === 429
-                && $request->is('admin/login', 'admin/owner-profile/*', 'api/mobile/login', 'api/mobile/register*', 'api/mobile/password-reset*')) {
+                && $request->is('management/auth/login', 'owner/owner-profile/*', 'api/mobile/login', 'api/mobile/register*', 'api/mobile/password-reset*')) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Too many attempts. Try again later.',

@@ -73,21 +73,21 @@ it('lists only fixed personnel categories with filters and pagination', function
     $staff->assignRole('staff');
     $driver = createDriverUser();
     customerUser();
-    $this->actingAs($this->admin)->getJson('/admin/personnel?role=driver&per_page=1')
+    $this->actingAs($this->admin)->getJson('/owner/personnel?role=driver&per_page=1')
         ->assertOk()->assertJsonCount(1, 'data.users')
         ->assertJsonPath('data.users.0.category', 'driver')
         ->assertJsonPath('data.users.0.personnelId', sprintf('PER-%04d', $driver->id))
         ->assertJsonPath('data.summary.staff', 1)->assertJsonPath('data.summary.drivers', 1)
         ->assertJsonPath('data.summary.total', 2)->assertJsonPath('data.pagination.total', 1)
         ->assertJsonCount(3, 'data.roles')->assertJsonMissingPath('data.modules');
-    $this->getJson('/admin/personnel?role=staff&search=not-found')->assertOk()->assertJsonCount(0, 'data.users');
-    $this->getJson('/admin/personnel?role=staff&status=inactive')->assertOk()->assertJsonCount(0, 'data.users');
-    $this->getJson('/admin/personnel?status=unknown&role=custom&page=0&per_page=101')
+    $this->getJson('/owner/personnel?role=staff&search=not-found')->assertOk()->assertJsonCount(0, 'data.users');
+    $this->getJson('/owner/personnel?role=staff&status=inactive')->assertOk()->assertJsonCount(0, 'data.users');
+    $this->getJson('/owner/personnel?status=unknown&role=custom&page=0&per_page=101')
         ->assertUnprocessable()->assertJsonValidationErrors(['status', 'role', 'page', 'per_page']);
 });
 
 it('creates normalized accounts with fixed access', function (string $role) {
-    $this->actingAs($this->admin)->postJson('/admin/personnel/users', [
+    $this->actingAs($this->admin)->postJson('/owner/personnel/users', [
         'first_name' => '  Test   ', 'last_name' => ' Personnel ',
         'email' => ' PERSONNEL@JAMJADE.TEST ', 'phone_number' => ' 09170000999 ',
         'role' => $role, 'password' => 'Password@123', 'password_confirmation' => 'Password@123',
@@ -102,7 +102,7 @@ it('creates normalized accounts with fixed access', function (string $role) {
 it('rejects protected and custom roles and privilege input', function (string $role) {
     Role::findOrCreate('fleet_clerk', 'web');
     $user = User::factory()->make();
-    $this->actingAs($this->admin)->postJson('/admin/personnel/users', [
+    $this->actingAs($this->admin)->postJson('/owner/personnel/users', [
         ...personnelPayload($user, ['role' => $role]),
         'password' => 'Password@123', 'password_confirmation' => 'Password@123',
         'modules' => ['booking_management'], 'permissions' => ['manage bookings'],
@@ -112,7 +112,7 @@ it('rejects protected and custom roles and privilege input', function (string $r
 it('validates account fields and uniqueness', function () {
     $staff = User::factory()->create(['phone_number' => '09170000123']);
     $staff->assignRole('staff');
-    $this->actingAs($this->admin)->postJson('/admin/personnel/users', [
+    $this->actingAs($this->admin)->postJson('/owner/personnel/users', [
         'first_name' => 'Name123', 'last_name' => 'Name!', 'email' => $staff->email,
         'phone_number' => $staff->phone_number, 'role' => 'staff',
         'password' => 'weakpassword', 'password_confirmation' => 'different',
@@ -123,21 +123,21 @@ it('blocks non-admin personnel administration even with a direct permission', fu
     $user = User::factory()->create();
     $user->assignRole($role);
     $user->givePermissionTo('manage personnel');
-    $this->actingAs($user)->getJson('/admin/personnel')->assertForbidden();
-    $this->postJson('/admin/personnel/users', [])->assertForbidden();
-    $this->putJson("/admin/personnel/users/{$user->id}", personnelPayload($user))->assertForbidden();
-    $this->deleteJson("/admin/personnel/users/{$user->id}")->assertForbidden();
+    $this->actingAs($user)->getJson('/owner/personnel')->assertForbidden();
+    $this->postJson('/owner/personnel/users', [])->assertForbidden();
+    $this->putJson("/owner/personnel/users/{$user->id}", personnelPayload($user))->assertForbidden();
+    $this->deleteJson("/owner/personnel/users/{$user->id}")->assertForbidden();
 })->with(['driver', 'customer']);
 
 it('blocks unauthenticated personnel access', function () {
-    $this->getJson('/admin/personnel')->assertUnauthorized();
+    $this->getJson('/owner/personnel')->assertUnauthorized();
 });
 
 it('keeps custom role editing retired', function () {
     $this->actingAs($this->admin)->postJson('/staff/management/roles', [])->assertNotFound();
     $this->putJson('/staff/management/roles/1', [])->assertNotFound();
     $this->deleteJson('/staff/management/roles/1')->assertNotFound();
-    $this->postJson('/admin/personnel/roles', [])->assertNotFound();
+    $this->postJson('/owner/personnel/roles', [])->assertNotFound();
 });
 
 it('adds and rolls back the deletion column without removing accounts', function () {
@@ -156,7 +156,7 @@ it('soft deletes personnel and retains their identity and audit records', functi
     $token = $account->createToken('device')->plainTextToken;
     $past = activity()->causedBy($account)->performedOn($account)->event('past_action')->log('Past action.');
 
-    $this->actingAs($this->admin)->deleteJson("/admin/personnel/users/{$account->id}")->assertOk();
+    $this->actingAs($this->admin)->deleteJson("/owner/personnel/users/{$account->id}")->assertOk();
 
     $deleted = User::withTrashed()->findOrFail($account->id);
     $this->assertSoftDeleted('users', ['id' => $account->id]);
@@ -174,22 +174,22 @@ it('soft deletes personnel and retains their identity and audit records', functi
         ->and($audit->subject->trashed())->toBeTrue()
         ->and($audit->properties->all())->toBe(['role' => $role])
         ->and($audit->created_at)->not->toBeNull();
-    $this->getJson('/admin/personnel')->assertOk()->assertJsonCount(0, 'data.users')
+    $this->getJson('/owner/personnel')->assertOk()->assertJsonCount(0, 'data.users')
         ->assertJsonPath('data.summary.total', 0)->assertJsonPath('data.pagination.total', 0);
-    $this->deleteJson("/admin/personnel/users/{$account->id}")->assertNotFound();
-    $this->putJson("/admin/personnel/users/{$account->id}", personnelPayload($account))->assertNotFound();
+    $this->deleteJson("/owner/personnel/users/{$account->id}")->assertNotFound();
+    $this->putJson("/owner/personnel/users/{$account->id}", personnelPayload($account))->assertNotFound();
     expect(Activity::where('event', 'personnel_deleted')->count())->toBe(1);
     $this->app['auth']->forgetGuards();
     $this->getJson('/api/mobile/me', ['Authorization' => 'Bearer '.$token])->assertUnauthorized();
     $this->postJson('/api/mobile/login', ['login' => $account->email, 'password' => 'Password@123'])->assertUnprocessable();
-    $this->postJson('/admin/login', ['email' => $account->email, 'password' => 'Password@123'])->assertUnprocessable();
+    $this->postJson('/management/auth/login', ['email' => $account->email, 'password' => 'Password@123'])->assertUnprocessable();
 })->with(['staff', 'driver']);
 
 it('blocks deletion while a Driver has an active assignment', function (string $status) {
     $driver = createDriverUser();
     $booking = personnelServiceBooking($driver, BookingStatus::from($status));
     $driver->createToken('device');
-    $this->actingAs($this->admin)->deleteJson("/admin/personnel/users/{$driver->id}")
+    $this->actingAs($this->admin)->deleteJson("/owner/personnel/users/{$driver->id}")
         ->assertUnprocessable()->assertJsonValidationErrors('personnel');
     expect($driver->fresh()->is_active)->toBeTrue()->and($driver->tokens()->count())->toBe(1)
         ->and($booking->fresh()->assignedDriver->id)->toBe($driver->id)
@@ -200,14 +200,14 @@ it('blocks deletion while a Driver has an active assignment', function (string $
 it('rejects an existing Staff browser session after deletion', function () {
     $staff = User::factory()->create(['password' => 'Password@123']);
     $staff->assignRole('staff');
-    $this->postJson('/admin/login', ['email' => $staff->email, 'password' => 'Password@123'])->assertOk();
-    $this->getJson('/admin/me')->assertOk()->assertJsonPath('data.user.id', $staff->id);
+    $this->postJson('/management/auth/login', ['email' => $staff->email, 'password' => 'Password@123'])->assertOk();
+    $this->getJson('/management/auth/me')->assertOk()->assertJsonPath('data.user.id', $staff->id);
 
     app(PersonnelService::class)->delete($staff, $this->admin);
     $this->app['auth']->forgetGuards();
 
-    $this->getJson('/admin/me')->assertUnauthorized();
-    $this->getJson('/admin/bookings')->assertUnauthorized();
+    $this->getJson('/management/auth/me')->assertUnauthorized();
+    $this->getJson('/owner/bookings')->assertUnauthorized();
 });
 
 it('excludes deleted Drivers from new assignment choices while retaining loaded history', function () {
@@ -226,7 +226,7 @@ it('excludes deleted Drivers from new assignment choices while retaining loaded 
 it('blocks deletion for unpaid Driver charges', function () {
     $driver = createDriverUser();
     personnelDriverCharge($driver);
-    $this->actingAs($this->admin)->deleteJson("/admin/personnel/users/{$driver->id}")
+    $this->actingAs($this->admin)->deleteJson("/owner/personnel/users/{$driver->id}")
         ->assertUnprocessable()->assertJsonValidationErrors('personnel');
     $this->assertNotSoftDeleted('users', ['id' => $driver->id]);
 });
@@ -239,7 +239,7 @@ it('preserves paid Driver charges payments and assignment history after deletion
         'status' => 'completed', 'amount' => 500, 'transaction_id' => 'DELETE-HISTORY-TEST', 'completed_at' => now(),
     ]);
     $charge->payments()->attach($payment->id, ['amount' => 500]);
-    $this->actingAs($this->admin)->deleteJson("/admin/personnel/users/{$driver->id}")->assertOk();
+    $this->actingAs($this->admin)->deleteJson("/owner/personnel/users/{$driver->id}")->assertOk();
     expect($charge->fresh()->responsibleUser->id)->toBe($driver->id)
         ->and($payment->fresh()->user->id)->toBe($driver->id)
         ->and($charge->booking->fresh()->assignedDriver->id)->toBe($driver->id)
@@ -252,7 +252,7 @@ it('preserves paid Driver charges payments and assignment history after deletion
 it('preserves personnel attribution on historical records', function (string $model, string $foreignKey, string $relation) {
     $staff = User::factory()->create();
     $staff->assignRole('staff');
-    $this->actingAs($this->admin)->deleteJson("/admin/personnel/users/{$staff->id}")->assertOk();
+    $this->actingAs($this->admin)->deleteJson("/owner/personnel/users/{$staff->id}")->assertOk();
     $record = new $model([$foreignKey => $staff->id]);
     expect($record->{$relation}->id)->toBe($staff->id)->and($record->{$relation}->name)->toBe($staff->name);
 })->with([
@@ -282,7 +282,7 @@ it('rolls back deletion and access revocation if the audit cannot be recorded', 
     });
     try {
         $this->withoutExceptionHandling();
-        expect(fn () => $this->actingAs($this->admin)->deleteJson("/admin/personnel/users/{$staff->id}"))
+        expect(fn () => $this->actingAs($this->admin)->deleteJson("/owner/personnel/users/{$staff->id}"))
             ->toThrow(RuntimeException::class, 'Audit unavailable.');
     } finally {
         Activity::flushEventListeners();
@@ -295,7 +295,7 @@ it('rolls back deletion and access revocation if the audit cannot be recorded', 
 it('protects Admin Customer and mixed-role accounts from deletion', function (array $roles) {
     $account = User::factory()->create();
     $account->assignRole($roles);
-    $this->actingAs($this->admin)->deleteJson("/admin/personnel/users/{$account->id}")
+    $this->actingAs($this->admin)->deleteJson("/owner/personnel/users/{$account->id}")
         ->assertUnprocessable()->assertJsonValidationErrors('personnel');
     $this->assertNotSoftDeleted('users', ['id' => $account->id]);
 })->with([['roles' => ['owner']], ['roles' => ['customer']], ['roles' => ['staff', 'driver']], ['roles' => ['admin', 'staff']]]);
@@ -303,29 +303,29 @@ it('protects Admin Customer and mixed-role accounts from deletion', function (ar
 it('denies unauthenticated and inactive Admin deletion requests', function () {
     $staff = User::factory()->create();
     $staff->assignRole('staff');
-    $this->deleteJson("/admin/personnel/users/{$staff->id}")->assertUnauthorized();
+    $this->deleteJson("/owner/personnel/users/{$staff->id}")->assertUnauthorized();
     $this->admin->update(['is_active' => false]);
-    $this->actingAs($this->admin)->deleteJson("/admin/personnel/users/{$staff->id}")->assertForbidden();
+    $this->actingAs($this->admin)->deleteJson("/owner/personnel/users/{$staff->id}")->assertForbidden();
     $this->assertNotSoftDeleted('users', ['id' => $staff->id]);
 });
 
 it('keeps deleted personnel email and phone identities reserved', function () {
     $staff = User::factory()->create(['phone_number' => '09170000123']);
     $staff->assignRole('staff');
-    $this->actingAs($this->admin)->deleteJson("/admin/personnel/users/{$staff->id}")->assertOk();
-    $this->postJson('/admin/personnel/users', [
+    $this->actingAs($this->admin)->deleteJson("/owner/personnel/users/{$staff->id}")->assertOk();
+    $this->postJson('/owner/personnel/users', [
         ...personnelPayload($staff), 'phone_number' => $staff->phone_number,
         'password' => 'Password@123', 'password_confirmation' => 'Password@123',
     ])->assertUnprocessable()->assertJsonValidationErrors(['email', 'phone_number']);
 });
 
 it('records personnel creation and updates without sensitive values in audit metadata', function () {
-    $this->actingAs($this->admin)->postJson('/admin/personnel/users', [
+    $this->actingAs($this->admin)->postJson('/owner/personnel/users', [
         'first_name' => 'Test', 'last_name' => 'Personnel', 'email' => 'audit@example.test',
         'phone_number' => '09170000998', 'role' => 'staff', 'password' => 'Password@123', 'password_confirmation' => 'Password@123',
     ])->assertCreated();
     $staff = User::where('email', 'audit@example.test')->sole();
-    $this->putJson("/admin/personnel/users/{$staff->id}", personnelPayload($staff, ['is_active' => false, 'password' => 'Changed@123', 'password_confirmation' => 'Changed@123']))->assertOk();
+    $this->putJson("/owner/personnel/users/{$staff->id}", personnelPayload($staff, ['is_active' => false, 'password' => 'Changed@123', 'password_confirmation' => 'Changed@123']))->assertOk();
     $created = Activity::where('event', 'personnel_created')->sole();
     $updated = Activity::where('event', 'personnel_updated')->sole();
     expect($created->causer_id)->toBe($this->admin->id)->and($created->subject_id)->toBe($staff->id)
@@ -340,7 +340,7 @@ it('protects Admin Customer and mixed-role accounts from personnel mutations', f
     if ($role === 'admin') {
         $user->assignRole('staff');
     }
-    $this->actingAs($this->admin)->putJson("/admin/personnel/users/{$user->id}", personnelPayload($user, ['role' => 'driver']))
+    $this->actingAs($this->admin)->putJson("/owner/personnel/users/{$user->id}", personnelPayload($user, ['role' => 'driver']))
         ->assertUnprocessable()->assertJsonValidationErrors('role');
     expect($user->fresh()->hasRole($role))->toBeTrue();
 })->with(['admin', 'customer']);
@@ -350,7 +350,7 @@ it('preserves the existing password and status when omitted during updates', fun
     $staff->assignRole('staff');
     $payload = personnelPayload($staff, ['first_name' => 'Updated']);
     unset($payload['is_active']);
-    $this->actingAs($this->admin)->putJson("/admin/personnel/users/{$staff->id}", $payload)
+    $this->actingAs($this->admin)->putJson("/owner/personnel/users/{$staff->id}", $payload)
         ->assertOk()->assertJsonPath('data.user.name', 'Updated Personnel')->assertJsonPath('data.user.isActive', false);
     expect(Hash::check('Existing-password@123', $staff->fresh()->password))->toBeTrue();
 });
@@ -358,10 +358,10 @@ it('preserves the existing password and status when omitted during updates', fun
 it('keeps Driver mobile login while denying web login and stale sessions', function () {
     $driver = createDriverUser(['password' => 'Password@123']);
     $driver->givePermissionTo(['view dashboard', 'manage bookings']);
-    $this->postJson('/admin/login', ['email' => $driver->email, 'password' => 'Password@123'])
+    $this->postJson('/management/auth/login', ['email' => $driver->email, 'password' => 'Password@123'])
         ->assertUnprocessable()->assertJsonValidationErrors('email');
-    $this->actingAs($driver)->getJson('/admin/dashboard')->assertForbidden();
-    $this->getJson('/admin/bookings')->assertForbidden();
+    $this->actingAs($driver)->getJson('/owner/dashboard')->assertForbidden();
+    $this->getJson('/owner/bookings')->assertForbidden();
     $this->postJson('/api/mobile/login', ['login' => $driver->email, 'password' => 'Password@123'])
         ->assertOk()->assertJsonPath('data.user.roles.0', 'driver');
 });
@@ -382,9 +382,9 @@ it('allows only assigned services and denies customer booking mutations to Drive
 it('preserves Staff web operations and denies Staff mobile login', function () {
     $staff = User::factory()->create(['password' => 'Password@123']);
     $staff->assignRole('staff');
-    $this->postJson('/admin/login', ['email' => $staff->email, 'password' => 'Password@123'])->assertOk();
-    $this->getJson('/admin/bookings')->assertOk();
-    $this->getJson('/admin/reports')->assertOk();
+    $this->postJson('/management/auth/login', ['email' => $staff->email, 'password' => 'Password@123'])->assertOk();
+    $this->getJson('/staff/bookings')->assertOk();
+    $this->getJson('/staff/reports')->assertOk();
     $this->postJson('/api/mobile/login', ['login' => $staff->email, 'password' => 'Password@123'])->assertUnprocessable();
 });
 
@@ -393,7 +393,7 @@ it('blocks Driver role changes and deactivation for active assignments', functio
     $booking = personnelServiceBooking($driver, BookingStatus::from($status));
     $driver->createToken('test-device');
     $overrides = $change === 'role' ? ['role' => 'staff'] : ['is_active' => false];
-    $this->actingAs($this->admin)->putJson("/admin/personnel/users/{$driver->id}", personnelPayload($driver, $overrides))
+    $this->actingAs($this->admin)->putJson("/owner/personnel/users/{$driver->id}", personnelPayload($driver, $overrides))
         ->assertUnprocessable()->assertJsonValidationErrors($change === 'role' ? 'role' : 'is_active');
     expect($driver->fresh()->is_active)->toBeTrue()->and($driver->fresh()->hasRole('driver'))->toBeTrue()
         ->and($driver->tokens()->count())->toBe(1)->and($booking->fresh()->assigned_driver_id)->toBe($driver->id);
@@ -402,7 +402,7 @@ it('blocks Driver role changes and deactivation for active assignments', functio
 it('allows contact updates during an active Driver service', function () {
     $driver = createDriverUser();
     personnelServiceBooking($driver, BookingStatus::Ongoing);
-    $this->actingAs($this->admin)->putJson("/admin/personnel/users/{$driver->id}", personnelPayload($driver, ['first_name' => 'Updated']))
+    $this->actingAs($this->admin)->putJson("/owner/personnel/users/{$driver->id}", personnelPayload($driver, ['first_name' => 'Updated']))
         ->assertOk()->assertJsonPath('data.user.name', 'Updated Personnel');
 });
 
@@ -410,7 +410,7 @@ it('preserves Driver settlement access until unpaid obligations are settled', fu
     $driver = createDriverUser();
     personnelDriverCharge($driver);
     $overrides = $change === 'role' ? ['role' => 'staff'] : ['is_active' => false];
-    $this->actingAs($this->admin)->putJson("/admin/personnel/users/{$driver->id}", personnelPayload($driver, $overrides))
+    $this->actingAs($this->admin)->putJson("/owner/personnel/users/{$driver->id}", personnelPayload($driver, $overrides))
         ->assertUnprocessable()->assertJsonValidationErrors($change === 'role' ? 'role' : 'is_active');
     expect($driver->fresh()->is_active)->toBeTrue()->and($driver->fresh()->hasRole('driver'))->toBeTrue();
 })->with(['role', 'status']);
@@ -423,7 +423,7 @@ it('allows deactivation after paid charges while preserving service history', fu
         'status' => 'completed', 'amount' => 500, 'transaction_id' => 'PAID-TEST', 'completed_at' => now(),
     ]);
     $charge->payments()->attach($payment->id, ['amount' => 500]);
-    $this->actingAs($this->admin)->putJson("/admin/personnel/users/{$driver->id}", personnelPayload($driver, ['is_active' => false]))->assertOk();
+    $this->actingAs($this->admin)->putJson("/owner/personnel/users/{$driver->id}", personnelPayload($driver, ['is_active' => false]))->assertOk();
     expect($charge->fresh()->responsible_user_id)->toBe($driver->id);
     $this->assertDatabaseHas('booking_assignments', ['booking_id' => $charge->booking_id, 'driver_id' => $driver->id]);
     $this->assertDatabaseHas('payments', ['id' => $payment->id]);
@@ -432,7 +432,7 @@ it('allows deactivation after paid charges while preserving service history', fu
 it('revokes tokens and denies inactive authenticated requests', function () {
     $driver = createDriverUser();
     $driver->createToken('test-device');
-    $this->actingAs($this->admin)->putJson("/admin/personnel/users/{$driver->id}", personnelPayload($driver, ['is_active' => false]))->assertOk();
+    $this->actingAs($this->admin)->putJson("/owner/personnel/users/{$driver->id}", personnelPayload($driver, ['is_active' => false]))->assertOk();
     expect($driver->tokens()->count())->toBe(0);
     Sanctum::actingAs($driver->fresh(), ['mobile']);
     $this->getJson('/api/mobile/driver/services')->assertForbidden();
@@ -444,7 +444,7 @@ it('allows a debt-free unassigned conversion and clears direct privileges and to
     $staff->assignRole('staff');
     $staff->givePermissionTo('manage bookings');
     $staff->createToken('legacy-device');
-    $this->actingAs($this->admin)->putJson("/admin/personnel/users/{$staff->id}", personnelPayload($staff, ['role' => 'driver']))
+    $this->actingAs($this->admin)->putJson("/owner/personnel/users/{$staff->id}", personnelPayload($staff, ['role' => 'driver']))
         ->assertOk()->assertJsonPath('data.user.category', 'driver');
     expect($staff->fresh()->getAllPermissions())->toHaveCount(0)->and($staff->tokens()->count())->toBe(0);
 });
@@ -489,9 +489,9 @@ it('requires resolving mixed Driver roles before removing privileges', function 
 
 it('supports Owner-only login and personnel administration', function () {
     $this->admin->update(['password' => 'Existing-password@123']);
-    $this->postJson('/admin/login', ['email' => strtoupper($this->admin->email), 'password' => 'Existing-password@123'])
+    $this->postJson('/management/auth/login', ['email' => strtoupper($this->admin->email), 'password' => 'Existing-password@123'])
         ->assertOk()->assertJsonPath('data.user.roles.0', 'owner');
-    $this->getJson('/admin/personnel')->assertOk();
+    $this->getJson('/owner/personnel')->assertOk();
     $this->assertDatabaseHas('roles', ['name' => 'owner']);
 });
 
@@ -502,29 +502,29 @@ it('enforces Owner account management and Staff directory-only visibility', func
     $staff = User::factory()->create();
     $staff->assignRole('staff');
     $driver = createDriverUser();
-    $this->actingAs($owner)->getJson('/admin/personnel?role=admin')->assertOk()->assertJsonCount(1, 'data.users')->assertJsonPath('data.users.0.id', $admin->id);
-    $this->actingAs($admin)->getJson('/admin/personnel')->assertForbidden();
-    $this->actingAs($staff)->getJson('/admin/personnel')->assertOk()->assertJsonCount(1, 'data.roles')->assertJsonPath('data.roles.0.name', 'driver')
+    $this->actingAs($owner)->getJson('/owner/personnel?role=admin')->assertOk()->assertJsonCount(1, 'data.users')->assertJsonPath('data.users.0.id', $admin->id);
+    $this->actingAs($admin)->getJson('/owner/personnel')->assertForbidden();
+    $this->actingAs($staff)->getJson('/staff/personnel')->assertOk()->assertJsonCount(1, 'data.roles')->assertJsonPath('data.roles.0.name', 'driver')
         ->assertJsonCount(1, 'data.users')->assertJsonPath('data.users.0.id', $driver->id);
-    $this->putJson("/admin/personnel/users/{$driver->id}", personnelPayload($driver))->assertForbidden();
-    $this->deleteJson("/admin/personnel/users/{$driver->id}")->assertForbidden();
+    $this->putJson("/staff/personnel/users/{$driver->id}", personnelPayload($driver))->assertForbidden();
+    $this->deleteJson("/staff/personnel/users/{$driver->id}")->assertForbidden();
     $new = User::factory()->make();
     $payload = [...personnelPayload($new), 'password' => 'Password@123', 'password_confirmation' => 'Password@123'];
-    $this->postJson('/admin/personnel/users', [...$payload, 'role' => 'driver'])->assertForbidden();
-    $this->actingAs($owner)->postJson('/admin/personnel/users', [...$payload, 'role' => 'admin'])->assertCreated();
+    $this->postJson('/staff/personnel/users', [...$payload, 'role' => 'driver'])->assertForbidden();
+    $this->actingAs($owner)->postJson('/owner/personnel/users', [...$payload, 'role' => 'admin'])->assertCreated();
     $created = User::where('email', $new->email)->firstOrFail();
-    $this->putJson("/admin/personnel/users/{$created->id}", personnelPayload($created, ['role' => 'admin', 'first_name' => 'Updated']))->assertOk();
-    $this->putJson("/admin/personnel/users/{$created->id}", personnelPayload($created, ['role' => 'staff']))->assertUnprocessable();
-    $this->deleteJson("/admin/personnel/users/{$created->id}")->assertOk();
-    $this->deleteJson("/admin/personnel/users/{$owner->id}")->assertUnprocessable();
+    $this->putJson("/owner/personnel/users/{$created->id}", personnelPayload($created, ['role' => 'admin', 'first_name' => 'Updated']))->assertOk();
+    $this->putJson("/owner/personnel/users/{$created->id}", personnelPayload($created, ['role' => 'staff']))->assertUnprocessable();
+    $this->deleteJson("/owner/personnel/users/{$created->id}")->assertOk();
+    $this->deleteJson("/owner/personnel/users/{$owner->id}")->assertUnprocessable();
 });
 
 it('requires a contact number when Staff or Driver accounts are created or edited', function (string $role) {
     $person = User::factory()->create();
     $person->assignRole($role);
     $payload = personnelPayload($person, ['role' => $role, 'phone_number' => null]);
-    $this->actingAs($this->admin)->putJson('/admin/personnel/users/'.$person->id, $payload)
+    $this->actingAs($this->admin)->putJson('/owner/personnel/users/'.$person->id, $payload)
         ->assertUnprocessable()->assertJsonValidationErrors('phone_number');
-    $this->postJson('/admin/personnel/users', [...$payload, 'email' => 'new-person@example.test', 'password' => 'Password@123', 'password_confirmation' => 'Password@123'])
+    $this->postJson('/owner/personnel/users', [...$payload, 'email' => 'new-person@example.test', 'password' => 'Password@123', 'password_confirmation' => 'Password@123'])
         ->assertUnprocessable()->assertJsonValidationErrors('phone_number');
 })->with(['staff', 'driver']);

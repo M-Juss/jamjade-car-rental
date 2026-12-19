@@ -32,7 +32,7 @@ class RcVehicleModelService
             Vehicle::whereKey($vehicle->id)->lockForUpdate()->firstOrFail();
             $model = RcModelVersion::withTrashed()->where('user_id', $actor->id)->lockForUpdate()->findOrFail($versionId);
             abort_unless(($model->training_basis['experiment']['vehicle_id'] ?? null) === $vehicle->id
-                && in_array($model->training_basis['experiment']['augmentation'] ?? null, ['acceleration-scale-5pct-v1', RcModelTrainingService::SCALE_EXPERIMENT, RcFroudeTrainingService::RECIPE], true),
+                && in_array($model->training_basis['experiment']['augmentation'] ?? null, ['acceleration-scale-5pct-v1', RcFroudeTrainingService::RECIPE], true),
                 422, 'Only this vehicle’s experimental augmentation model can be removed here.');
             abort_if($model->model_sha256 === RcDemoInferenceService::MODEL_SHA256
                 || DB::table('rc_model_state')->where('active_version_id', $model->id)->exists(),
@@ -55,7 +55,7 @@ class RcVehicleModelService
             if ($model) {
                 $model = RcModelVersion::where('user_id', $actor->id)->where('state', 'ready')->findOrFail($model->id);
                 abort_unless(($model->training_basis['experiment']['vehicle_id'] ?? null) === $vehicle->id
-                    && in_array($model->training_basis['experiment']['augmentation'] ?? null, ['acceleration-scale-5pct-v1', RcModelTrainingService::SCALE_EXPERIMENT, RcFroudeTrainingService::RECIPE], true)
+                    && in_array($model->training_basis['experiment']['augmentation'] ?? null, ['acceleration-scale-5pct-v1', RcFroudeTrainingService::RECIPE], true)
                     && ($model->metrics['validation']['group_count'] ?? 0) >= 3, 422, 'Review a completed experiment for this vehicle.');
                 app(RcModelRegistry::class)->artifact($model->model_sha256);
                 DB::table('rc_vehicle_models')->upsert([['vehicle_id' => $vehicle->id, 'model_version_id' => $model->id,

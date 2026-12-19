@@ -59,9 +59,11 @@ origin to `CORS_ALLOWED_ORIGINS`, keep `SESSION_DOMAIN=null`, and set
 `backend/` afterward. Add the public origin to the browser Maps key's allowed
 referrers if the key is restricted to localhost.
 
+Shared web authentication uses `/management/auth/{login,me,logout}`; domain
+requests use `/owner/*`, `/admin/*`, or `/staff/*` for the authenticated role.
 The proxy forwards management requests carrying the existing
 `X-Requested-With: XMLHttpRequest` header before resolving portal pages, so API
-requests and pages such as `/admin/personnel` can share a path. Mobile `/api/*`,
+requests and pages such as `/owner/personnel` can share a path. Mobile `/api/*`,
 public `/storage/*`, and `/paypal/*` callbacks are also forwarded to Laravel.
 An existing mobile tunnel URL can stay unchanged when the same public domain
 is moved from port 8000 to port 3000. Keep Expo and Laravel's LAN binding running;
@@ -69,7 +71,7 @@ the mobile app's environment and bearer-token authentication do not change.
 
 Both applications use the same database. Keep the computer, Laravel, Next.js,
 and ngrok running while the URL is shared. Management pages still require an
-authorized Admin or Staff login. If the public domain changes, update both
+authorized Owner, Admin or Staff login. If the public domain changes, update both
 clients' tunnel settings and Laravel's allowed domains/origins.
 
 Use the same ngrok origin for mobile `EXPO_PUBLIC_BACKEND_TUNNEL_API` (with

@@ -94,8 +94,8 @@ it('removes the obsolete customer route choice and staff toll review endpoints',
     $id = $this->postJson('/api/mobile/delivery/quotes', $this->payload)->json('data.quote.id');
     $this->postJson('/api/mobile/delivery/routes', $this->payload)->assertNotFound();
     $this->postJson("/api/mobile/delivery/quotes/$id/select")->assertNotFound();
-    $this->actingAs(vehicleManagerUser(), 'web')->getJson('/admin/delivery-quotes')->assertNotFound();
-    $this->postJson("/admin/delivery-quotes/$id/review", ['decision' => 'approve', 'delivery_toll_fee' => 125])->assertNotFound();
+    $this->actingAs(vehicleManagerUser(), 'web')->getJson('/owner/delivery-quotes')->assertNotFound();
+    $this->postJson("/owner/delivery-quotes/$id/review", ['decision' => 'approve', 'delivery_toll_fee' => 125])->assertNotFound();
 });
 it('freezes accepted amounts when settings and vehicle prices change and consumes a quote once', function () {
     Http::fake(['routes.googleapis.com/*' => Http::response(['routes' => [deliveryRouteResponse()]])]);
@@ -141,11 +141,11 @@ it('requires Owner verification for Staff pricing edits and audits Owner updates
     $staff->assignRole('staff');
     $staff->givePermissionTo('manage bookings');
     $owner = vehicleManagerUser();
-    $this->actingAs($staff, 'web')->getJson('/admin/delivery-pricing')->assertOk();
-    $this->putJson('/admin/delivery-pricing', ['minimum_fee' => 200, 'included_km' => 2, 'per_km_rate' => 30])->assertStatus(428);
+    $this->actingAs($staff, 'web')->getJson('/staff/delivery-pricing')->assertOk();
+    $this->putJson('/staff/delivery-pricing', ['minimum_fee' => 200, 'included_km' => 2, 'per_km_rate' => 30])->assertStatus(428);
     $actor = vehicleManagerUser();
     $this->actingAs($actor, 'web');
-    verifiedOwnerWrite($this, 'PUT', '/admin/delivery-pricing', ['minimum_fee' => 200, 'included_km' => 2, 'per_km_rate' => 30, 'garage_address' => 'Configured garage', 'garage_latitude' => 14.3, 'garage_longitude' => 120.9])->assertOk()->assertJsonPath('data.minimum_fee', 200);
+    verifiedOwnerWrite($this, 'PUT', '/owner/delivery-pricing', ['minimum_fee' => 200, 'included_km' => 2, 'per_km_rate' => 30, 'garage_address' => 'Configured garage', 'garage_latitude' => 14.3, 'garage_longitude' => 120.9])->assertOk()->assertJsonPath('data.minimum_fee', 200);
     $this->assertDatabaseHas('activity_log', ['causer_id' => $actor->id, 'log_name' => 'delivery-pricing']);
 });
 it('updates delivery prices without requiring or overwriting the configured garage', function (bool $unsetPoint) {
@@ -155,7 +155,7 @@ it('updates delivery prices without requiring or overwriting the configured gara
     $before = DeliveryPricingSetting::current()->snapshot();
     $actor = vehicleManagerUser();
     $this->actingAs($actor, 'web');
-    verifiedOwnerWrite($this, 'PUT', '/admin/delivery-pricing', [
+    verifiedOwnerWrite($this, 'PUT', '/owner/delivery-pricing', [
         'minimum_fee' => 200, 'included_km' => 2, 'per_km_rate' => 30,
     ])->assertOk()->assertJsonPath('data.minimum_fee', 200)
         ->assertJsonPath('data.included_km', 2)
@@ -172,7 +172,7 @@ it('updates delivery prices without requiring or overwriting the configured gara
 })->with([false, true]);
 it('validates pricing and optional garage fields without modifying saved settings', function (string $field, mixed $value) {
     $before = DeliveryPricingSetting::current()->snapshot();
-    $this->actingAs(vehicleManagerUser(), 'web')->putJson('/admin/delivery-pricing', [
+    $this->actingAs(vehicleManagerUser(), 'web')->putJson('/owner/delivery-pricing', [
         ...['minimum_fee' => 200, 'included_km' => 2, 'per_km_rate' => 30], $field => $value,
     ])->assertUnprocessable()->assertJsonValidationErrors($field);
     expect(DeliveryPricingSetting::current()->snapshot())->toBe($before);

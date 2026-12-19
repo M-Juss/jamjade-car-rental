@@ -39,13 +39,13 @@ class RecordBusinessFailure
         }
         $path = $request->path();
         $category = match (true) {
-            (bool) preg_match('#^(admin|staff)/(personnel|admins)(/|$)#', $path) => 'personnel',
-            (bool) preg_match('#^(admin|staff)/(vehicles|vehicle)(/|$)#', $path) => 'vehicles',
-            (bool) preg_match('#^(admin|staff)/maintenance(/|$)#', $path) => 'maintenance',
-            (bool) preg_match('#^(admin|staff)/(fee-pricing|delivery-pricing|late-return-pricing|owner-profile|vehicle-configuration)(/|$)#', $path) => 'settings',
-            (bool) preg_match('#^(admin|staff)/document-verification(/|$)#', $path) => 'documents',
+            (bool) preg_match('#^(owner|admin|staff)/(personnel|admins)(/|$)#', $path) => 'personnel',
+            (bool) preg_match('#^(owner|admin|staff)/(vehicles|vehicle)(/|$)#', $path) => 'vehicles',
+            (bool) preg_match('#^(owner|admin|staff)/maintenance(/|$)#', $path) => 'maintenance',
+            (bool) preg_match('#^(owner|admin|staff)/(fee-pricing|delivery-pricing|late-return-pricing|owner-profile|vehicle-configuration)(/|$)#', $path) => 'settings',
+            (bool) preg_match('#^(owner|admin|staff)/document-verification(/|$)#', $path) => 'documents',
             // Nested telematics, GPS and research routes deliberately do not match.
-            (bool) preg_match('#^(admin|staff|api/mobile)/bookings(?:/\d+)?(?:/(confirm|reject|cancel|complete|payments|refund))?$#', $path) => 'booking',
+            (bool) preg_match('#^(owner|admin|staff|api/mobile)/bookings(?:/\d+)?(?:/(confirm|reject|cancel|complete|payments|refund))?$#', $path) => 'booking',
             default => null,
         };
         if ($category) {
