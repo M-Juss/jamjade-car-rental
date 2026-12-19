@@ -405,7 +405,7 @@ while the unchanged live detector emits windows no longer than 280 samples / 5.6
 silently clipped, discarded or mislabeled as an independently reviewed short window.
 Full-interval validation therefore does not establish live performance. Live-window
 acceptance, engine vibration, mounting, lean and physical similarity remain pending.
-Sampling, five live window lengths, confidence gate 0.65, corner hold, event merging,
+Sampling, five live window lengths, confidence gate (0.65 at the time; now 0.70), corner hold, event merging,
 review checks, calibration and GPS are unchanged. Live motion is not transformed.
 
 `rc:models:froude-experiment <vehicle-id> <admin-id>` trains a new candidate from
@@ -2672,7 +2672,7 @@ using the export. These are local compute timings, not phone-to-website latency
 or new classification-accuracy estimates.
 
 `DriveMonitoringEventService` persists experimental grouped events within the
-same locked batch transaction: harsh vote ≥0.65, 600 ms same-class grouping,
+same locked batch transaction: harsh vote ≥0.70 (`HARSH_MIN_VOTE`), 600 ms same-class grouping,
 1,200 ms corner hold/folding into an overlapping swerve, 50% reused-window swerve
 suppression and repeated braking-peak suppression. Braking with vertical peak
 ≥2 m/s² and pitch-rate peak ≥0.8 rad/s needs review. Stop does not invent future
@@ -3811,6 +3811,28 @@ The freeze, evaluation and separate report verification passed. These
 results apply to manually bounded RC intervals, with four reserved
 examples per swerve severity. Continuous event detection, alert timing
 and real-car accuracy require separate validation.
+
+#### Harsh vote cutoff review — 2026-12-20
+
+The runtime harsh cutoff (`DriveMonitoringEventService::HARSH_MIN_VOTE`) moved
+from 0.65 to 0.70 at the operator's request. Offline check on the same 201
+reserved RC intervals and frozen forest: a clip whose harsh winner falls below
+the cutoff is relabelled as its strongest non-harsh class (no alert). Plain
+argmax scores 98.01% / 0.9545 macro F1.
+
+| Cutoff | Accuracy | Macro F1 | Harsh accel. | Harsh braking | Harsh cornering |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0.65 | 98.51% | 0.9593 | 13/13 | 5/6 | 15/16 |
+| 0.70 | 98.51% | 0.9593 | 13/13 | 5/6 | 15/16 |
+| 0.75 | 97.01% | 0.9184 | 13/13 | 3/6 | 14/16 |
+| 0.80 | 95.02% | 0.8937 | 11/13 | 3/6 | 12/16 |
+
+Normal motion, lane change and both swerve classes are unchanged across these
+cutoffs. No reserved harsh winner scored between 0.65 and 0.70; the lowest
+correct harsh vote was 0.708, so higher cutoffs drop true events without a
+precision gain on this split. These are interval results, not live-alert or
+real-car validation. `backend/ml/replay_yaw_forest.py` keeps `MIN_VOTE = 0.65`
+so its documented replay results and source hash remain reproducible.
 
 #### First sliding-window replay on development recordings
 

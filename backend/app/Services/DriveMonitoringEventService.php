@@ -8,6 +8,9 @@ use App\Models\DriveMonitoringSession;
 /** Experimental causal grouping. Classification windows remain separate from reviewed labels. */
 class DriveMonitoringEventService
 {
+    /** Minimum forest vote for a harsh winner to become an event. */
+    public const HARSH_MIN_VOTE = .70;
+
     private function overlap($first, array $second): int
     {
         return max(0, min($first->end_ms, $second['end_ms']) - max($first->start_ms, $second['start_ms']));
@@ -19,7 +22,7 @@ class DriveMonitoringEventService
             $prediction = $predictions[$index];
             $target = $prediction['class'];
             $end = $window['end_ms'];
-            if (str_starts_with($target, 'harsh_') && $prediction['vote'] >= .65) {
+            if (str_starts_with($target, 'harsh_') && $prediction['vote'] >= self::HARSH_MIN_VOTE) {
                 $evidence = $window['braking_evidence'];
                 $duplicate = $target === 'harsh_braking' && DriveMonitoringEvent::where('session_id', $session->id)
                     ->where('target', $target)->where('peak_ms', $evidence['peak_ms'])->exists();

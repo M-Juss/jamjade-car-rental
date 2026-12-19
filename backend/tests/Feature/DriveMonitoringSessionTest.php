@@ -131,6 +131,18 @@ it('groups repeated harsh windows and makes retries create no duplicate events',
     $this->postJson("$this->url/$id/batches", $payload)->assertConflict();
 });
 
+it('creates harsh events only at or above the harsh vote cutoff', function () {
+    $id = $this->postJson($this->url, $this->input)->assertOk()->json('data.id');
+    $windows = [driveWindow(0, 400), driveWindow(2000, 2400)];
+    $this->mock(RcDemoInferenceService::class)->shouldReceive('predict')->once()->andReturn([
+        'version' => 'rc-demo-inference-v1', 'model_sha256' => RcDemoInferenceService::MODEL_SHA256,
+        'predictions' => [['id' => $windows[0]['id'], 'class' => 'harsh_acceleration', 'vote' => .69],
+            ['id' => $windows[1]['id'], 'class' => 'harsh_acceleration', 'vote' => .70]],
+    ]);
+    $this->postJson("$this->url/$id/batches", ['version' => 'rc-demo-inference-v1', 'client_batch_id' => (string) Str::uuid(), 'windows' => $windows])->assertOk();
+    expect(DriveMonitoringEvent::where('session_id', $id)->pluck('start_ms')->all())->toBe([2000]);
+});
+
 it('holds corners and suppresses an overlapping corner when the later swerve arrives', function () {
     $id = $this->postJson($this->url, $this->input)->assertOk()->json('data.id');
     $windows = [driveWindow(0, 800), driveWindow(0, 1600)];
