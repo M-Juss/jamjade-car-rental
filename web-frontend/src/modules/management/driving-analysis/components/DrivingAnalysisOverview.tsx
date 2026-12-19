@@ -1,5 +1,6 @@
 "use client";
 
+import { ClearFiltersButton } from "@/components/common/tables/ClearFiltersButton";
 import { TableToolbar } from "@/components/common/tables/TableToolbar";
 
 import { useEffect, useRef, useState } from "react";
@@ -147,6 +148,10 @@ export function DrivingAnalysisOverview({ portal }: { portal: string }) {
               {view === "rentals" ? <FilterSelect value={vehicleId ?? "all"} onValueChange={changeVehicle} options={[{ value: "all", label: "All vehicles" }, ...vehicleOptions]} ariaLabel="Filter driving analysis by vehicle" className="w-full sm:w-64 sm:shrink-0" /> : null}
               {view === "operators" ? <FilterSelect value={operatorType ?? "all"} onValueChange={changeOperatorType} options={[{ value: "all", label: "All operators" }, { value: "customer", label: "Customers" }, { value: "driver", label: "Drivers" }]} ariaLabel="Filter operators by type" className="w-full sm:w-64 sm:shrink-0" /> : null}
               <FilterSelect value={remarks ?? "all"} onValueChange={changeRemarks} options={[{ value: "all", label: "All remarks" }, ...drivingRemarkOptions]} ariaLabel="Filter driving analysis by remarks" className="w-full sm:w-44 sm:shrink-0" />
+              <ClearFiltersButton
+                visible={Boolean(search || vehicleId || operatorType || remarks || operatorId)}
+                onClear={() => { reset(); router.replace(view === "operators" ? `${base}?view=operators` : base); }}
+              />
             </TableToolbar>
             {view === "rentals" && operatorId ? <Button variant="outline" size="sm" aria-label="Clear operator filter" onClick={() => { reset(); router.replace(listUrl("rentals")); }}>{operatorFilter?.name ?? "Selected operator"}<X className="size-3.5" aria-hidden="true" /></Button> : null}
           </CardContent>

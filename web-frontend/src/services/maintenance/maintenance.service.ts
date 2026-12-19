@@ -14,6 +14,14 @@ import type {
   ScheduleMaintenanceFormValues,
 } from "@/validations/maintenance/schemas";
 import type { MaintenancePlan, MaintenanceRecord, MaintenanceSummary } from "./types";
+import { refreshManagementCounts } from "@/services/management/navigation.service";
+
+// Scheduled and in-progress work drives the sidebar Maintenance badge.
+async function withCountRefresh<T>(request: Promise<T>) {
+  const result = await request;
+  refreshManagementCounts();
+  return result;
+}
 
 const nullableNumber = (value?: string) => value ? Number(value) : null;
 const nullableText = (value?: string) => value?.trim() || null;
@@ -86,7 +94,7 @@ export async function deleteMaintenancePlan(planId: string) {
 }
 
 export async function scheduleMaintenance(values: ScheduleMaintenanceFormValues) {
-  return (await apiPost<MaintenanceRecord>(managementApiPath("/maintenance"), {
+  return (await withCountRefresh(apiPost<MaintenanceRecord>(managementApiPath("/maintenance"), {
     vehicle_id: Number(values.vehicleId),
     maintenance_plan_id: values.planId ? Number(values.planId) : null,
     title: values.planId ? null : nullableText(values.title),
@@ -96,22 +104,22 @@ export async function scheduleMaintenance(values: ScheduleMaintenanceFormValues)
     service_provider: nullableText(values.serviceProvider),
     description: nullableText(values.description),
     notes: nullableText(values.notes),
-  })).data;
+  }))).data;
 }
 
 export async function rescheduleMaintenance(recordId: string, values: RescheduleMaintenanceFormValues) {
-  return (await apiPut<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/reschedule`), {
+  return (await withCountRefresh(apiPut<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/reschedule`), {
     scheduled_start: dateBoundary(values.scheduledStart),
     scheduled_end: dateBoundary(values.scheduledEnd, true),
-  })).data;
+  }))).data;
 }
 
 export async function startMaintenance(recordId: string) {
-  return (await apiPost<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/start`))).data;
+  return (await withCountRefresh(apiPost<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/start`)))).data;
 }
 
 export async function completeMaintenance(recordId: string, values: CompleteMaintenanceFormValues) {
-  return (await apiPost<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/complete`), {
+  return (await withCountRefresh(apiPost<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/complete`), {
     odometer_at_completion: nullableNumber(values.odometerAtCompletion),
     service_provider: nullableText(values.serviceProvider),
     labor_cost: nullableNumber(values.laborCost),
@@ -119,13 +127,13 @@ export async function completeMaintenance(recordId: string, values: CompleteMain
     other_cost: nullableNumber(values.otherCost),
     notes: nullableText(values.notes),
     condition_changed: values.conditionChanged ? values.conditionChanged === "yes" : null,
-  })).data;
+  }))).data;
 }
 
 export async function cancelMaintenance(recordId: string, values: CancelMaintenanceFormValues) {
-  return (await apiPost<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/cancel`), {
+  return (await withCountRefresh(apiPost<MaintenanceRecord>(managementApiPath(`/maintenance/${recordId}/cancel`), {
     reason: nullableText(values.reason),
-  })).data;
+  }))).data;
 }
 
 export async function getMaintenanceCompletionCondition(recordId: string) {
@@ -138,14 +146,14 @@ export async function finalizeMaintenanceCondition(
   recordId: string,
   payload: VehicleConditionUpdateRequestPayload,
 ) {
-  return (await apiPost<MaintenanceRecord>(
+  return (await withCountRefresh(apiPost<MaintenanceRecord>(
     managementApiPath(`/maintenance/${recordId}/completion-condition`),
     {
       reason: payload.reason,
       notes: payload.notes || null,
       condition: toConditionRequest(payload.condition),
     },
-  )).data;
+  ))).data;
 }
 
 export async function linkMaintenanceCondition(recordId: string, inspectionId: string) {

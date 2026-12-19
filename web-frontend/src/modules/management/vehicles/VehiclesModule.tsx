@@ -1,5 +1,6 @@
 "use client";
 
+import { ClearFiltersButton } from "@/components/common/tables/ClearFiltersButton";
 import { TableToolbar } from "@/components/common/tables/TableToolbar";
 
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
@@ -249,6 +250,10 @@ export default function Vehicle() {
                   setStatusFilter(value);
                   setPage(1);
                 }}
+              />
+              <ClearFiltersButton
+                visible={Boolean(search || brandFilter !== "all" || transmissionFilter !== "all" || statusFilter !== "all")}
+                onClear={() => { setSearch(""); setBrandFilter("all"); setTransmissionFilter("all"); setStatusFilter("all"); setPage(1); }}
               />
             </TableToolbar>
           </CardContent>

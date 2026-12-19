@@ -15,6 +15,17 @@ class RcBaselineTrainingService
     public function __construct(private readonly RcPilotDatasetExportService $export, private readonly DriveMonitoringFeatureService $features) {}
 
     /** Safe library metadata; do not load original sensor samples or model weights. */
+    // Reserved final evaluation of the frozen baseline (see docs/telematics-master-plan.md,
+    // "Reserved evaluation of the 35-feature forest"). Bound to MODEL_SHA256; the model is immutable.
+    // This is a held-out test, not the grouped cross-validation recorded for trained versions.
+    public const FROZEN_EVALUATION = [
+        'method' => 'reserved-final-evaluation',
+        'accuracy' => 197 / 201,
+        'macro_f1' => 0.9545,
+        'examples' => 201,
+        'recordings' => 76,
+    ];
+
     public function modelSummary(): array
     {
         $recordingCount = null;
@@ -26,7 +37,7 @@ class RcBaselineTrainingService
         }
 
         return ['id' => 'baseline', 'name' => 'RC baseline', 'recording_count' => $recordingCount,
-            'model_sha256' => RcDemoInferenceService::MODEL_SHA256];
+            'model_sha256' => RcDemoInferenceService::MODEL_SHA256, 'evaluation' => self::FROZEN_EVALUATION];
     }
 
     public function inventory(): array

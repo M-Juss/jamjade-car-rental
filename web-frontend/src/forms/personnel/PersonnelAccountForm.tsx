@@ -211,19 +211,19 @@ export function PersonnelAccountForm({
 
           <ScrollArea className="flex-1 overflow-y-auto">
             <div className="px-6 py-5 space-y-5">
-              {personnel && <><div className="flex flex-wrap items-center justify-center gap-4">
-                <Avatar className="size-16"><AvatarImage src={photoUrl ?? undefined} alt={`${personnel.name}'s profile photo`} /><AvatarFallback>{personnel.name.slice(0, 1)}</AvatarFallback></Avatar>
-                <div className="min-w-0 space-y-2">
+              {personnel && <><div className="flex flex-wrap items-center gap-4">
+                <Avatar className="size-16 shrink-0"><AvatarImage src={photoUrl ?? undefined} alt={`${personnel.name}'s profile photo`} /><AvatarFallback>{personnel.name.slice(0, 1)}</AvatarFallback></Avatar>
+                <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-sm font-semibold text-foreground">Profile photo</p>
-                  {!isViewMode && <>
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="outline" size="sm" disabled={photoBusy || isSubmitting} onClick={() => photoInput.current?.click()}><Upload size={14} />{photoBusy ? "Updating..." : photoUrl ? "Change photo" : "Upload photo"}</Button>
-                      {photoUrl && <Button type="button" variant="ghost" size="sm" disabled={photoBusy || isSubmitting} onClick={() => void changePhoto(null)}>Remove</Button>}
-                    </div>
-                    <p className="text-xs text-muted-foreground">JPEG, PNG or WebP, up to 5 MB.</p>
-                    <input ref={photoInput} type="file" className="hidden" accept="image/jpeg,image/png,image/webp" aria-label="Upload profile photo" disabled={photoBusy || isSubmitting} onChange={(event) => { const file = event.target.files?.[0]; if (file) void changePhoto(file); event.target.value = ""; }} />
-                  </>}
+                  {(!isViewMode || !photoUrl) && <p className="text-xs text-muted-foreground">{isViewMode ? "No photo uploaded." : "JPEG, PNG or WebP, up to 5 MB."}</p>}
                 </div>
+                {!isViewMode && <>
+                  <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto sm:justify-end">
+                    {photoUrl && <Button type="button" variant="ghost" size="sm" disabled={photoBusy || isSubmitting} onClick={() => void changePhoto(null)}>Remove</Button>}
+                    <Button type="button" variant="outline" size="sm" disabled={photoBusy || isSubmitting} onClick={() => photoInput.current?.click()}><Upload size={14} />{photoBusy ? "Updating..." : photoUrl ? "Change photo" : "Upload photo"}</Button>
+                  </div>
+                  <input ref={photoInput} type="file" className="hidden" accept="image/jpeg,image/png,image/webp" aria-label="Upload profile photo" disabled={photoBusy || isSubmitting} onChange={(event) => { const file = event.target.files?.[0]; if (file) void changePhoto(file); event.target.value = ""; }} />
+                </>}
               </div><Separator /></>}
               {errors.root?.message && <p role="alert" className="text-sm text-destructive">{errors.root.message}</p>}
               <div>
@@ -372,6 +372,7 @@ export function PersonnelAccountForm({
                         <FormFieldError
                           message={errors.passwordConfirmation?.message}
                         />
+                        <p className="mt-1 text-xs text-subtle-foreground">Make sure both passwords match.</p>
                       </div>
                     </>
                   )}

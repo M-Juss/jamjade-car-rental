@@ -1,5 +1,6 @@
 "use client";
 
+import { ClearFiltersButton } from "@/components/common/tables/ClearFiltersButton";
 import { TableToolbar } from "@/components/common/tables/TableToolbar";
 
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
@@ -316,6 +317,10 @@ export default function SelfDriveVerificationModule() {
                   },
                   { value: "incomplete", label: incompleteStatus.label },
                 ]}
+              />
+              <ClearFiltersButton
+                visible={Boolean(searchInput || statusFilter !== "all")}
+                onClear={() => { setLoadError(false); setSearchInput(""); setSearch(""); setStatusFilter("all"); setPage(1); }}
               />
             </TableToolbar>
 </CardContent>

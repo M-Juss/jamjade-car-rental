@@ -1,5 +1,6 @@
 "use client";
 
+import { ClearFiltersButton } from "@/components/common/tables/ClearFiltersButton";
 import { TableToolbar } from "@/components/common/tables/TableToolbar";
 
 import { useEffect, useState } from "react";
@@ -12,7 +13,6 @@ import { TablePagination } from "@/components/common/tables/TablePagination";
 import { ManagementTable as Table, ManagementTableCell as TableCell, TableCard } from "@/components/common/tables/ManagementTable";
 import { TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { TableActionMenu } from "@/components/common/tables/TableActionMenu";
 import { getNativeRecordings } from "@/services/research/native-research.service";
@@ -110,7 +110,7 @@ export function NativeRecordings({ revision }: { revision: number }) {
               label: `S${String(session.session_number).padStart(2, "0")}${groupId === "all" ? ` (${session.surface})` : ""}`,
             }))]}
           />
-          {hasFilters && <Button type="button" variant="ghost" className="h-11 text-sm text-muted-foreground" onClick={clearFilters}>Clear</Button>}
+          <ClearFiltersButton visible={hasFilters} onClear={clearFilters} />
         </TableToolbar>
       </CardContent>
       {loading || error || !result?.recordings.length ? (

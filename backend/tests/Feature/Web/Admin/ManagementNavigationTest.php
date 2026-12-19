@@ -1,10 +1,12 @@
 <?php
 
+use App\Enums\MaintenanceRecordStatus;
 use App\Enums\RentalType;
 use App\Models\Booking;
 use App\Models\CustomerDocument;
 use App\Models\DeliveryQuote;
 use App\Models\User;
+use App\Models\VehicleMaintenanceRecord;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -61,7 +63,7 @@ it('counts pending bookings across rental dates without counting confirmed picku
     navigationToll('ready');
     navigationToll('rejected');
     $this->actingAs(vehicleManagerUser())->getJson('/api/management/owner/navigation-counts')->assertOk()
-        ->assertExactJson(['success' => true, 'message' => 'Navigation counts.', 'data' => ['bookings' => 3, 'verification' => 0, 'fleet' => 1]]);
+        ->assertExactJson(['success' => true, 'message' => 'Navigation counts.', 'data' => ['bookings' => 3, 'verification' => 0, 'fleet' => 1, 'maintenance' => 0]]);
 
     $pending->update(['status' => 'confirmed']);
     $toll->update(['status' => 'ready']);
@@ -133,4 +135,24 @@ it('counts only ongoing fleet rentals and updates when they leave monitoring', f
     $this->getJson('/api/management/admin/navigation-counts')->assertOk()->assertJsonPath('data.fleet', 1);
     Booking::where('status', 'ongoing')->update(['status' => 'completed']);
     $this->getJson('/api/management/admin/navigation-counts')->assertOk()->assertJsonPath('data.fleet', 0);
+});
+
+it('counts scheduled and in-progress maintenance for maintenance managers only', function () {
+    $owner = vehicleManagerUser();
+    $vehicle = availableVehicle();
+    foreach (['scheduled', 'in_progress', 'in_progress', 'completed', 'cancelled'] as $status) {
+        VehicleMaintenanceRecord::create([
+            'vehicle_id' => $vehicle->id, 'service_provider' => 'Test provider', 'title' => 'Oil change',
+            'category' => 'preventive', 'scheduled_start' => now()->addDay(), 'scheduled_end' => now()->addDays(2),
+            'status' => MaintenanceRecordStatus::from($status), 'created_by' => $owner->id,
+        ]);
+    }
+    $this->actingAs($owner)->getJson('/api/management/owner/navigation-counts')->assertOk()
+        ->assertJsonPath('data.maintenance', 3);
+
+    Role::findByName('staff')->syncPermissions(['manage bookings']);
+    $staff = User::factory()->create();
+    $staff->assignRole('staff');
+    $this->actingAs($staff)->getJson('/api/management/staff/navigation-counts')->assertOk()
+        ->assertJsonPath('data.maintenance', null);
 });

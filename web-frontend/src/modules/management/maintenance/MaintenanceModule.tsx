@@ -1,5 +1,6 @@
 "use client";
 
+import { ClearFiltersButton } from "@/components/common/tables/ClearFiltersButton";
 import { TableToolbar } from "@/components/common/tables/TableToolbar";
 
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
@@ -317,6 +318,10 @@ export function MaintenanceModule({
           ariaLabel="Filter maintenance records by status"
           className="sm:w-[170px]"
           options={statusOptions.map(([value, label]) => ({ value, label }))}
+        />
+        <ClearFiltersButton
+          visible={Boolean(search || statusFilter !== "all")}
+          onClear={() => { setSearch(""); setStatusFilter("all"); }}
         />
       </TableToolbar>
     </CardContent>

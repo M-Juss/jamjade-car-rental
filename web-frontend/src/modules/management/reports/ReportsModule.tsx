@@ -1,5 +1,6 @@
 "use client";
 
+import { ClearFiltersButton } from "@/components/common/tables/ClearFiltersButton";
 import { TableToolbar } from "@/components/common/tables/TableToolbar";
 
 import { useEffect, useRef, useState } from "react";
@@ -350,6 +351,10 @@ export function ReportsAnalytics() {
             ariaLabel="Report period"
             className="min-w-0 sm:min-w-28 sm:flex-[1_1_7rem]"
             options={periods}
+          />
+          <ClearFiltersButton
+            visible={Boolean(searchInput || selection.period !== "month" || selection.date !== today || selection.vehicleId)}
+            onClear={() => { setSearchInput(""); update({ search: "", period: "month", date: today, vehicleId: undefined }); }}
           />
         </div>
       </TableToolbar>

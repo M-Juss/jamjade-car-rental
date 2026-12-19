@@ -5,6 +5,7 @@ export type ManagementNavigationCounts = {
   bookings: number | null;
   verification: number | null;
   fleet: number | null;
+  maintenance: number | null;
 };
 
 export const MANAGEMENT_COUNTS_CHANGED = "management-counts-changed";

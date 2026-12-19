@@ -136,9 +136,16 @@ function ManagementSidebarNavContent({
   const renderLink = (module: (typeof visibleModules)[number], nested = false) => {
     const Icon = module.icon;
     const active = pathname === module.href || (module.id !== "dashboard" && pathname.startsWith(`${module.href}/`));
-    const hasCounter = module.id === "bookings" || module.id === "verification" || module.id === "fleetTracker";
-    const count = module.id === "bookings" ? counts.bookings : module.id === "fleetTracker" ? counts.fleet : counts.verification;
-    const countLabel = module.id === "bookings" ? "pending bookings" : module.id === "fleetTracker" ? "monitored rentals" : "documents pending review";
+    const counters: Record<string, { count: number | null; label: string }> = {
+      bookings: { count: counts.bookings, label: "pending bookings" },
+      verification: { count: counts.verification, label: "documents pending review" },
+      fleetTracker: { count: counts.fleet, label: "monitored rentals" },
+      maintenance: { count: counts.maintenance, label: "scheduled or in-progress maintenance" },
+    };
+    const counter = counters[module.id] as (typeof counters)[string] | undefined;
+    const hasCounter = Boolean(counter);
+    const count = counter?.count ?? null;
+    const countLabel = counter?.label ?? "";
     const countDescription = countsError ? "count unavailable" : count === null ? "checking count" : `${count} ${countLabel}`;
     const accessibleLabel = hasCounter ? `${module.label}, ${countDescription}` : module.label;
 

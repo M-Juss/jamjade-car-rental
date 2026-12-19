@@ -1,5 +1,6 @@
 "use client";
 
+import { ClearFiltersButton } from "@/components/common/tables/ClearFiltersButton";
 import { TableToolbar } from "@/components/common/tables/TableToolbar";
 
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
@@ -20,6 +21,7 @@ import {
   Eye,
   ArrowRight,
   UserRound,
+  X,
   XCircle,
 } from "lucide-react";
 import { CardContent } from "@/components/ui/card";
@@ -309,12 +311,18 @@ function BookingsContent({ group = "booking" }: { group?: BookingGroup }) {
                   { value: "returned", label: "Returned" },
                 ]}
               />
-              {group === "booking" ? <FilterSelect value={attentionFilter} onValueChange={(value) => { setIsLoading(true); setError(null); setPage(1); setAttentionFilter(value); }} ariaLabel="Filter bookings requiring action" placeholder="Required Action" className="w-[260px]" options={[
-                { value: "all", label: "All Bookings" }, { value: "all_attention", label: "Bookings Requiring Action" },
-                { value: "overdue_return", label: "Overdue Returns" }, { value: "not_started", label: "Schedule Ended — Not Started" },
-                { value: "return_processing", label: "Return Processing Pending" }, { value: "awaiting_settlement", label: "Awaiting Settlement" },
-                { value: "ready_to_complete", label: "Ready to Complete" },
-              ]} /> : null}
+              {group === "booking" && attentionFilter !== "all" ? (
+                // Reached from the dashboard's "View All" attention link; the filter has no dropdown.
+                <button
+                  type="button"
+                  onClick={() => { setIsLoading(true); setError(null); setPage(1); setAttentionFilter("all"); router.replace(window.location.pathname); }}
+                  aria-label="Clear requiring action filter"
+                  className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 text-sm font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Requiring action
+                  <X size={14} aria-hidden="true" />
+                </button>
+              ) : null}
               <FilterSelect
                 value={paymentFilter}
                 onValueChange={(value) => { setIsLoading(true); setError(null); setPage(1); setPaymentFilter(value); }}
@@ -330,6 +338,14 @@ function BookingsContent({ group = "booking" }: { group?: BookingGroup }) {
                   { value: "failed", label: "Failed" },
                   { value: "refunded", label: "Refunded" },
                 ]}
+              />
+              <ClearFiltersButton
+                visible={Boolean(searchInput || statusFilter !== "all" || paymentFilter !== "all" || attentionFilter !== "all")}
+                onClear={() => {
+                  setError(null); setPage(1); setSearchInput(""); setSearch("");
+                  setStatusFilter("all"); setPaymentFilter("all"); setAttentionFilter("all");
+                  if (window.location.search) router.replace(window.location.pathname);
+                }}
               />
             </TableToolbar>
           </CardContent>

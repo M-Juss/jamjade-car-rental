@@ -1,5 +1,6 @@
 "use client";
 
+import { ClearFiltersButton } from "@/components/common/tables/ClearFiltersButton";
 import { TableToolbar } from "@/components/common/tables/TableToolbar";
 
 import { RentalDrivingEvents } from "./components/RentalDrivingEvents";
@@ -108,7 +109,7 @@ export default function FleetTracker() {
             </div>
             <TableToolbar
               className="sm:flex-col sm:items-stretch"
-              filtersClassName="sm:grid sm:grid-cols-2"
+              filtersClassName="sm:flex sm:items-center sm:gap-2"
               search={
                 <SearchInput
                   value={searchInput}
@@ -124,7 +125,7 @@ export default function FleetTracker() {
                 ariaLabel="Filter rentals by tracking status"
                 placeholder="All"
                 height="compact"
-                className="min-w-0"
+                className="min-w-0 sm:flex-1"
                 options={fleetTrackingFilters}
                 onValueChange={(value) =>
                   changeQuery({
@@ -140,7 +141,7 @@ export default function FleetTracker() {
                 ariaLabel="Filter rentals by type"
                 placeholder="All rentals"
                 height="compact"
-                className="min-w-0"
+                className="min-w-0 sm:flex-1"
                 options={[
                   { value: "all", label: "All rentals" },
                   { value: "self_drive", label: "Self-Drive" },
@@ -156,26 +157,15 @@ export default function FleetTracker() {
                   })
                 }
               />
-            </TableToolbar>
-            {hasFilters ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="justify-self-start"
-                onClick={() => {
+              <ClearFiltersButton
+                visible={hasFilters}
+                className="h-9 px-2"
+                onClear={() => {
                   setSearchInput("");
-                  changeQuery({
-                    search: "",
-                    status: undefined,
-                    tracking_state: undefined,
-                    rental_type: undefined,
-                    page: 1,
-                  });
+                  changeQuery({ search: "", status: undefined, tracking_state: undefined, rental_type: undefined, page: 1 });
                 }}
-              >
-                Clear filters
-              </Button>
-            ) : null}
+              />
+            </TableToolbar>
           </CardHeader>
           <CardContent className="p-4" aria-busy={loading}>
             {loading ? (

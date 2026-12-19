@@ -1,5 +1,6 @@
 "use client";
 
+import { ClearFiltersButton } from "@/components/common/tables/ClearFiltersButton";
 import { TableToolbar } from "@/components/common/tables/TableToolbar";
 
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
@@ -164,6 +165,7 @@ export function GeofenceLibraryModule() {
               { value: "active", label: "Active" },
               { value: "inactive", label: "Inactive" },
             ]} />
+            <ClearFiltersButton visible={Boolean(search || filter !== "all")} onClear={() => { setSearch(""); setFilter("all"); }} />
           </TableToolbar></CardContent>
 
       {loading ? <div className="flex min-h-48 items-center justify-center text-sm text-muted-foreground"><Loader2 className="mr-2 size-4 animate-spin" />Loading geofences</div> : (

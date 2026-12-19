@@ -1,5 +1,6 @@
 "use client";
 
+import { ClearFiltersButton } from "@/components/common/tables/ClearFiltersButton";
 import { TableToolbar } from "@/components/common/tables/TableToolbar";
 
 import { useManagementSession } from "@/modules/management/shell/context/ManagementSessionProvider";
@@ -71,6 +72,10 @@ export function ErrorsModule() {
             <FilterSelect value={filters.module} onValueChange={value => changeFilter("module", value)} ariaLabel="Filter by module" className="w-full sm:w-44" options={[{ value: "all", label: "All modules" }, ...modules.map(value => ({ value, label: label(value) }))]} />
             <FilterSelect value={filters.action} onValueChange={value => changeFilter("action", value)} ariaLabel="Filter by action" className="w-full sm:w-40" options={[{ value: "all", label: "All actions" }, ...actions.map(value => ({ value, label: label(value) }))]} />
             <FilterSelect value={filters.status} onValueChange={value => changeFilter("status", value)} ariaLabel="Filter by status" className="w-full sm:w-40" options={[{ value: "all", label: "All statuses" }, { value: "success", label: "Success" }, { value: "failed", label: "Failed" }]} />
+            <ClearFiltersButton
+              visible={Boolean(searchInput || filters.module !== "all" || filters.action !== "all" || filters.status !== "all")}
+              onClear={() => { setLoading(true); setError(""); setPage(1); setSearchInput(""); setFilters({ search: "", module: "all", action: "all", status: "all" }); }}
+            />
           </TableToolbar>
         </CardContent>
         {error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-destructive"><span>{error}</span><Button variant="outline" onClick={() => { setError(""); setLoading(true); refresh(); }}>Try again</Button></div>

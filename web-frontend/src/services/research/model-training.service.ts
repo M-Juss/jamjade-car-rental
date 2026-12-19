@@ -14,18 +14,24 @@ export type RcTrainingSource = { id: string; name: string; created_at?: string |
 export type RcModelState = { version_id: string | null; name: string; model_sha256: string; revision: number };
 export type RcModelLibrary = {
   active: RcModelState;
-  baseline: { id: 'baseline'; name: string; recording_count: number | null; model_sha256: string };
+  baseline: { id: 'baseline'; name: string; recording_count: number | null; model_sha256: string;
+    evaluation?: { method: 'reserved-final-evaluation'; accuracy: number; macro_f1: number; examples: number; recordings: number } | null };
   training_available: boolean;
   versions: RcModelVersion[];
 };
 export type RcModelEntry = {
   id: string; name: string; recording_count: number | null; activated: boolean; version: RcModelVersion | null;
+  // Reserved test for the frozen baseline; grouped cross-validation for trained versions.
+  score: { accuracy: number; macroF1: number; method: 'Reserved test' | 'Cross-validation' } | null;
 };
 export function getRcModelEntries(library: RcModelLibrary): RcModelEntry[] {
   return [
-    { ...library.baseline, activated: library.active.version_id === null, version: null },
+    { id: library.baseline.id, name: library.baseline.name, recording_count: library.baseline.recording_count,
+      activated: library.active.version_id === null, version: null,
+      score: library.baseline.evaluation ? { accuracy: library.baseline.evaluation.accuracy, macroF1: library.baseline.evaluation.macro_f1, method: 'Reserved test' } : null },
     ...library.versions.map(version => ({ id: version.id, name: version.name, recording_count: version.recording_count,
-      activated: library.active.version_id === version.id, version })),
+      activated: library.active.version_id === version.id, version,
+      score: version.metrics ? { accuracy: version.metrics.validation.accuracy, macroF1: version.metrics.validation.macro_f1_fixed_seven_classes, method: 'Cross-validation' as const } : null })),
   ];
 }
 const path = '/api/management/admin/rc-research/model-versions';

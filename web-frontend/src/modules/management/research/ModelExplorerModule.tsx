@@ -1,12 +1,13 @@
 "use client";
 
-import { RcModelVersions } from "./components/RcModelVersions";
+import { RcModelVersions, type RcModelVersionsStatus } from "./components/RcModelVersions";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useState } from "react";
-import { TrafficCone } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Plus, RefreshCcw, TrafficCone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
+import { ManagementPageActions } from "@/modules/management/shell/components/ManagementPageActions";
 import type { Maneuver } from "@/services/research/maneuver-comparison.service";
 import { ManeuverComparisonPanel } from "./components/ManeuverComparisonPanel";
 
@@ -22,6 +23,10 @@ export function ModelExplorerModule() {
   const [maneuver, setManeuver] = useState<Maneuver>("cornering");
   const [direction, setDirection] = useState("left");
   const video = courseVideos[maneuver]?.[direction];
+  const [modelsRefreshKey, setModelsRefreshKey] = useState(0);
+  const [trainOpen, setTrainOpen] = useState(false);
+  const [modelsStatus, setModelsStatus] = useState<RcModelVersionsStatus>({ loading: true, pending: false, trainingAvailable: false });
+  const handleModelsStatus = useCallback((status: RcModelVersionsStatus) => setModelsStatus(status), []);
 
   return <section className="space-y-5 p-4 sm:p-6 lg:p-8">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -38,9 +43,13 @@ export function ModelExplorerModule() {
           </video> : <p className="text-muted-foreground">No course video available for this selection.</p>}
         </DialogContent>
       </Dialog>}
+      {view === "models" && <ManagementPageActions label="Model actions" actions={[
+        { label: "Refresh", icon: <RefreshCcw />, variant: "outline", onClick: () => setModelsRefreshKey(key => key + 1), disabled: modelsStatus.loading },
+        { label: "Train new version", icon: <Plus />, onClick: () => setTrainOpen(true), disabled: modelsStatus.loading || modelsStatus.pending || !modelsStatus.trainingAvailable },
+      ]} />}
     </div>
     <Tabs value={view} onValueChange={setView}><TabsList aria-label="Model sections"><TabsTrigger value="baseline">Baseline comparison</TabsTrigger><TabsTrigger value="models">Models</TabsTrigger></TabsList></Tabs>
-    {view === "models" ? <RcModelVersions /> : <ManeuverComparisonPanel maneuver={maneuver} direction={direction} onManeuverChange={value => {
+    {view === "models" ? <RcModelVersions refreshKey={modelsRefreshKey} trainOpen={trainOpen} onTrainOpenChange={setTrainOpen} onStatusChange={handleModelsStatus} /> : <ManeuverComparisonPanel maneuver={maneuver} direction={direction} onManeuverChange={value => {
       setManeuver(value);
       setDirection(value === "cornering" || value === "swerving" ? "left" : "forward");
     }} onDirectionChange={setDirection} />}

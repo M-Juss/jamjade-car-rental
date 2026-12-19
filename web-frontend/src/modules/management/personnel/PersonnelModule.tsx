@@ -1,5 +1,6 @@
 "use client";
 
+import { ClearFiltersButton } from "@/components/common/tables/ClearFiltersButton";
 import { TableToolbar } from "@/components/common/tables/TableToolbar";
 
 import { ManagementPageHeading } from "@/modules/management/shell/components/ManagementPageHeading";
@@ -9,7 +10,7 @@ import { ManagementTable as Table, ManagementTableCell as TableCell, TableCard }
 import { TablePagination } from "@/components/common/tables/TablePagination";
 
 import { useEffect, useState } from "react";
-import { BriefcaseBusiness, Car, Eye, Loader2, Pencil, Plus, Trash2, UserCheck, Users, X } from "lucide-react";
+import { BriefcaseBusiness, Car, Eye, Loader2, Pencil, Plus, Trash2, UserCheck, Users } from "lucide-react";
 import { PersonnelAccountForm } from "@/forms/personnel/PersonnelAccountForm";
 import { DeletePersonnelDialog } from "@/forms/personnel/DeletePersonnelDialog";
 import { FilterSelect } from "@/components/common/forms/FilterSelect";
@@ -161,7 +162,7 @@ export function PersonnelPage() {
               className="min-w-0 flex-1 basis-36 rounded-lg bg-surface text-base text-foreground data-[size=default]:h-11 sm:w-36 sm:flex-none sm:basis-auto sm:text-sm"
               options={[{ value: "all", label: "All statuses" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]}
             />
-            {hasFilters && <Button variant="ghost" onClick={clearFilters} className="h-11 text-sm text-muted-foreground"><X size={14} />Clear</Button>}
+            <ClearFiltersButton visible={hasFilters} onClear={clearFilters} />
           </TableToolbar>
         </CardContent>
 
