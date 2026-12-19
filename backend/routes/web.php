@@ -13,7 +13,7 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-Route::prefix('management/auth')->name('management.auth.')->group(function () {
+Route::prefix('api/management/auth')->name('management.auth.')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:account-login')->name('login');
 
@@ -24,7 +24,7 @@ Route::prefix('management/auth')->name('management.auth.')->group(function () {
 });
 
 foreach (['owner', 'admin', 'staff'] as $portal) {
-    Route::prefix($portal)->name($portal.'.')
+    Route::prefix('api/management/'.$portal)->name($portal.'.')
         ->middleware(['auth', 'active_management', 'management_portal:'.$portal])
         ->group(function () use ($portal) {
             require __DIR__.'/management/monitoring.php';

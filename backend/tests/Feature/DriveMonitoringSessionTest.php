@@ -65,15 +65,15 @@ it('requires explicit consent and an owned reference', function () {
 it('lists monitoring sessions and protects detail ownership', function () {
     $id = $this->postJson($this->url, $this->input)->assertOk()->json('data.id');
     $this->withHeader('Authorization', '')->actingAs($this->owner, 'web');
-    $this->getJson('/admin/rc-research/drive-monitoring/sessions')->assertOk()
+    $this->getJson('/api/management/admin/rc-research/drive-monitoring/sessions')->assertOk()
         ->assertJsonPath('data.0.id', $id);
-    $this->getJson("/admin/rc-research/drive-monitoring/sessions/$id")->assertOk()
+    $this->getJson("/api/management/admin/rc-research/drive-monitoring/sessions/$id")->assertOk()
         ->assertJsonPath('data.received_batches', 0)->assertJsonPath('data.recent_predictions', [])
         ->assertJsonPath('data.session.analyzed_through_ms', 0)
         ->assertJsonPath('data.event_summary', ['detected' => 0, 'needs_review' => 0, 'pending' => 0]);
     $other = User::factory()->create(['is_active' => true]);
     $other->assignRole('admin');
-    $this->actingAs($other, 'web')->getJson("/admin/rc-research/drive-monitoring/sessions/$id")->assertNotFound();
+    $this->actingAs($other, 'web')->getJson("/api/management/admin/rc-research/drive-monitoring/sessions/$id")->assertNotFound();
 });
 
 it('replays a batch receipt without duplicate inference and rejects changed retries', function () {
@@ -109,7 +109,7 @@ it('returns complete event totals independently of the bounded event preview', f
     }
     DriveMonitoringSession::findOrFail($id)->update(['last_window_end_ms' => 22000]);
     $this->withHeader('Authorization', '')->actingAs($this->owner, 'web');
-    $this->getJson("/admin/rc-research/drive-monitoring/sessions/$id")->assertOk()
+    $this->getJson("/api/management/admin/rc-research/drive-monitoring/sessions/$id")->assertOk()
         ->assertJsonPath('data.event_summary', ['detected' => 51, 'needs_review' => 1, 'pending' => 1])
         ->assertJsonPath('data.session.analyzed_through_ms', 22000)
         ->assertJsonCount(50, 'data.events');

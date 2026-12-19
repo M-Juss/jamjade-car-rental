@@ -18,5 +18,5 @@ export function setManagementApiUser(user: AuthenticatedUser | null) {
 
 export function managementApiPath(path: string) {
   if (!authenticatedPortal) throw new Error("A management session is required.");
-  return `/${authenticatedPortal}/${path.replace(/^\/+/, "")}`;
+  return `/api/management/${authenticatedPortal}/${path.replace(/^\/+/, "")}`;
 }

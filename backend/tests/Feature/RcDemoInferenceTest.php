@@ -20,21 +20,21 @@ it('returns an authorized private prediction', function () {
     $result = ['version' => 'rc-demo-inference-v1', 'model_sha256' => RcDemoInferenceService::MODEL_SHA256,
         'predictions' => [['id' => 'window-1', 'class' => 'normal_motion', 'vote' => 0.8]]];
     $this->mock(RcDemoInferenceService::class)->shouldReceive('predict')->once()->with($this->payload)->andReturn($result);
-    $this->actingAs($this->admin, 'web')->postJson('/admin/rc-research/demo/inference', $this->payload)
+    $this->actingAs($this->admin, 'web')->postJson('/api/management/admin/rc-research/demo/inference', $this->payload)
         ->assertOk()->assertJsonPath('data.predictions.0.class', 'normal_motion')
         ->assertHeader('Cache-Control', 'no-store, private');
 });
 
 it('rejects invalid feature vectors', function () {
     $this->payload['windows'][0]['features'][0] = true;
-    $this->actingAs($this->admin, 'web')->postJson('/admin/rc-research/demo/inference', $this->payload)
+    $this->actingAs($this->admin, 'web')->postJson('/api/management/admin/rc-research/demo/inference', $this->payload)
         ->assertUnprocessable()->assertJsonValidationErrors('windows.0.features.0');
 });
 
 it('requires an admin session', function () {
-    $this->postJson('/admin/rc-research/demo/inference', $this->payload)->assertUnauthorized();
+    $this->postJson('/api/management/admin/rc-research/demo/inference', $this->payload)->assertUnauthorized();
     $user = User::factory()->create(['is_active' => true]);
-    $this->actingAs($user, 'web')->postJson('/admin/rc-research/demo/inference', $this->payload)->assertForbidden();
+    $this->actingAs($user, 'web')->postJson('/api/management/admin/rc-research/demo/inference', $this->payload)->assertForbidden();
 });
 
 it('allows only a restricted Admin research token on the mobile inference route', function () {

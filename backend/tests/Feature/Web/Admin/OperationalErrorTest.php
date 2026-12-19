@@ -20,18 +20,18 @@ beforeEach(function () {
 it('restricts reading to active administrators and removes resolution', function () {
     $staff = User::factory()->create();
     $staff->assignRole('staff');
-    $this->actingAs($staff)->getJson('/owner/errors')->assertForbidden();
-    $this->actingAs($this->admin)->getJson('/owner/errors')->assertOk();
-    $this->postJson('/owner/errors/1/resolve')->assertNotFound();
+    $this->actingAs($staff)->getJson('/api/management/owner/errors')->assertForbidden();
+    $this->actingAs($this->admin)->getJson('/api/management/owner/errors')->assertOk();
+    $this->postJson('/api/management/owner/errors/1/resolve')->assertNotFound();
     $this->admin->update(['is_active' => false]);
-    $this->getJson('/owner/errors')->assertForbidden();
+    $this->getJson('/api/management/owner/errors')->assertForbidden();
 });
 
 it('combines safe business actions and failures with actors', function () {
     activity()->causedBy($this->admin)->event('vehicle_updated')->withProperties(['secret' => 'DO NOT EXPOSE'])->log('DO NOT EXPOSE');
     $this->actingAs($this->admin);
     app(OperationalErrorService::class)->record('payment');
-    $response = $this->getJson('/owner/errors')->assertOk()->assertJsonCount(2, 'data');
+    $response = $this->getJson('/api/management/owner/errors')->assertOk()->assertJsonCount(2, 'data');
     expect($response->json('data.0.performedBy'))->toBe($this->admin->name);
     expect(collect($response->json('data'))->pluck('status')->sort()->values()->all())->toBe(['failed', 'success']);
     expect($response->getContent())->not->toContain('DO NOT EXPOSE');
@@ -41,17 +41,17 @@ it('filters search module action and status excluding telematics and research', 
     foreach (['vehicle_created', 'vehicle_deleted', 'telematics_trip_started', 'mobile_rc_research_login'] as $event) {
         activity()->causedBy($this->admin)->event($event)->log('Internal description');
     }
-    $this->actingAs($this->admin)->getJson('/owner/errors?module=vehicles&action=created&status=success&search='.urlencode($this->admin->name))
+    $this->actingAs($this->admin)->getJson('/api/management/owner/errors?module=vehicles&action=created&status=success&search='.urlencode($this->admin->name))
         ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.message', 'Created vehicle');
-    $this->getJson('/owner/errors')->assertJsonCount(2, 'data');
+    $this->getJson('/api/management/owner/errors')->assertJsonCount(2, 'data');
     foreach (['status=open', 'action=status_changed', 'module=telematics', 'search[]=invalid'] as $filter) {
-        $this->getJson('/owner/errors?'.$filter)->assertUnprocessable();
+        $this->getJson('/api/management/owner/errors?'.$filter)->assertUnprocessable();
     }
 });
 
 it('keeps historical failures without inventing an actor', function () {
     OperationalError::create(['category' => 'settings', 'resolved_at' => now()]);
-    $this->actingAs($this->admin)->getJson('/owner/errors?status=failed')->assertOk()
+    $this->actingAs($this->admin)->getJson('/api/management/owner/errors?status=failed')->assertOk()
         ->assertJsonPath('data.0.performedBy', 'Not recorded')->assertJsonPath('data.0.status', 'failed');
 });
 
@@ -76,18 +76,18 @@ it('paginates the combined log without rolled back successes', function () {
         });
     } catch (RuntimeException) {
     }
-    $this->actingAs($this->admin)->getJson('/owner/errors')->assertOk()->assertJsonCount(10, 'data')->assertJsonPath('meta.total', 12);
-    $this->getJson('/owner/errors?page=2')->assertJsonCount(2, 'data');
-    $this->getJson('/owner/errors?action=deleted')->assertJsonCount(0, 'data');
+    $this->actingAs($this->admin)->getJson('/api/management/owner/errors')->assertOk()->assertJsonCount(10, 'data')->assertJsonPath('meta.total', 12);
+    $this->getJson('/api/management/owner/errors?page=2')->assertJsonCount(2, 'data');
+    $this->getJson('/api/management/owner/errors?action=deleted')->assertJsonCount(0, 'data');
 });
 
 it('captures server failures on business writes excluding validation and telematics', function () {
-    Route::middleware(['web', 'auth'])->post('/owner/personnel/audit-failure-test', fn () => abort(503, 'private details'));
-    Route::middleware(['web', 'auth'])->post('/owner/personnel/audit-validation-test', fn () => throw ValidationException::withMessages(['name' => 'Required']));
-    Route::middleware(['web', 'auth'])->post('/owner/telematics/audit-failure-test', fn () => abort(503));
-    $this->actingAs($this->admin)->postJson('/owner/personnel/audit-failure-test')->assertStatus(503);
-    $this->postJson('/owner/personnel/audit-validation-test')->assertUnprocessable();
-    $this->postJson('/owner/telematics/audit-failure-test')->assertStatus(503);
+    Route::middleware(['web', 'auth'])->post('/api/management/owner/personnel/audit-failure-test', fn () => abort(503, 'private details'));
+    Route::middleware(['web', 'auth'])->post('/api/management/owner/personnel/audit-validation-test', fn () => throw ValidationException::withMessages(['name' => 'Required']));
+    Route::middleware(['web', 'auth'])->post('/api/management/owner/telematics/audit-failure-test', fn () => abort(503));
+    $this->actingAs($this->admin)->postJson('/api/management/owner/personnel/audit-failure-test')->assertStatus(503);
+    $this->postJson('/api/management/owner/personnel/audit-validation-test')->assertUnprocessable();
+    $this->postJson('/api/management/owner/telematics/audit-failure-test')->assertStatus(503);
     expect(OperationalError::count())->toBe(1);
     expect(OperationalError::first()->category)->toBe('personnel');
 });
@@ -95,7 +95,7 @@ it('captures server failures on business writes excluding validation and telemat
 it('allows owners with admin membership', function () {
     $owner = User::factory()->create();
     $owner->assignRole(['owner', 'admin']);
-    $this->actingAs($owner)->getJson('/owner/errors')->assertOk();
+    $this->actingAs($owner)->getJson('/api/management/owner/errors')->assertOk();
 });
 
 it('includes historical pricing changes document decisions and personnel deletions', function () {
@@ -104,12 +104,12 @@ it('includes historical pricing changes document decisions and personnel deletio
     activity()->causedBy($this->admin)->event('document_reviewed')->withProperties(['status' => 'approved'])->log('Old approval');
     activity()->causedBy($this->admin)->event('document_reviewed')->withProperties(['status' => 'rejected'])->log('Old rejection');
     activity()->causedBy($this->admin)->event('personnel_permanently_deleted')->log('Historical deletion');
-    $this->actingAs($this->admin)->getJson('/owner/errors?module=settings&action=updated')->assertOk()->assertJsonCount(2, 'data');
-    $this->getJson('/owner/errors?action=approved')->assertJsonCount(1, 'data')->assertJsonPath('data.0.message', 'Approved verification document');
-    $this->getJson('/owner/errors?action=rejected')->assertJsonCount(1, 'data')->assertJsonPath('data.0.message', 'Rejected verification document');
-    $this->getJson('/owner/errors?action=deleted')->assertJsonCount(1, 'data');
-    $this->getJson('/owner/errors?search=pricing')->assertJsonCount(2, 'data');
-    $this->getJson('/owner/errors')->assertJsonPath('meta.total', 5);
+    $this->actingAs($this->admin)->getJson('/api/management/owner/errors?module=settings&action=updated')->assertOk()->assertJsonCount(2, 'data');
+    $this->getJson('/api/management/owner/errors?action=approved')->assertJsonCount(1, 'data')->assertJsonPath('data.0.message', 'Approved verification document');
+    $this->getJson('/api/management/owner/errors?action=rejected')->assertJsonCount(1, 'data')->assertJsonPath('data.0.message', 'Rejected verification document');
+    $this->getJson('/api/management/owner/errors?action=deleted')->assertJsonCount(1, 'data');
+    $this->getJson('/api/management/owner/errors?search=pricing')->assertJsonCount(2, 'data');
+    $this->getJson('/api/management/owner/errors')->assertJsonPath('meta.total', 5);
 });
 
 it('handles every module action status combination including empty pages', function () {
@@ -139,17 +139,17 @@ it('shows only new entries after the saved start boundary without deleting histo
     activity()->causedBy($this->admin)->event('vehicle_created')->log('New activity');
     $this->actingAs($this->admin);
     app(OperationalErrorService::class)->record('settings');
-    $this->getJson('/owner/errors')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.total', 2);
-    $this->getJson('/owner/errors?status=success')->assertJsonCount(1, 'data')->assertJsonPath('data.0.message', 'Created vehicle');
-    $this->getJson('/owner/errors?status=failed')->assertJsonCount(1, 'data');
+    $this->getJson('/api/management/owner/errors')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.total', 2);
+    $this->getJson('/api/management/owner/errors?status=success')->assertJsonCount(1, 'data')->assertJsonPath('data.0.message', 'Created vehicle');
+    $this->getJson('/api/management/owner/errors?status=failed')->assertJsonCount(1, 'data');
     $this->assertDatabaseHas('activity_log', ['id' => $old->id]);
     $this->assertDatabaseHas('operational_errors', ['id' => $failure->id]);
 });
 
 it('excludes retired technical issues and rejects the technical filter', function () {
     OperationalError::create(['category' => 'address']);
-    $this->actingAs($this->admin)->getJson('/owner/errors')->assertOk()->assertJsonCount(0, 'data');
-    $this->getJson('/owner/errors?module=technical')->assertUnprocessable();
+    $this->actingAs($this->admin)->getJson('/api/management/owner/errors')->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson('/api/management/owner/errors?module=technical')->assertUnprocessable();
     app(OperationalErrorService::class)->record('address');
     expect(OperationalError::count())->toBe(1);
 });

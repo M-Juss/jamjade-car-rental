@@ -15,7 +15,7 @@ export async function getNativeRecordings(filters: NativeRecordingFilters, signa
   for (const [key, value] of Object.entries(values)) {
     if (value != null) query.set(key, String(value));
   }
-  const response = await apiGet<NativeRecording[]>(`/admin/rc-research/native-recordings?${query}`, { signal, cache: "no-store" });
+  const response = await apiGet<NativeRecording[]>(`/api/management/admin/rc-research/native-recordings?${query}`, { signal, cache: "no-store" });
   return {
     recordings: response.data,
     page: Number(response.meta?.current_page ?? 1),
@@ -27,12 +27,12 @@ export async function getNativeRecordings(filters: NativeRecordingFilters, signa
 
 export async function getNativeInspection(id: string, signal?: AbortSignal): Promise<NativeInspection> {
   z.string().uuid().parse(id);
-  return (await apiGet<NativeInspection>(`/admin/rc-research/native-recordings/${encodeURIComponent(id)}`, { signal, cache: "no-store" })).data;
+  return (await apiGet<NativeInspection>(`/api/management/admin/rc-research/native-recordings/${encodeURIComponent(id)}`, { signal, cache: "no-store" })).data;
 }
 
 export async function getNativeWindow(id: string, channel: NativeChannel, start_ms: number, end_ms: number, signal?: AbortSignal, signalSpace: "original" | "canonical" = "original"): Promise<NativeWindow> {
   z.string().uuid().parse(id);
   const values = nativeWindowQuerySchema.parse({ channel, start_ms, end_ms, signal_space: signalSpace });
   const query = new URLSearchParams(Object.entries(values).map(([key, value]) => [key, String(value)]));
-  return (await apiGet<NativeWindow>(`/admin/rc-research/native-recordings/${encodeURIComponent(id)}/window?${query}`, { signal, cache: "no-store" })).data;
+  return (await apiGet<NativeWindow>(`/api/management/admin/rc-research/native-recordings/${encodeURIComponent(id)}/window?${query}`, { signal, cache: "no-store" })).data;
 }

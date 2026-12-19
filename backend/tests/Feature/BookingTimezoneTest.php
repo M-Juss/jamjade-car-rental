@@ -47,19 +47,19 @@ it('keeps mobile booking times, management displays and inspection eligibility a
     $this->getJson('/api/mobile/bookings/'.$booking->booking_code)
         ->assertOk()->assertJsonPath('data.rentalDate', $startLabel);
     $manager = vehicleManagerUser();
-    $this->actingAs($manager)->getJson('/owner/bookings/'.$booking->id)
+    $this->actingAs($manager)->getJson('/api/management/owner/bookings/'.$booking->id)
         ->assertOk()->assertJsonPath('data.rentalDate', $startLabel)
         ->assertJsonPath('data.readiness.outgoingInspectionTimeEligible', CarbonImmutable::parse($start)->subMinute()->isSameDay(CarbonImmutable::parse($start)))
         ->assertJsonPath('data.readiness.rentalPeriodEligible', CarbonImmutable::parse($start)->subMinute()->isSameDay(CarbonImmutable::parse($start)));
 
     CarbonImmutable::setTestNow(CarbonImmutable::parse($startUtc));
-    $this->getJson('/owner/bookings/'.$booking->id)
+    $this->getJson('/api/management/owner/bookings/'.$booking->id)
         ->assertOk()->assertJsonPath('data.readiness.outgoingInspectionTimeEligible', true)
         ->assertJsonPath('data.rentalStartAt', $startUtc);
-    $this->getJson('/owner/bookings')->assertOk()->assertJsonPath('data.0.rentalDate', $startLabel);
+    $this->getJson('/api/management/owner/bookings')->assertOk()->assertJsonPath('data.0.rentalDate', $startLabel);
 
     CarbonImmutable::setTestNow(CarbonImmutable::parse($endUtc));
-    $this->getJson('/owner/bookings/'.$booking->id)
+    $this->getJson('/api/management/owner/bookings/'.$booking->id)
         ->assertOk()->assertJsonPath('data.readiness.outgoingInspectionTimeEligible', false);
     expect($booking->fresh()->rental_start_at->toISOString())->toBe($startUtc)
         ->and($booking->fresh()->rental_end_at->toISOString())->toBe($endUtc);

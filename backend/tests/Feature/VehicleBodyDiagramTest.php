@@ -16,7 +16,7 @@ beforeEach(function () {
 
 it('selects the initial diagram from saved type and ignores client diagram overrides', function (?string $vehicleType, int $seats, string $diagram) {
     $vehicle = availableVehicle(['vehicle_type' => $vehicleType, 'seats' => $seats]);
-    $this->actingAs(vehicleManagerUser())->postJson("/owner/vehicles/{$vehicle->id}/initial-condition", [
+    $this->actingAs(vehicleManagerUser())->postJson("/api/management/owner/vehicles/{$vehicle->id}/initial-condition", [
         'condition' => vehicleConditionPayload(['body_diagram' => $diagram === 'car' ? 'van' : 'car']),
     ])->assertCreated()->assertJsonPath('data.bodyDiagram', $diagram);
 
@@ -34,12 +34,12 @@ it('keeps history frozen while a manual reinspection uses the current vehicle ty
     $initial = app(VehicleInspectionService::class)->configureInitial($vehicle, vehicleConditionPayload(), $actor);
     $vehicle->update(['vehicle_type' => 'SUV']);
 
-    $this->actingAs($actor)->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+    $this->actingAs($actor)->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
         'reason' => 'issue_discovered',
         'condition' => vehicleConditionPayload(['body_diagram' => 'car']),
     ])->assertCreated()->assertJsonPath('data.bodyDiagram', 'car');
 
-    $this->getJson("/owner/vehicles/{$vehicle->id}/inspections/{$initial->id}")
+    $this->getJson("/api/management/owner/vehicles/{$vehicle->id}/inspections/{$initial->id}")
         ->assertOk()->assertJsonPath('data.bodyDiagram', 'van');
     expect($initial->fresh()->body_diagram)->toBe(VehicleBodyDiagram::Van);
 });
@@ -56,7 +56,7 @@ it('converts a legacy car baseline to van through a new signed reinspection with
     $oldBytes = Storage::disk('local')->get($oldPath);
     $vehicle->update(['vehicle_type' => 'Van']);
 
-    $response = $this->actingAs($actor)->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+    $response = $this->actingAs($actor)->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
         'reason' => 'correction_reinspection',
         'condition' => vehicleConditionPayload(['body_diagram' => 'van', 'odometer' => 1300]),
     ])->assertCreated()->assertJsonPath('data.bodyDiagram', 'van')->assertJsonCount(0, 'data.markers');
@@ -83,7 +83,7 @@ it('rejects stale body reviews and preserves the current inspection and private 
         $condition['body_diagram'] = $bodyDiagram;
     }
 
-    $this->actingAs($actor)->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+    $this->actingAs($actor)->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
         'reason' => 'correction_reinspection', 'condition' => $condition,
     ])->assertUnprocessable()->assertJsonValidationErrors('condition.body_diagram');
 

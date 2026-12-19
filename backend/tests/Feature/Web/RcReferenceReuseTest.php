@@ -87,7 +87,7 @@ beforeEach(function () {
         'ranges' => ['rest' => [0, 5000], 'starting' => [5200, 6000], 'stopping' => [6400, 7200]]];
     $this->referenceRun = app(RcProcessingRunService::class)->create($this->source, $this->fit);
     $this->target = reusableRecording($this->admin, 'maneuver_trial', $this->group);
-    $this->url = '/admin/rc-research/native-recordings/'.$this->target->id;
+    $this->url = '/api/management/admin/rc-research/native-recordings/'.$this->target->id;
     $this->input = ['start_ms' => 0, 'end_ms' => 2000, 'cutoff_hz' => 5, 'confirmed' => true,
         'reference_run_id' => $this->referenceRun->id, 'same_mount_confirmed' => true];
 });
@@ -111,14 +111,14 @@ it('does not offer a later or different-mount reference as preparation for a bou
     $target = reusableRecording($this->admin, 'maneuver_trial', $this->group, [
         'collection_binding' => syntheticCollectionBinding($session, (string) Str::uuid(), 'FSS'),
     ]);
-    $this->getJson('/admin/rc-research/native-recordings/'.$target->id)->assertOk()
+    $this->getJson('/api/management/admin/rc-research/native-recordings/'.$target->id)->assertOk()
         ->assertJsonPath('data.review.processing.reference_status', 'missing')
         ->assertJsonPath('data.review.processing.reference_recording', null);
     $earlyTarget = reusableRecording($this->admin, 'maneuver_trial', $this->group, [
         'collection_binding' => syntheticCollectionBinding($session, $mount, 'FSS'),
         'started_at_utc' => $source->started_at->subMinute()->toISOString(),
     ]);
-    $this->getJson('/admin/rc-research/native-recordings/'.$earlyTarget->id)->assertOk()
+    $this->getJson('/api/management/admin/rc-research/native-recordings/'.$earlyTarget->id)->assertOk()
         ->assertJsonPath('data.review.processing.reference_status', 'missing');
 });
 
@@ -149,7 +149,7 @@ it('reuses only server-recomputed axes and offsets while retaining the trial clo
 
 it('rejects mismatched setup, conditions, device, sensors and later references', function (string $path, mixed $value) {
     $target = reusableRecording($this->admin, 'maneuver_trial', $this->group, [$path => $value]);
-    $url = '/admin/rc-research/native-recordings/'.$target->id;
+    $url = '/api/management/admin/rc-research/native-recordings/'.$target->id;
     $choices = $this->getJson($url.'/reference-runs')->assertOk();
     if ($path === 'started_at_utc') {
         $choices->assertJsonCount(0, 'data');
@@ -183,7 +183,7 @@ it('restricts cross-owner reference reuse while allowing shared admin access', f
     $this->getJson($this->url.'/reference-runs')->assertOk()->assertJsonCount(1, 'data');
     $reused = $this->postJson($this->url.'/processing-runs', $this->input)->assertOk()->json('data.run.id');
     $next = reusableRecording($this->admin, 'maneuver_trial', $this->group);
-    $this->postJson('/admin/rc-research/native-recordings/'.$next->id.'/processing-runs', [...$this->input, 'reference_run_id' => $reused])->assertUnprocessable();
+    $this->postJson('/api/management/admin/rc-research/native-recordings/'.$next->id.'/processing-runs', [...$this->input, 'reference_run_id' => $reused])->assertUnprocessable();
     $this->actingAs($other, 'web');
     $this->getJson($this->url.'/reference-runs')->assertOk();
     $this->postJson($this->url.'/processing-runs', $this->input)->assertOk();
@@ -192,7 +192,7 @@ it('restricts cross-owner reference reuse while allowing shared admin access', f
 it('rejects short pilot references, wrong recording purposes and corrupted source originals', function () {
     $short = app(RcProcessingRunService::class)->create($this->source, [...$this->fit, 'ranges' => [...$this->fit['ranges'], 'rest' => [0, 1000]]]);
     $this->postJson($this->url.'/processing-runs', [...$this->input, 'reference_run_id' => $short->id])->assertUnprocessable();
-    $this->postJson('/admin/rc-research/native-recordings/'.$this->source->id.'/processing-runs', $this->input)->assertUnprocessable();
+    $this->postJson('/api/management/admin/rc-research/native-recordings/'.$this->source->id.'/processing-runs', $this->input)->assertUnprocessable();
     $this->postJson($this->url.'/processing-runs', $this->fit)->assertUnprocessable();
     Storage::disk('local')->put($this->source->chunks()->first()->payload_path, Crypt::encryptString('changed'));
     $this->postJson($this->url.'/processing-runs', $this->input)->assertStatus(503);

@@ -7,7 +7,7 @@ export type AnnotationRevision = { id: string; revision: number; state: "unlabel
   created_at: string; version: string; manifest_sha256: string; intervals: AnnotationInterval[]; effective_intervals?: AnnotationInterval[] };
 const path = (recording: string) => {
   z.string().uuid().parse(recording);
-  return `/admin/rc-research/native-recordings/${encodeURIComponent(recording)}/annotations`;
+  return `/api/management/admin/rc-research/native-recordings/${encodeURIComponent(recording)}/annotations`;
 };
 export async function getAnnotations(recording: string, signal?: AbortSignal) {
   return (await apiGet<AnnotationRevision | null>(path(recording), { signal, cache: "no-store" })).data;

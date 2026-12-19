@@ -55,7 +55,7 @@ function sourceRecording(User $owner, ?string $sessionId = null, ?string $record
     return $record;
 }
 it('offers the original baseline by model name with counts and no private paths', function () {
-    $this->actingAs($this->actor, 'web')->getJson('/admin/rc-research/model-versions/training-sources')->assertOk()->assertJsonPath('data.0.id', 'baseline')->assertJsonPath('data.0.available', true)->assertJsonPath('data.0.recording_count', 2)->assertJsonMissingPath('data.0.selection')->assertJsonMissingPath('data.0.path');
+    $this->actingAs($this->actor, 'web')->getJson('/api/management/admin/rc-research/model-versions/training-sources')->assertOk()->assertJsonPath('data.0.id', 'baseline')->assertJsonPath('data.0.available', true)->assertJsonPath('data.0.recording_count', 2)->assertJsonMissingPath('data.0.selection')->assertJsonMissingPath('data.0.path');
 });
 it('inherits a previous model snapshot and excludes included and reserved records from additions', function () {
     $owner = User::factory()->create(['is_active' => true]);
@@ -64,7 +64,7 @@ it('inherits a previous model snapshot and excludes included and reserved record
     $new = sourceRecording($owner);
     $reserved = sourceRecording($owner, $this->inventory['reserved_sessions'][0], $this->inventory['reserved_ids'][0]);
     $model = sourceModel($this->actor, [['recording_id' => $included->id, 'session_id' => (string) Str::uuid()]], ['baseline_snapshot_sha256' => RcBaselineTrainingService::SNAPSHOT_SHA256, 'baseline_recording_count' => 2]);
-    $this->actingAs($this->actor, 'web')->getJson('/admin/rc-research/model-versions/recordings?base_model_id='.$model->id)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $new->id);
+    $this->actingAs($this->actor, 'web')->getJson('/api/management/admin/rc-research/model-versions/recordings?base_model_id='.$model->id)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $new->id);
     $resolved = app(RcModelTrainingSourceService::class)->resolve($this->actor, $model->id);
     expect($resolved['recording_count'])->toBe(3)->and($resolved['selection'])->toBe($model->selection);
 });
@@ -77,7 +77,7 @@ it('freezes the base dataset and allows one additional shared recording', functi
     $service = Mockery::mock(RcModelTrainingService::class, [app(RcModelDatasetService::class), app(RcModelTrainingSourceService::class)])->makePartial();
     $service->shouldReceive('available')->andReturn(true);
     $this->app->instance(RcModelTrainingService::class, $service);
-    $response = $this->actingAs($this->actor, 'web')->postJson('/admin/rc-research/model-versions', ['name' => 'Combined version', 'base_model_id' => $model->id, 'recording_ids' => [$new->id], 'approved' => true])->assertStatus(202)->assertJsonPath('data.recording_count', 4)->assertJsonPath('data.training_source.inherited_recording_count', 3)->assertJsonPath('data.training_source.additional_recording_count', 1);
+    $response = $this->actingAs($this->actor, 'web')->postJson('/api/management/admin/rc-research/model-versions', ['name' => 'Combined version', 'base_model_id' => $model->id, 'recording_ids' => [$new->id], 'approved' => true])->assertStatus(202)->assertJsonPath('data.recording_count', 4)->assertJsonPath('data.training_source.inherited_recording_count', 3)->assertJsonPath('data.training_source.additional_recording_count', 1);
     $child = RcModelVersion::findOrFail($response->json('data.id'));
     expect(collect($child->selection)->firstWhere('recording_id', $old['recording_id']))->toBe($old)->and($child->training_basis['baseline_snapshot_sha256'])->toBe(RcBaselineTrainingService::SNAPSHOT_SHA256);
     expect($model->fresh()->selection)->toBe([$old]);
@@ -88,23 +88,23 @@ it('rejects duplicate inherited recordings and reserved evaluation sessions befo
     $this->app->instance(RcModelTrainingService::class, $service);
     $this->actingAs($this->actor, 'web');
     $input = ['name' => 'Candidate', 'base_model_id' => 'baseline', 'approved' => true];
-    $this->postJson('/admin/rc-research/model-versions', [...$input, 'recording_ids' => [$this->inventory['recording_ids'][0]]])->assertUnprocessable()->assertJsonValidationErrors('recording_ids');
+    $this->postJson('/api/management/admin/rc-research/model-versions', [...$input, 'recording_ids' => [$this->inventory['recording_ids'][0]]])->assertUnprocessable()->assertJsonValidationErrors('recording_ids');
     $reserved = sourceRecording($this->actor, $this->inventory['reserved_sessions'][0]);
-    $this->postJson('/admin/rc-research/model-versions', [...$input, 'recording_ids' => [$reserved->id]])->assertUnprocessable()->assertJsonValidationErrors('recording_ids');
+    $this->postJson('/api/management/admin/rc-research/model-versions', [...$input, 'recording_ids' => [$reserved->id]])->assertUnprocessable()->assertJsonValidationErrors('recording_ids');
     $this->assertDatabaseCount('rc_model_versions', 0);
 });
 it('keeps another Admin model version private while sharing approved recording reads', function () {
     $other = User::factory()->create(['is_active' => true]);
     $other->assignRole('admin');
     $model = sourceModel($other, []);
-    $this->actingAs($this->actor, 'web')->getJson('/admin/rc-research/model-versions/recordings?base_model_id='.$model->id)->assertNotFound();
+    $this->actingAs($this->actor, 'web')->getJson('/api/management/admin/rc-research/model-versions/recordings?base_model_id='.$model->id)->assertNotFound();
 });
 it('does not silently substitute all old recordings when the baseline export is missing', function () {
     $this->app->forgetInstance(RcBaselineTrainingService::class);
     $baseline = Mockery::mock(RcBaselineTrainingService::class);
     $baseline->shouldReceive('inventory')->andThrow(new RuntimeException('private-path-fixture'));
     $this->app->instance(RcBaselineTrainingService::class, $baseline);
-    $this->actingAs($this->actor, 'web')->getJson('/admin/rc-research/model-versions/training-sources')->assertOk()->assertJsonPath('data.0.available', false)->assertJsonMissing(['reason' => 'private-path-fixture']);
+    $this->actingAs($this->actor, 'web')->getJson('/api/management/admin/rc-research/model-versions/training-sources')->assertOk()->assertJsonPath('data.0.available', false)->assertJsonMissing(['reason' => 'private-path-fixture']);
 });
 it('combines inherited baseline classes before enforcing total session and class coverage', function () {
     $rows = [];
@@ -119,18 +119,18 @@ it('combines inherited baseline classes before enforcing total session and class
 });
 
 it('retains an independent training set option and validates its minimum selection', function () {
-    $this->actingAs($this->actor, 'web')->getJson('/admin/rc-research/model-versions/training-sources')->assertOk()->assertJsonPath('data.1.id', 'new')->assertJsonPath('data.1.recording_count', 0);
-    $this->postJson('/admin/rc-research/model-versions', ['name' => 'Independent', 'base_model_id' => 'new', 'recording_ids' => [(string) Str::uuid()], 'approved' => true])->assertUnprocessable()->assertJsonValidationErrors('recording_ids');
+    $this->actingAs($this->actor, 'web')->getJson('/api/management/admin/rc-research/model-versions/training-sources')->assertOk()->assertJsonPath('data.1.id', 'new')->assertJsonPath('data.1.recording_count', 0);
+    $this->postJson('/api/management/admin/rc-research/model-versions', ['name' => 'Independent', 'base_model_id' => 'new', 'recording_ids' => [(string) Str::uuid()], 'approved' => true])->assertUnprocessable()->assertJsonValidationErrors('recording_ids');
 });
 it('does not treat an unknown inherited snapshot as a baseline-free model', function () {
     $model = sourceModel($this->actor, [], ['baseline_snapshot_sha256' => str_repeat('f', 64)]);
-    $this->actingAs($this->actor, 'web')->getJson('/admin/rc-research/model-versions/recordings?base_model_id='.$model->id)->assertUnprocessable()->assertJsonValidationErrors('base_model_id');
+    $this->actingAs($this->actor, 'web')->getJson('/api/management/admin/rc-research/model-versions/recordings?base_model_id='.$model->id)->assertUnprocessable()->assertJsonValidationErrors('base_model_id');
 });
 
 it('keeps an experimental augmented model out of ordinary inherited RC training', function () {
     $model = sourceModel($this->actor, [], ['experiment' => ['vehicle_id' => 5, 'augmentation' => 'acceleration-scale-5pct-v1']]);
     expect(fn () => app(RcModelTrainingSourceService::class)->resolve($this->actor, $model->id))->toThrow(ValidationException::class);
-    $this->actingAs($this->actor, 'web')->getJson('/admin/rc-research/model-versions/recordings?base_model_id='.$model->id)
+    $this->actingAs($this->actor, 'web')->getJson('/api/management/admin/rc-research/model-versions/recordings?base_model_id='.$model->id)
         ->assertUnprocessable()->assertJsonValidationErrors('base_model_id');
 });
 

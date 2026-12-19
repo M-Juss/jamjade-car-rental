@@ -56,7 +56,7 @@ it('starts the eligible handover through the authorized staff endpoint and recor
     $manager = vehicleManagerUser();
 
     $this->actingAs($manager)
-        ->postJson("/owner/bookings/{$booking->id}/telematics-setup/start")
+        ->postJson("/api/management/owner/bookings/{$booking->id}/telematics-setup/start")
         ->assertOk()
         ->assertJsonPath('data.telematicsHandover.setup.status', 'in_progress');
 

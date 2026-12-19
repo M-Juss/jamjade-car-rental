@@ -31,13 +31,13 @@ function modelExplorerRecording(User $user): RcNativeRecording
 }
 
 it('requires an Admin session and the RC research profile for the private read endpoint', function () {
-    $this->getJson('/admin/rc-research/model-explorer')->assertUnauthorized();
+    $this->getJson('/api/management/admin/rc-research/model-explorer')->assertUnauthorized();
     $staff = User::factory()->create(['is_active' => true]);
     $staff->assignRole('staff');
-    $this->actingAs($staff, 'web')->getJson('/admin/rc-research/model-explorer')->assertForbidden();
+    $this->actingAs($staff, 'web')->getJson('/api/management/admin/rc-research/model-explorer')->assertForbidden();
 
     config(['telematics.calibration_profile' => 'standard']);
-    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-explorer')->assertForbidden();
+    $this->actingAs($this->admin, 'web')->getJson('/api/management/admin/rc-research/model-explorer')->assertForbidden();
 });
 
 it('returns shared examples to admins with private no-store caching', function () {
@@ -50,28 +50,28 @@ it('returns shared examples to admins with private no-store caching', function (
     $this->mock(RcPilotDatasetExportService::class)->shouldReceive('streamFrozenDevelopment')->once()->andReturn((function () use ($rows) {
         yield from $rows;
     })());
-    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-explorer')
+    $this->actingAs($this->admin, 'web')->getJson('/api/management/admin/rc-research/model-explorer')
         ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
         ->assertJsonCount(2, 'data')->assertJsonPath('data.0.target', 'braking')->assertJsonPath('data.1.target', 'turn');
 });
 
 it('returns a safe unavailable response when the frozen development package fails', function () {
     $this->mock(RcPilotDatasetExportService::class)->shouldReceive('streamFrozenDevelopment')->once()->andThrow(new RuntimeException('private file details'));
-    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-explorer')
+    $this->actingAs($this->admin, 'web')->getJson('/api/management/admin/rc-research/model-explorer')
         ->assertStatus(503)->assertDontSee('private file details');
 });
 
 it('blocks the read endpoint outside local environments', function () {
     $this->app->detectEnvironment(fn () => 'production');
     $this->mock(RcResearchAccessService::class)->shouldReceive('enabled')->once()->andReturn(true);
-    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-explorer')->assertStatus(503);
+    $this->actingAs($this->admin, 'web')->getJson('/api/management/admin/rc-research/model-explorer')->assertStatus(503);
 });
 
 it('opens the frozen example endpoint for an explicitly enabled hosted demo', function () {
     $this->app->detectEnvironment(fn () => 'production');
     config(['telematics.hosted_rc_demo' => true]);
     $this->mock(ModelExplorerService::class)->shouldReceive('index')->once()->withArgs(fn (User $user) => $user->is($this->admin))->andReturn([]);
-    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-explorer')->assertOk()
+    $this->actingAs($this->admin, 'web')->getJson('/api/management/admin/rc-research/model-explorer')->assertOk()
         ->assertHeader('Cache-Control', 'no-store, private');
 });
 
@@ -89,8 +89,8 @@ it('returns the same frozen examples to different admins and excludes missing re
     $this->mock(RcPilotDatasetExportService::class)->shouldReceive('streamFrozenDevelopment')->twice()->andReturnUsing(fn () => (function () use ($rows) {
         yield from $rows;
     })());
-    $first = $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-explorer')->assertOk()->json('data');
-    $second = $this->actingAs($secondAdmin, 'web')->getJson('/admin/rc-research/model-explorer')->assertOk()->json('data');
+    $first = $this->actingAs($this->admin, 'web')->getJson('/api/management/admin/rc-research/model-explorer')->assertOk()->json('data');
+    $second = $this->actingAs($secondAdmin, 'web')->getJson('/api/management/admin/rc-research/model-explorer')->assertOk()->json('data');
     expect($first)->toHaveCount(2)->and($second)->toBe($first);
 });
 
@@ -108,7 +108,7 @@ it('returns shared sample provenance and computed features for another accountâ€
     $this->mock(RcRuntimeForestService::class)->shouldReceive('explain')->once()->withArgs(fn ($features) => count($features) === 35)
         ->andReturn(['prediction' => 'braking', 'scores' => ['braking' => 0.8, 'normal_motion' => 0.2], 'trees' => [], 'model_sha256' => str_repeat('b', 64)]);
 
-    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-explorer/1')
+    $this->actingAs($this->admin, 'web')->getJson('/api/management/admin/rc-research/model-explorer/1')
         ->assertOk()->assertJsonPath('data.partition', 'development')
         ->assertJsonPath('data.snapshot_sha256', '7cc3b2efe0f3284af6bea681c879db0497890bdca92a69e112b6d5845dff7498')
         ->assertJsonCount(7, 'data.sample_columns')->assertJsonCount(35, 'data.feature_names')

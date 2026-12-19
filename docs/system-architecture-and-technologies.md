@@ -307,7 +307,7 @@ programming, maintenance, and explaining the system during the capstone defense.
 
 Owner business pages and API requests use `/owner`, technical Admin uses `/admin`,
 and Staff uses `/staff`. The single sign-in screen uses neutral session endpoints
-under `/management/auth/{login,me,logout}`. Laravel retains cookie/session/CSRF
+under `/api/management/auth/{login,me,logout}`. Laravel retains cookie/session/CSRF
 authentication and enforces active management membership, an exact effective-role
 namespace match, then the existing permission/policy and validation checks.
 Mobile Sanctum tokens and native/research contracts are unchanged.

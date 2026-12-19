@@ -53,7 +53,7 @@ it('seeds only the Jamjade owner account without demo vehicle data', function ()
 it('lets the seeded Jamjade owner log in to the web admin', function () {
     $this->seed(DatabaseSeeder::class);
 
-    $this->postJson('/management/auth/login', [
+    $this->postJson('/api/management/auth/login', [
         'email' => 'ofcl.jamjadecarrental@gmail.com',
         'password' => 'Jamjade@123',
     ])
@@ -71,9 +71,9 @@ it('lets an already authenticated web admin submit login again without redirecti
         'password' => 'Jamjade@123',
     ];
 
-    $this->postJson('/management/auth/login', $payload)->assertOk();
+    $this->postJson('/api/management/auth/login', $payload)->assertOk();
 
-    $this->postJson('/management/auth/login', $payload)
+    $this->postJson('/api/management/auth/login', $payload)
         ->assertOk()
         ->assertJsonPath('success', true)
         ->assertJsonPath('message', 'Login successful.')

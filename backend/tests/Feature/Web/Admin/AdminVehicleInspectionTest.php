@@ -45,7 +45,7 @@ function completeVehiclePayload(array $conditionOverrides = []): array
 
 it('uses the vehicle type for the creation inspection regardless of seat count', function (string $vehicleType, int $seats, string $diagram) {
     $payload = array_replace(completeVehiclePayload(), ['vehicle_type' => $vehicleType, 'seats' => $seats]);
-    $response = $this->actingAs(vehicleManagerUser())->postJson('/owner/vehicles', $payload)
+    $response = $this->actingAs(vehicleManagerUser())->postJson('/api/management/owner/vehicles', $payload)
         ->assertCreated()->assertJsonPath('data.vehicleType', $vehicleType);
 
     $inspection = VehicleInspection::query()->where('vehicle_id', $response->json('data.id'))->firstOrFail();
@@ -55,7 +55,7 @@ it('uses the vehicle type for the creation inspection regardless of seat count',
 it('creates and finalizes an initial condition with a private personnel signature', function () {
     $manager = vehicleManagerUser();
 
-    $response = $this->actingAs($manager)->postJson('/owner/vehicles', completeVehiclePayload([
+    $response = $this->actingAs($manager)->postJson('/api/management/owner/vehicles', completeVehiclePayload([
         'markers' => [[
             'sequence_number' => 1,
             'panel' => 'right',
@@ -86,7 +86,7 @@ it('rejects users without vehicle management permission', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->postJson('/owner/vehicles', completeVehiclePayload())
+        ->postJson('/api/management/owner/vehicles', completeVehiclePayload())
         ->assertForbidden();
 });
 
@@ -103,7 +103,7 @@ it('validates marker panels coordinates issue types and sequential numbering', f
     ]);
 
     $this->actingAs(vehicleManagerUser())
-        ->postJson('/owner/vehicles', $payload)
+        ->postJson('/api/management/owner/vehicles', $payload)
         ->assertUnprocessable()
         ->assertJsonValidationErrors([
             'initial_condition.markers',
@@ -122,7 +122,7 @@ it('requires every checklist item and a signature', function () {
     );
 
     $this->actingAs(vehicleManagerUser())
-        ->postJson('/owner/vehicles', $payload)
+        ->postJson('/api/management/owner/vehicles', $payload)
         ->assertUnprocessable()
         ->assertJsonValidationErrors([
             'initial_condition.checklist.exterior',
@@ -136,7 +136,7 @@ it('configures an initial condition for a legacy vehicle only once', function ()
     $manager = vehicleManagerUser();
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/initial-condition", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/initial-condition", [
             'condition' => vehicleConditionPayload(),
         ])
         ->assertCreated()
@@ -144,7 +144,7 @@ it('configures an initial condition for a legacy vehicle only once', function ()
         ->assertJsonPath('data.status', 'finalized');
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/initial-condition", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/initial-condition", [
             'condition' => vehicleConditionPayload(),
         ])
         ->assertUnprocessable()
@@ -167,7 +167,7 @@ it('finalizes a standalone condition update and preserves the previous snapshot'
     ];
 
     $initialId = $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/initial-condition", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/initial-condition", [
             'condition' => vehicleConditionPayload(['markers' => [$marker]]),
         ])
         ->assertCreated()
@@ -177,7 +177,7 @@ it('finalizes a standalone condition update and preserves the previous snapshot'
     $initialSignaturePath = $initial->signatures()->firstOrFail()->signature_path;
 
     $response = $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
             'reason' => VehicleConditionUpdateReason::MaintenanceCompleted->value,
             'notes' => 'Scheduled service completed.',
             'condition' => vehicleConditionPayload([
@@ -232,7 +232,7 @@ it('finalizes a standalone condition update and preserves the previous snapshot'
     ]);
 
     $this->actingAs($manager)
-        ->getJson("/owner/vehicles/{$vehicle->id}/inspections")
+        ->getJson("/api/management/owner/vehicles/{$vehicle->id}/inspections")
         ->assertOk()
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.id', (string) $updateId)
@@ -244,20 +244,20 @@ it('validates condition update reasons notes and odometer corrections', function
     $manager = vehicleManagerUser();
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/initial-condition", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/initial-condition", [
             'condition' => vehicleConditionPayload(),
         ])
         ->assertCreated();
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
             'condition' => vehicleConditionPayload(['signature_data' => '']),
         ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['reason', 'condition.signature_data']);
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
             'reason' => 'uncontrolled_reason',
             'condition' => vehicleConditionPayload(),
         ])
@@ -268,7 +268,7 @@ it('validates condition update reasons notes and odometer corrections', function
     unset($invalidStructure['checklist']['exterior']['carwash']);
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
             'reason' => VehicleConditionUpdateReason::IssueDiscovered->value,
             'condition' => $invalidStructure,
         ])
@@ -279,7 +279,7 @@ it('validates condition update reasons notes and odometer corrections', function
         ]);
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
             'reason' => VehicleConditionUpdateReason::Other->value,
             'condition' => vehicleConditionPayload(),
         ])
@@ -287,7 +287,7 @@ it('validates condition update reasons notes and odometer corrections', function
         ->assertJsonValidationErrors('notes');
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
             'reason' => VehicleConditionUpdateReason::RepairCompleted->value,
             'condition' => vehicleConditionPayload(['odometer' => 1200]),
         ])
@@ -295,7 +295,7 @@ it('validates condition update reasons notes and odometer corrections', function
         ->assertJsonValidationErrors('condition.odometer');
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
             'reason' => VehicleConditionUpdateReason::CorrectionReinspection->value,
             'condition' => vehicleConditionPayload(['odometer' => 1200]),
         ])
@@ -303,7 +303,7 @@ it('validates condition update reasons notes and odometer corrections', function
         ->assertJsonValidationErrors('notes');
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
             'reason' => VehicleConditionUpdateReason::CorrectionReinspection->value,
             'notes' => 'The previous reading was entered incorrectly; dashboard rechecked.',
             'condition' => vehicleConditionPayload(['odometer' => 1200]),
@@ -317,7 +317,7 @@ it('blocks current condition updates during an ongoing rental', function () {
     $manager = vehicleManagerUser();
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/initial-condition", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/initial-condition", [
             'condition' => vehicleConditionPayload(),
         ])
         ->assertCreated();
@@ -342,13 +342,13 @@ it('blocks current condition updates during an ongoing rental', function () {
     ]);
 
     $this->actingAs($manager)
-        ->getJson("/owner/vehicles/{$vehicle->id}")
+        ->getJson("/api/management/owner/vehicles/{$vehicle->id}")
         ->assertOk()
         ->assertJsonPath('data.hasOngoingRental', true)
         ->assertJsonPath('data.canUpdateCurrentCondition', false);
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
             'reason' => VehicleConditionUpdateReason::CompanyUse->value,
             'condition' => vehicleConditionPayload(['odometer' => 1300]),
         ])
@@ -363,7 +363,7 @@ it('requires a current snapshot and vehicle management permission for condition 
     $manager = vehicleManagerUser();
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
             'reason' => VehicleConditionUpdateReason::IssueDiscovered->value,
             'condition' => vehicleConditionPayload(),
         ])
@@ -371,7 +371,7 @@ it('requires a current snapshot and vehicle management permission for condition 
         ->assertJsonValidationErrors('condition');
 
     $this->actingAs(User::factory()->create())
-        ->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
             'reason' => VehicleConditionUpdateReason::IssueDiscovered->value,
             'condition' => vehicleConditionPayload(),
         ])
@@ -383,7 +383,7 @@ it('rolls back a failed condition update and removes only its newly stored signa
     $manager = vehicleManagerUser();
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/initial-condition", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/initial-condition", [
             'condition' => vehicleConditionPayload(),
         ])
         ->assertCreated();
@@ -430,25 +430,25 @@ it('retrieves current condition history and a vehicle-scoped inspection', functi
     $manager = vehicleManagerUser();
 
     $inspectionId = $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/initial-condition", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/initial-condition", [
             'condition' => vehicleConditionPayload(),
         ])
         ->json('data.id');
 
     $this->actingAs($manager)
-        ->getJson("/owner/vehicles/{$vehicle->id}/current-condition")
+        ->getJson("/api/management/owner/vehicles/{$vehicle->id}/current-condition")
         ->assertOk()
         ->assertJsonPath('data.id', $inspectionId)
         ->assertJsonMissingPath('data.signatures.0.signaturePath');
 
     $this->actingAs($manager)
-        ->getJson("/owner/vehicles/{$vehicle->id}/inspections")
+        ->getJson("/api/management/owner/vehicles/{$vehicle->id}/inspections")
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $inspectionId);
 
     $this->actingAs($manager)
-        ->getJson("/owner/vehicles/{$otherVehicle->id}/inspections/{$inspectionId}")
+        ->getJson("/api/management/owner/vehicles/{$otherVehicle->id}/inspections/{$inspectionId}")
         ->assertNotFound();
 });
 
@@ -457,13 +457,13 @@ it('keeps inspection data out of the public mobile vehicle resource', function (
     $manager = vehicleManagerUser();
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/initial-condition", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/initial-condition", [
             'condition' => vehicleConditionPayload(),
         ])
         ->assertCreated();
 
     $this->actingAs($manager)
-        ->postJson("/owner/vehicles/{$vehicle->id}/condition-updates", [
+        ->postJson("/api/management/owner/vehicles/{$vehicle->id}/condition-updates", [
             'reason' => VehicleConditionUpdateReason::CompanyUse->value,
             'notes' => 'Company errand completed.',
             'condition' => vehicleConditionPayload(['odometer' => 1325]),
@@ -496,7 +496,7 @@ it('rolls back vehicle creation and cleans files when inspection persistence fai
     $payload = completeVehiclePayload();
     $payload['images'] = [UploadedFile::fake()->image('vehicle.png')];
 
-    $this->actingAs($manager)->post('/owner/vehicles', $payload)->assertServerError();
+    $this->actingAs($manager)->post('/api/management/owner/vehicles', $payload)->assertServerError();
 
     $this->assertDatabaseMissing('vehicles', ['name' => $payload['name']]);
     expect(Storage::disk('public')->allFiles('vehicles'))->toBe([]);

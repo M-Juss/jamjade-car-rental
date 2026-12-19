@@ -54,7 +54,7 @@ beforeEach(function () {
         $service->chunk($this->record, $channel, 0, $payload);
     }
     $this->record = $service->finalize($this->record);
-    $this->url = '/admin/rc-research/native-recordings/'.$this->record->id.'/processing-runs';
+    $this->url = '/api/management/admin/rc-research/native-recordings/'.$this->record->id.'/processing-runs';
     $this->input = ['start_ms' => 0, 'end_ms' => 4000, 'cutoff_hz' => 5, 'confirmed' => true,
         'ranges' => ['rest' => [0, 800], 'starting' => [1000, 1800], 'stopping' => [2800, 3600]]];
 });
@@ -119,7 +119,7 @@ it('enforces ownership, active Admin, enabled research and nested run ownership'
     $another = $this->record->replicate();
     $another->client_recording_id = (string) Str::uuid();
     $another->save();
-    $this->getJson('/admin/rc-research/native-recordings/'.$another->id.'/processing-runs/'.$id)->assertNotFound();
+    $this->getJson('/api/management/admin/rc-research/native-recordings/'.$another->id.'/processing-runs/'.$id)->assertNotFound();
     config(['telematics.calibration_profile' => 'standard']);
     $this->postJson($this->url, $this->input)->assertForbidden();
     config(['telematics.calibration_profile' => 'rc_demo']);

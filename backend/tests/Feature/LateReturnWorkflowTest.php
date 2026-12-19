@@ -91,10 +91,10 @@ it('stops charging at physical receipt even when paperwork finishes after the de
 it('rejects future receipt, pre-release receipt, and receipt for a confirmed booking', function () {
     $actor = vehicleManagerUser();
     $booking = lateReturnBooking();
-    $this->actingAs($actor)->postJson("/owner/bookings/{$booking->id}/receive-vehicle", ['vehicle_received_at' => now()->addMinute()->toISOString()])->assertUnprocessable()->assertJsonValidationErrors('vehicle_received_at');
-    $this->postJson("/owner/bookings/{$booking->id}/receive-vehicle", ['vehicle_received_at' => now()->subDays(4)->toISOString()])->assertUnprocessable()->assertJsonValidationErrors('vehicle_received_at');
+    $this->actingAs($actor)->postJson("/api/management/owner/bookings/{$booking->id}/receive-vehicle", ['vehicle_received_at' => now()->addMinute()->toISOString()])->assertUnprocessable()->assertJsonValidationErrors('vehicle_received_at');
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/receive-vehicle", ['vehicle_received_at' => now()->subDays(4)->toISOString()])->assertUnprocessable()->assertJsonValidationErrors('vehicle_received_at');
     $booking->update(['status' => 'confirmed']);
-    $this->postJson("/owner/bookings/{$booking->id}/receive-vehicle", ['vehicle_received_at' => now()->toISOString()])->assertUnprocessable();
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/receive-vehicle", ['vehicle_received_at' => now()->toISOString()])->assertUnprocessable();
 });
 
 it('approves a late charge once and updates only the approved customer balance', function () {
@@ -102,9 +102,9 @@ it('approves a late charge once and updates only the approved customer balance',
     $actor = vehicleManagerUser();
     app(BookingReturnService::class)->receive($booking, $actor, now()->toISOString());
     incomingForLateReturn($booking);
-    $this->actingAs($actor)->postJson("/owner/bookings/{$booking->id}/review-late-charge", ['amount' => 400, 'responsibility' => 'customer'])->assertOk();
+    $this->actingAs($actor)->postJson("/api/management/owner/bookings/{$booking->id}/review-late-charge", ['amount' => 400, 'responsibility' => 'customer'])->assertOk();
     expect($booking->additionalCharges()->count())->toBe(1)->and($booking->fresh()->total_amount)->toBe('3900.00');
-    $this->postJson("/owner/bookings/{$booking->id}/review-late-charge", ['amount' => 400, 'responsibility' => 'customer'])->assertUnprocessable();
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/review-late-charge", ['amount' => 400, 'responsibility' => 'customer'])->assertUnprocessable();
     expect($booking->additionalCharges()->count())->toBe(1)->and($booking->fresh()->total_amount)->toBe('3900.00');
 });
 
@@ -114,16 +114,16 @@ it('requires a reason for waivers and legacy manual pricing and blocks bypass th
     app(BookingReturnService::class)->receive($booking, $actor, now()->toISOString());
     incomingForLateReturn($booking);
     $this->actingAs($actor);
-    verifiedOwnerWrite($this, 'POST', "/owner/bookings/{$booking->id}/review-late-charge", ['amount' => 0, 'responsibility' => 'customer'])->assertUnprocessable()->assertJsonValidationErrors('adjustment_reason');
-    $this->postJson("/owner/bookings/{$booking->id}/additional-charges", ['charges' => [['type' => 'late_return', 'description' => 'Bypass', 'amount' => 400]]])->assertUnprocessable();
-    verifiedOwnerWrite($this, 'POST', "/owner/bookings/{$booking->id}/review-late-charge", ['amount' => 0, 'responsibility' => 'customer', 'adjustment_reason' => 'Approved business waiver'])->assertOk();
+    verifiedOwnerWrite($this, 'POST', "/api/management/owner/bookings/{$booking->id}/review-late-charge", ['amount' => 0, 'responsibility' => 'customer'])->assertUnprocessable()->assertJsonValidationErrors('adjustment_reason');
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/additional-charges", ['charges' => [['type' => 'late_return', 'description' => 'Bypass', 'amount' => 400]]])->assertUnprocessable();
+    verifiedOwnerWrite($this, 'POST', "/api/management/owner/bookings/{$booking->id}/review-late-charge", ['amount' => 0, 'responsibility' => 'customer', 'adjustment_reason' => 'Approved business waiver'])->assertOk();
     expect($booking->additionalCharges()->count())->toBe(0)->and($booking->fresh()->returnRecord->approved_late_charge)->toBe('0.00');
     $legacy = lateReturnBooking(5, 5401, false);
     app(BookingReturnService::class)->receive($legacy, $actor, now()->toISOString());
     incomingForLateReturn($legacy);
     expect(app(BookingReturnService::class)->estimate($legacy->fresh())['estimatedAmount'])->toBeNull();
-    verifiedOwnerWrite($this, 'POST', "/owner/bookings/{$legacy->id}/review-late-charge", ['amount' => 300, 'responsibility' => 'customer'])->assertUnprocessable()->assertJsonValidationErrors('adjustment_reason');
-    verifiedOwnerWrite($this, 'POST', "/owner/bookings/{$legacy->id}/review-late-charge", ['amount' => 300, 'responsibility' => 'customer', 'adjustment_reason' => 'Reviewed original signed agreement'])->assertOk();
+    verifiedOwnerWrite($this, 'POST', "/api/management/owner/bookings/{$legacy->id}/review-late-charge", ['amount' => 300, 'responsibility' => 'customer'])->assertUnprocessable()->assertJsonValidationErrors('adjustment_reason');
+    verifiedOwnerWrite($this, 'POST', "/api/management/owner/bookings/{$legacy->id}/review-late-charge", ['amount' => 300, 'responsibility' => 'customer', 'adjustment_reason' => 'Reviewed original signed agreement'])->assertOk();
 });
 
 it('requires late review before closing return charges and preserves vehicle restrictions', function () {
@@ -145,11 +145,11 @@ it('requires Owner verification for Staff pricing and denies Customer and Driver
     $booking = lateReturnBooking();
     $staff = User::factory()->create();
     $staff->assignRole('staff');
-    $this->actingAs($staff)->getJson('/staff/late-return-pricing')->assertOk();
-    $this->putJson('/staff/late-return-pricing', ['small_vehicle_hourly_rate' => 250, 'large_vehicle_hourly_rate' => 350])->assertStatus(428);
-    $this->postJson("/staff/bookings/{$booking->id}/receive-vehicle", ['vehicle_received_at' => now()->toISOString()])->assertOk();
-    $this->actingAs($booking->user)->postJson("/staff/bookings/{$booking->id}/review-late-charge", ['amount' => 400, 'responsibility' => 'customer'])->assertForbidden();
-    $this->actingAs(createDriverUser())->postJson("/staff/bookings/{$booking->id}/return-follow-up", ['note' => 'Unauthorized'])->assertForbidden();
+    $this->actingAs($staff)->getJson('/api/management/staff/late-return-pricing')->assertOk();
+    $this->putJson('/api/management/staff/late-return-pricing', ['small_vehicle_hourly_rate' => 250, 'large_vehicle_hourly_rate' => 350])->assertStatus(428);
+    $this->postJson("/api/management/staff/bookings/{$booking->id}/receive-vehicle", ['vehicle_received_at' => now()->toISOString()])->assertOk();
+    $this->actingAs($booking->user)->postJson("/api/management/staff/bookings/{$booking->id}/review-late-charge", ['amount' => 400, 'responsibility' => 'customer'])->assertForbidden();
+    $this->actingAs(createDriverUser())->postJson("/api/management/staff/bookings/{$booking->id}/return-follow-up", ['note' => 'Unauthorized'])->assertForbidden();
 });
 
 it('exposes dynamic pricing and rejects missing or stale acceptance before creating a booking', function () {
@@ -182,17 +182,17 @@ it('shows overdue rentals outside the calendar range and filters the booking att
     $next->rental_end_at = now()->addDays(2);
     $next->save();
     $admin = vehicleManagerUser();
-    $this->actingAs($admin)->getJson('/owner/dashboard?start=2026-11-01&end=2026-11-30')->assertOk()
+    $this->actingAs($admin)->getJson('/api/management/owner/dashboard?start=2026-11-01&end=2026-11-30')->assertOk()
         ->assertJsonPath('data.summary.overdueReturns', 1)->assertJsonPath('data.attentionBookings.0.bookingCode', $booking->booking_code)
         ->assertJsonPath('data.attentionBookings.0.vehicleName', 'Toyota Hiace 2019 · SAMPLE-123')
         ->assertJsonPath('data.attentionBookings.0.upcomingBookings.0.bookingCode', 'BK-NEXT-PICKUP')->assertJsonCount(0, 'data.events');
-    $this->getJson('/owner/bookings?attention=overdue_return')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.attention.key', 'overdue_return');
+    $this->getJson('/api/management/owner/bookings?attention=overdue_return')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.attention.key', 'overdue_return');
 });
 
 it('records follow-up without extending the deadline and keeps staff notes private', function () {
     $booking = lateReturnBooking();
     $originalEnd = $booking->rental_end_at->toISOString();
-    $this->actingAs(vehicleManagerUser())->postJson("/owner/bookings/{$booking->id}/return-follow-up", ['note' => 'Customer contacted by staff', 'expected_return_at' => now()->addHour()->toISOString()])->assertOk();
+    $this->actingAs(vehicleManagerUser())->postJson("/api/management/owner/bookings/{$booking->id}/return-follow-up", ['note' => 'Customer contacted by staff', 'expected_return_at' => now()->addHour()->toISOString()])->assertOk();
     expect($booking->fresh()->rental_end_at->toISOString())->toBe($originalEnd);
     Sanctum::actingAs($booking->user);
     $this->getJson('/api/mobile/bookings/'.$booking->booking_code)->assertOk()->assertJsonMissingPath('data.returnFollowUps')->assertJsonMissingPath('data.upcomingBookings');
@@ -237,8 +237,8 @@ it('requires a reason to cancel a missed start and never charges it as a late re
     $actor = vehicleManagerUser();
     expect(app(BookingAttentionService::class)->state($booking->fresh())['key'])->toBe('not_started');
     expect(app(BookingReturnService::class)->estimate($booking->fresh())['estimatedAmount'])->toBe(0.0);
-    $this->actingAs($actor)->postJson("/owner/bookings/{$booking->id}/cancel", [])->assertUnprocessable()->assertJsonValidationErrors('reason');
-    $this->postJson("/owner/bookings/{$booking->id}/cancel", ['reason' => 'Confirmed no pickup or release occurred'])->assertOk()->assertJsonPath('data.statusKey', 'cancelled');
+    $this->actingAs($actor)->postJson("/api/management/owner/bookings/{$booking->id}/cancel", [])->assertUnprocessable()->assertJsonValidationErrors('reason');
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/cancel", ['reason' => 'Confirmed no pickup or release occurred'])->assertOk()->assertJsonPath('data.statusKey', 'cancelled');
 });
 
 it('keeps a Driver-responsible late charge separate from Customer money and resources', function () {
@@ -266,12 +266,12 @@ it('requires the reviewed late charge before atomically finalizing and returning
     ]);
     app(BookingReturnService::class)->receive($booking, $actor, now()->toISOString());
     incomingForLateReturn($booking);
-    $this->actingAs($actor)->postJson("/owner/bookings/{$booking->id}/finalize-return")
+    $this->actingAs($actor)->postJson("/api/management/owner/bookings/{$booking->id}/finalize-return")
         ->assertUnprocessable()->assertJsonValidationErrors('booking');
     expect($booking->fresh()->return_charges_finalized_at)->toBeNull()
         ->and($booking->fresh()->status)->toBe(BookingStatus::Ongoing);
     app(BookingReturnService::class)->review($booking, $actor, ['amount' => 400, 'responsibility' => 'customer']);
-    $this->postJson("/owner/bookings/{$booking->id}/finalize-return")->assertOk()->assertJsonPath('data.statusKey', 'returned');
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/finalize-return")->assertOk()->assertJsonPath('data.statusKey', 'returned');
     expect($booking->fresh()->return_charges_finalized_at)->not->toBeNull()
         ->and($booking->fresh()->remaining_balance)->toBe('400.00');
 });

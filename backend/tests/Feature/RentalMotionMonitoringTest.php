@@ -235,8 +235,8 @@ it('keeps rental sessions out of the owner-bound research inspector', function (
     $id = $this->postJson($this->url.'/start', $this->input)->assertOk()->json('data.id');
     $admin = User::factory()->create(['is_active' => true]);
     $admin->assignRole('admin');
-    $this->actingAs($admin, 'web')->getJson('/admin/rc-research/drive-monitoring/sessions/'.$id)->assertNotFound();
-    $this->actingAs($admin, 'web')->getJson('/admin/fleet-tracker/'.$this->booking->booking_code.'/motion-monitoring')
+    $this->actingAs($admin, 'web')->getJson('/api/management/admin/rc-research/drive-monitoring/sessions/'.$id)->assertNotFound();
+    $this->actingAs($admin, 'web')->getJson('/api/management/admin/fleet-tracker/'.$this->booking->booking_code.'/motion-monitoring')
         ->assertOk()->assertJsonPath('data.sensor_platform', 'rc')->assertJsonMissingPath('data.runtime_reference');
 });
 
@@ -350,7 +350,7 @@ it('shows trip-scoped driving events to authorized fleet viewers without exposin
             'start_ms' => $start, 'end_ms' => $start + 400, 'last_ms' => $start + 400, 'emitted_ms' => $start + 400,
             'created_at' => $status === 'review_required' ? now()->subMinute() : now(), 'vote' => .9]);
     }
-    $path = '/admin/fleet-tracker/'.$this->booking->booking_code.'/motion-monitoring';
+    $path = '/api/management/admin/fleet-tracker/'.$this->booking->booking_code.'/motion-monitoring';
     $this->actingAs($this->customer, 'web')->getJson($path)->assertForbidden();
     $admin = User::factory()->create(['is_active' => true]);
     $admin->assignRole('admin');
@@ -369,7 +369,7 @@ it('shows trip-scoped driving events to authorized fleet viewers without exposin
 
 it('shows Driving Analysis only for completed rentals with booking and fleet access', function () {
     $id = $this->postJson($this->url.'/start', $this->input)->assertOk()->json('data.id');
-    $path = '/admin/bookings/'.$this->booking->id.'/driving-analysis';
+    $path = '/api/management/admin/bookings/'.$this->booking->id.'/driving-analysis';
     $admin = User::factory()->create(['is_active' => true]);
     $admin->assignRole('admin');
 
@@ -380,7 +380,7 @@ it('shows Driving Analysis only for completed rentals with booking and fleet acc
     $staff = User::factory()->create(['is_active' => true]);
     $staff->assignRole('staff')->syncPermissions(['manage bookings']);
     $staff->roles()->firstOrFail()->revokePermissionTo('view fleet tracker');
-    $this->actingAs($staff, 'web')->getJson(str_replace('/admin/', '/staff/', $path))->assertForbidden();
+    $this->actingAs($staff, 'web')->getJson(str_replace('/api/management/admin/', '/api/management/staff/', $path))->assertForbidden();
 
     $this->actingAs($admin, 'web')->getJson($path)->assertOk()
         ->assertHeader('Cache-Control', 'no-store, private')
@@ -431,14 +431,14 @@ it('uses confirmed events for consistent finalized grades in the list and report
     $id = $this->postJson($this->url.'/start', $this->input)->assertOk()->json('data.id');
     $admin = User::factory()->create(['is_active' => true]);
     $admin->assignRole('admin');
-    $this->actingAs($this->customer, 'web')->getJson('/admin/driving-analysis')->assertForbidden();
-    $this->actingAs($admin, 'web')->getJson('/admin/driving-analysis')->assertOk()->assertJsonCount(0, 'data');
+    $this->actingAs($this->customer, 'web')->getJson('/api/management/admin/driving-analysis')->assertForbidden();
+    $this->actingAs($admin, 'web')->getJson('/api/management/admin/driving-analysis')->assertOk()->assertJsonCount(0, 'data');
     $this->booking->update(['status' => BookingStatus::Completed]);
-    $detail = '/admin/bookings/'.$this->booking->id.'/driving-analysis';
+    $detail = '/api/management/admin/bookings/'.$this->booking->id.'/driving-analysis';
     $key = 'meta.driving_grades.'.$this->booking->id;
     $this->getJson($detail)->assertOk()->assertJsonPath('data.grading.score', null)
         ->assertJsonPath('data.grading.status', 'pending');
-    $this->getJson('/admin/driving-analysis')->assertOk()->assertJsonPath($key.'.score', null);
+    $this->getJson('/api/management/admin/driving-analysis')->assertOk()->assertJsonPath($key.'.score', null);
     DriveMonitoringBatch::create(['session_id' => $id, 'client_batch_id' => (string) Str::uuid(),
         'content_sha256' => str_repeat('b', 64), 'predictions' => []]);
     foreach (['harsh_acceleration', 'harsh_braking', 'harsh_cornering', 'harsh_swerve'] as $target) {
@@ -455,11 +455,11 @@ it('uses confirmed events for consistent finalized grades in the list and report
         ->assertJsonPath('data.grading.breakdown.harsh_braking.deduction', 2)
         ->assertJsonPath('data.grading.breakdown.harsh_swerve.deduction', 3)
         ->assertJsonPath('data.grading.deductions', 10)->json('data.grading');
-    $this->getJson('/admin/driving-analysis?per_page=10')->assertOk()
+    $this->getJson('/api/management/admin/driving-analysis?per_page=10')->assertOk()
         ->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath($key, $report);
     $staff = User::factory()->create(['is_active' => true]);
     $staff->assignRole('staff')->roles()->firstOrFail()->revokePermissionTo('view fleet tracker');
-    $this->actingAs($staff, 'web')->getJson('/staff/driving-analysis')->assertForbidden();
+    $this->actingAs($staff, 'web')->getJson('/api/management/staff/driving-analysis')->assertForbidden();
 });
 
 it('immediately finalizes received events and rejects new batches after completion', function () {

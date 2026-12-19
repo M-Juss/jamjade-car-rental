@@ -70,7 +70,7 @@ it('lists ongoing bookings once including overdue and untracked rentals while ex
     }
     fleetBooking()->delete();
 
-    $this->actingAs(vehicleManagerUser())->getJson('/owner/fleet-tracker')
+    $this->actingAs(vehicleManagerUser())->getJson('/api/management/owner/fleet-tracker')
         ->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('meta.total', 3)
         ->assertJsonPath('meta.total_ongoing', 3)->assertJsonPath('data.0.id', $overdue->id)
         ->assertJsonPath('data.0.tracking.status', 'not_started')
@@ -85,7 +85,7 @@ it('keeps one card per booking with the saved trip status and exposes only the f
         'current_latitude' => 14.0, 'current_longitude' => 121.0, 'current_speed' => 12,
         'battery_percent' => 80,
     ]);
-    $response = $this->actingAs(vehicleManagerUser())->getJson('/owner/fleet-tracker?status=paused')
+    $response = $this->actingAs(vehicleManagerUser())->getJson('/api/management/owner/fleet-tracker?status=paused')
         ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.tracking.status', 'paused')
         ->assertJsonPath('data.0.tracking.tripStatus', 'paused')
         ->assertJsonPath('data.0.customerName', $booking->user->name);
@@ -96,7 +96,7 @@ it('keeps one card per booking with the saved trip status and exposes only the f
         ->and(array_keys($response->json('data.0.tracking')))->toBe(['status', 'tripStatus', 'lastLocationAt', 'location'])
         ->and($response->json('data.0.tracking.location'))->toBeNull()
         ->and($response->headers->get('Cache-Control'))->toContain('no-store');
-    $this->getJson('/owner/fleet-tracker?status=ended')->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson('/api/management/owner/fleet-tracker?status=ended')->assertOk()->assertJsonCount(0, 'data');
 });
 
 it('keeps tracking filters consistent with displayed status including the freshness boundary', function (RentalType $type) {
@@ -119,7 +119,7 @@ it('keeps tracking filters consistent with displayed status including the freshn
 
     $this->actingAs(vehicleManagerUser());
     foreach ($expected as $status => $ids) {
-        $response = $this->getJson('/owner/fleet-tracker?status='.$status)->assertOk()
+        $response = $this->getJson('/api/management/owner/fleet-tracker?status='.$status)->assertOk()
             ->assertJsonPath('meta.total', count($ids))->assertJsonPath('meta.total_ongoing', 8);
         expect(array_column($response->json('data'), 'id'))->toBe($ids);
         foreach ($response->json('data') as $rental) {
@@ -139,26 +139,26 @@ it('searches server side and combines rental type status and bounded pagination 
     fleetBooking();
     $this->actingAs(vehicleManagerUser());
     foreach ([$booking->booking_code, 'Fleet Sample', 'Juan', 'Dela Cruz', 'Fleet Vehicle', 'TST-FLEET'] as $term) {
-        $this->getJson('/owner/fleet-tracker?'.http_build_query(['search' => $term]))->assertOk()
+        $this->getJson('/api/management/owner/fleet-tracker?'.http_build_query(['search' => $term]))->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $booking->id)
             ->assertJsonPath('data.0.customerName', 'Juan Dela Cruz')->assertJsonPath('meta.total_ongoing', 3);
     }
-    $this->getJson('/owner/fleet-tracker?rental_type=self_drive&status=not_started&per_page=1&page=2')
+    $this->getJson('/api/management/owner/fleet-tracker?rental_type=self_drive&status=not_started&per_page=1&page=2')
         ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 2)
         ->assertJsonPath('meta.current_page', 2)->assertJsonPath('meta.last_page', 2)->assertJsonPath('meta.total_ongoing', 3);
-    $this->getJson('/owner/fleet-tracker?rental_type=owners_driver&status=not_started')->assertOk()
+    $this->getJson('/api/management/owner/fleet-tracker?rental_type=owners_driver&status=not_started')->assertOk()
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $assigned->id);
-    $this->getJson('/owner/fleet-tracker?search=missing')->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('meta.total_ongoing', 3);
+    $this->getJson('/api/management/owner/fleet-tracker?search=missing')->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('meta.total_ongoing', 3);
 });
 
 it('allows an authorized staff account and denies staff without the fleet permission', function () {
     $staff = User::factory()->create();
     $staff->assignRole('staff');
-    $this->actingAs($staff)->getJson('/staff/fleet-tracker')->assertOk();
+    $this->actingAs($staff)->getJson('/api/management/staff/fleet-tracker')->assertOk();
     $staffRole = Role::findByName('staff', 'web');
     $staffRole->revokePermissionTo('view fleet tracker');
     $staff->unsetRelation('roles');
-    $this->getJson('/staff/fleet-tracker')->assertForbidden();
+    $this->getJson('/api/management/staff/fleet-tracker')->assertForbidden();
 });
 
 it('searches a zero string and keeps matching non-ongoing bookings outside the result', function () {
@@ -168,25 +168,25 @@ it('searches a zero string and keeps matching non-ongoing bookings outside the r
     $match = fleetBooking([...$attributes, 'booking_code' => 'FLEET-0']);
     fleetBooking([...$attributes, 'booking_code' => 'FLEET-A']);
     fleetBooking([...$attributes, 'booking_code' => 'FLEET-0-PENDING', 'status' => BookingStatus::Pending]);
-    $this->actingAs(vehicleManagerUser())->getJson('/owner/fleet-tracker?search=0')
+    $this->actingAs(vehicleManagerUser())->getJson('/api/management/owner/fleet-tracker?search=0')
         ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $match->id)->assertJsonPath('meta.total_ongoing', 2);
 });
 
 it('rejects guests inactive managers and customer or driver accounts even with a direct fleet permission', function () {
-    $this->getJson('/owner/fleet-tracker')->assertUnauthorized();
+    $this->getJson('/api/management/owner/fleet-tracker')->assertUnauthorized();
     foreach (['customer', 'driver'] as $role) {
         $user = User::factory()->create();
         $user->assignRole($role);
         $user->givePermissionTo('view fleet tracker');
-        $this->actingAs($user)->getJson('/owner/fleet-tracker')->assertForbidden();
+        $this->actingAs($user)->getJson('/api/management/owner/fleet-tracker')->assertForbidden();
     }
     $inactive = vehicleManagerUser();
     $inactive->update(['is_active' => false]);
-    $this->actingAs($inactive)->getJson('/owner/fleet-tracker')->assertForbidden();
+    $this->actingAs($inactive)->getJson('/api/management/owner/fleet-tracker')->assertForbidden();
 });
 
 it('rejects invalid filters and pagination', function (array $query, string $field) {
-    $this->actingAs(vehicleManagerUser())->getJson('/owner/fleet-tracker?'.http_build_query($query))
+    $this->actingAs(vehicleManagerUser())->getJson('/api/management/owner/fleet-tracker?'.http_build_query($query))
         ->assertUnprocessable()->assertJsonValidationErrors($field);
 })->with([
     [['search' => str_repeat('a', 161)], 'search'],
@@ -208,7 +208,7 @@ it('returns only the consented latest location with its expiry including paused 
         'latest_location' => ['latitude' => 14.0, 'longitude' => 121.0, 'accuracy' => 5],
         'current_latitude' => 10, 'current_longitude' => 100,
     ]);
-    $this->actingAs(vehicleManagerUser())->getJson('/owner/fleet-tracker')->assertOk()
+    $this->actingAs(vehicleManagerUser())->getJson('/api/management/owner/fleet-tracker')->assertOk()
         ->assertJsonPath('data.0.tracking.location.latitude', 14)
         ->assertJsonPath('data.0.tracking.location.longitude', 121)
         ->assertJsonPath('data.0.tracking.location.accuracy', 5)
@@ -234,7 +234,7 @@ it('withholds map locations outside the latest-only release consent and retentio
     if ($scenario === 'corrupt') {
         DB::table('telematics_trips')->where('id', $trip->id)->update(['latest_location' => 'invalid ciphertext']);
     }
-    $this->actingAs(vehicleManagerUser())->getJson('/owner/fleet-tracker')->assertOk()
+    $this->actingAs(vehicleManagerUser())->getJson('/api/management/owner/fleet-tracker')->assertOk()
         ->assertJsonPath('data.0.tracking.location', null);
 })->with(['unreleased', 'ended', 'expired', 'no_consent', 'legacy', 'missing', 'received', 'corrupt'])
     ->with([RentalType::SelfDrive, RentalType::OwnersDriver]);
@@ -271,7 +271,7 @@ it('groups practical tracking filters without mixing lifecycle states', function
     $this->actingAs(vehicleManagerUser());
     foreach (['updating' => [$updating->id], 'no_updates' => [$stale->id], 'paused' => [$paused->id],
         'not_tracking' => [$waiting->id, $awaiting->id, $stale->id, $ended->id, $unavailable->id]] as $state => $ids) {
-        $response = $this->getJson('/owner/fleet-tracker?tracking_state='.$state)->assertOk()
+        $response = $this->getJson('/api/management/owner/fleet-tracker?tracking_state='.$state)->assertOk()
             ->assertJsonPath('meta.total', count($ids))->assertJsonPath('meta.total_ongoing', 7);
         expect(array_column($response->json('data'), 'id'))->toBe($ids);
     }
@@ -287,12 +287,12 @@ it('provides complete vehicle identity and the recorded operator contact without
     fleetTrip($booking);
     $booking->update(['assigned_driver_id' => $replacement->id]);
     $driver->delete();
-    $response = $this->actingAs(vehicleManagerUser())->getJson('/owner/fleet-tracker')->assertOk()
+    $response = $this->actingAs(vehicleManagerUser())->getJson('/api/management/owner/fleet-tracker')->assertOk()
         ->assertJsonPath('data.0.vehicle.brand', 'Toyota')->assertJsonPath('data.0.vehicle.name', 'Hiace')
         ->assertJsonPath('data.0.vehicle.model', '2024')->assertJsonPath('data.0.operator.id', $driver->id)
         ->assertJsonPath('data.0.operator.phoneNumber', '09170000002')
         ->assertJsonPath('data.0.operator.email', $driver->email)->assertJsonMissingPath('data.0.operator.password');
-    $this->getJson('/owner/fleet-tracker?search=Recorded%20driver')->assertOk()->assertJsonPath('meta.total', 1);
+    $this->getJson('/api/management/owner/fleet-tracker?search=Recorded%20driver')->assertOk()->assertJsonPath('meta.total', 1);
     $response->assertHeader('Cache-Control', 'no-store, private');
 });
 
@@ -301,9 +301,9 @@ it('uses the renter contact for self drive and the assigned driver before a trip
     $self = fleetBooking(['user_id' => $renter->id]);
     $driver = createDriverUser(['phone_number' => '09170000002']);
     $assigned = fleetBooking(['rental_type' => RentalType::OwnersDriver, 'assigned_driver_id' => $driver->id]);
-    $this->actingAs(vehicleManagerUser())->getJson('/owner/fleet-tracker?rental_type=self_drive')->assertOk()
+    $this->actingAs(vehicleManagerUser())->getJson('/api/management/owner/fleet-tracker?rental_type=self_drive')->assertOk()
         ->assertJsonPath('data.0.id', $self->id)->assertJsonPath('data.0.operator.phoneNumber', '09170000001');
-    $this->getJson('/owner/fleet-tracker?rental_type=owners_driver')->assertOk()
+    $this->getJson('/api/management/owner/fleet-tracker?rental_type=owners_driver')->assertOk()
         ->assertJsonPath('data.0.id', $assigned->id)->assertJsonPath('data.0.operator.id', $driver->id)
         ->assertJsonPath('data.0.operator.phoneNumber', '09170000002');
 });
@@ -329,14 +329,14 @@ it('returns three independent live rentals and keeps their maneuver logs trip sc
     $notifications->createForUser($viewer, 'trip', 'Fleet update', 'Fleet update', ['booking_id' => $booking->id]);
     $notifications->createForUser($viewer, 'trip', 'Read update', 'Read update', ['booking_id' => $booking->id])->update(['read_at' => now()]);
 
-    $response = $this->actingAs($viewer)->getJson('/owner/fleet-tracker?tracking_state=updating')->assertOk()
+    $response = $this->actingAs($viewer)->getJson('/api/management/owner/fleet-tracker?tracking_state=updating')->assertOk()
         ->assertJsonCount(3, 'data')->assertJsonPath('meta.total_ongoing', 3);
     $counts = collect($response->json('data'))->pluck('activityCounts', 'id');
     expect($counts[$booking->id])->toBe(['driving' => 1, 'trip' => 0, 'unreadNotifications' => 1])
         ->and($counts[$bookings[1][0]->id])->toBe(['driving' => 1, 'trip' => 0, 'unreadNotifications' => 0]);
     expect(collect($response->json('data'))->pluck('tracking.location.latitude')->unique())->toHaveCount(3);
     foreach ($bookings as [$booking, $target]) {
-        $this->getJson('/owner/fleet-tracker/'.$booking->booking_code.'/motion-monitoring')->assertOk()
+        $this->getJson('/api/management/owner/fleet-tracker/'.$booking->booking_code.'/motion-monitoring')->assertOk()
             ->assertJsonCount(1, 'data.events')->assertJsonPath('data.events.0.target', $target)
             ->assertJsonPath('data.event_summary.detected', 1)->assertJsonPath('data.operator.id', $booking->user_id);
     }
@@ -345,7 +345,7 @@ it('returns three independent live rentals and keeps their maneuver logs trip sc
 it('returns only the booking customer emergency contact details', function () {
     $booking = fleetBooking();
     $booking->user->emergencyContacts()->updateOrCreate([], ['name' => 'Emergency person', 'relationship' => 'Sibling', 'phone_number' => '09170000000']);
-    $this->actingAs(vehicleManagerUser())->getJson('/owner/fleet-tracker')->assertOk()
+    $this->actingAs(vehicleManagerUser())->getJson('/api/management/owner/fleet-tracker')->assertOk()
         ->assertJsonPath('data.0.emergencyContacts', [['name' => 'Emergency person', 'relationship' => 'Sibling', 'phoneNumber' => '09170000000']]);
 });
 
@@ -355,7 +355,7 @@ it('shows the operator and emergency contact details to technical Admins', funct
     $booking->user->emergencyContacts()->updateOrCreate([], ['name' => 'Emergency person', 'relationship' => 'Sibling', 'phone_number' => '09170000000']);
     $admin = User::factory()->create(['is_active' => true]);
     $admin->assignRole('admin');
-    $this->actingAs($admin)->getJson('/admin/fleet-tracker')->assertOk()
+    $this->actingAs($admin)->getJson('/api/management/admin/fleet-tracker')->assertOk()
         ->assertJsonPath('data.0.operator.email', $booking->user->email)
         ->assertJsonPath('data.0.operator.phoneNumber', '09170000011')
         ->assertJsonPath('data.0.emergencyContacts', [['name' => 'Emergency person', 'relationship' => 'Sibling', 'phoneNumber' => '09170000000']]);

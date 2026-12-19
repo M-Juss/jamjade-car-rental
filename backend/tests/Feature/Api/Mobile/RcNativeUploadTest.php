@@ -153,7 +153,7 @@ it('keeps owner and authentication boundaries on upload and inspection', functio
     $this->app['auth']->forgetGuards();
     $this->withToken($other->createToken('research', ['rc-research'], now()->addHour())->plainTextToken)
         ->postJson("/api/mobile/rc-research/native-recordings/$id/finalize")->assertNotFound();
-    $this->withHeader('Authorization', '')->actingAs($other, 'web')->getJson("/admin/rc-research/native-recordings/$id")->assertOk();
+    $this->withHeader('Authorization', '')->actingAs($other, 'web')->getJson("/api/management/admin/rc-research/native-recordings/$id")->assertOk();
     $this->withHeader('Authorization', '')->actingAs($this->admin, 'web')
         ->postJson('/api/mobile/rc-research/native-recordings', ['manifest_json' => $this->manifestJson])->assertForbidden();
 });
@@ -166,12 +166,12 @@ it('reads bounded original windows preserving nanoseconds and radian units, and 
     }
     $this->postJson("/api/mobile/rc-research/native-recordings/$id/finalize")->assertOk();
     $this->withHeader('Authorization', '')->actingAs($this->admin, 'web');
-    $this->getJson('/admin/rc-research/native-recordings')->assertOk()->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.manifest');
-    $this->getJson("/admin/rc-research/native-recordings/$id")->assertOk()->assertJsonPath('data.manifest.channels.gyroscope.unit', 'rad/s');
-    $url = "/admin/rc-research/native-recordings/$id/window?channel=gyroscope&start_ms=20&end_ms=40";
+    $this->getJson('/api/management/admin/rc-research/native-recordings')->assertOk()->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.manifest');
+    $this->getJson("/api/management/admin/rc-research/native-recordings/$id")->assertOk()->assertJsonPath('data.manifest.channels.gyroscope.unit', 'rad/s');
+    $url = "/api/management/admin/rc-research/native-recordings/$id/window?channel=gyroscope&start_ms=20&end_ms=40";
     $this->getJson($url)->assertOk()->assertJsonCount(2, 'data.events')
         ->assertJsonPath('data.events.0.sensor_timestamp_ns', '9007199274741001')->assertJsonPath('data.events.0.elapsed_ms', 20);
-    $this->getJson("/admin/rc-research/native-recordings/$id/window?channel=gyroscope&start_ms=0&end_ms=30001")->assertUnprocessable();
+    $this->getJson("/api/management/admin/rc-research/native-recordings/$id/window?channel=gyroscope&start_ms=0&end_ms=30001")->assertUnprocessable();
     $chunk = RcNativeRecording::find($id)->chunks()->where('channel', 'gyroscope')->first();
     Storage::disk('local')->put($chunk->payload_path, Crypt::encryptString('changed'));
     $this->getJson($url)->assertStatus(503)->assertJsonMissingPath('data.events');

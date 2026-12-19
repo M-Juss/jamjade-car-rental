@@ -53,7 +53,7 @@ it('confirms each initial cash choice only after authorized receipt', function (
         ->assertJsonPath('data.cashPayments.0.status', 'pending');
     $staff = User::factory()->create();
     $staff->assignRole('staff');
-    $this->actingAs($staff)->postJson('/staff/cash/payments/'.$payment->id.'/receive', ['amount' => $payment->amount, 'notes' => 'Collected at garage.'])->assertOk();
+    $this->actingAs($staff)->postJson('/api/management/staff/cash/payments/'.$payment->id.'/receive', ['amount' => $payment->amount, 'notes' => 'Collected at garage.'])->assertOk();
     $booking->refresh();
     $payment->refresh();
     expect($booking->status)->toBe(BookingStatus::Confirmed)->and($booking->payment_status)->toBe($option === 'down_payment' ? PaymentStatus::Partial : PaymentStatus::Paid)
@@ -62,18 +62,18 @@ it('confirms each initial cash choice only after authorized receipt', function (
     if ($option === 'down_payment') {
         expect($booking->balance_due_at->equalTo(BookingAgreement::balanceDeadline($booking->rental_start_at)))->toBeTrue();
     }
-    $this->actingAs($staff)->postJson('/staff/cash/payments/'.$payment->id.'/receive', ['amount' => $payment->amount])->assertOk();
+    $this->actingAs($staff)->postJson('/api/management/staff/cash/payments/'.$payment->id.'/receive', ['amount' => $payment->amount])->assertOk();
     expect($booking->payments()->where('status', 'completed')->count())->toBe(1)->and(BookingPaymentDocument::count())->toBe(1);
 })->with(['down_payment', 'full_payment']);
 
 it('requires exact amounts and refuses customer and technical Admin receipt', function () {
     $customer = customerUser();
     $payment = app(CashPaymentService::class)->createBooking($customer, cashBookingPayload());
-    $this->actingAs($customer)->postJson('/owner/cash/payments/'.$payment->id.'/receive', ['amount' => $payment->amount])->assertForbidden();
+    $this->actingAs($customer)->postJson('/api/management/owner/cash/payments/'.$payment->id.'/receive', ['amount' => $payment->amount])->assertForbidden();
     $admin = User::factory()->create();
     $admin->assignRole('admin');
-    $this->actingAs($admin)->postJson('/owner/cash/payments/'.$payment->id.'/receive', ['amount' => $payment->amount])->assertForbidden();
-    $this->actingAs(vehicleManagerUser())->postJson('/owner/cash/payments/'.$payment->id.'/receive', ['amount' => 1])->assertUnprocessable()->assertJsonValidationErrors('amount');
+    $this->actingAs($admin)->postJson('/api/management/owner/cash/payments/'.$payment->id.'/receive', ['amount' => $payment->amount])->assertForbidden();
+    $this->actingAs(vehicleManagerUser())->postJson('/api/management/owner/cash/payments/'.$payment->id.'/receive', ['amount' => 1])->assertUnprocessable()->assertJsonValidationErrors('amount');
     expect($payment->fresh()->status)->toBe('pending');
 });
 
@@ -105,7 +105,7 @@ it('allows withdrawing pending cash before switching method and protects ownersh
     Sanctum::actingAs($customer);
     $this->postJson('/api/mobile/cash/payments/'.$payment->id.'/cancel')->assertOk();
     expect(app(BookingService::class)->canReviseUnpaidBooking($booking->fresh()->load('payments')))->toBeTrue();
-    $this->actingAs(vehicleManagerUser())->postJson('/owner/cash/payments/'.$payment->id.'/receive', ['amount' => $payment->amount])->assertUnprocessable();
+    $this->actingAs(vehicleManagerUser())->postJson('/api/management/owner/cash/payments/'.$payment->id.'/receive', ['amount' => $payment->amount])->assertUnprocessable();
 });
 
 it('does not extend the balance deadline while cash awaits receipt', function () {
@@ -234,7 +234,7 @@ it('supports PayPal then cash and cash then PayPal with one confirmed booking', 
 
 it('requires receipt instead of ordinary confirmation for pending cash', function () {
     $cash = app(CashPaymentService::class)->createBooking(customerUser(), cashBookingPayload());
-    $this->actingAs(vehicleManagerUser())->postJson('/owner/bookings/'.$cash->booking_id.'/confirm')->assertUnprocessable()->assertJsonValidationErrors('payment');
+    $this->actingAs(vehicleManagerUser())->postJson('/api/management/owner/bookings/'.$cash->booking_id.'/confirm')->assertUnprocessable()->assertJsonValidationErrors('payment');
     expect($cash->booking->fresh()->status)->toBe(BookingStatus::Pending);
 });
 

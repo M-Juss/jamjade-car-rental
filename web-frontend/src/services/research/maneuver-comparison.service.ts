@@ -32,7 +32,7 @@ export type ManeuverComparison = { recordings: ComparisonRecording[]; events: Re
 export type PreparedSample = [seconds: number, accelerationForward: number, accelerationRight: number, accelerationUp: number,
   rotationForward: number, rotationRight: number, rotationUp: number];
 
-const path = "/admin/rc-research/model-explorer/maneuvers";
+const path = "/api/management/admin/rc-research/model-explorer/maneuvers";
 
 export function getManeuverComparison(signal: AbortSignal) {
   return apiGet<ManeuverComparison>(path, { signal, cache: "no-store" });

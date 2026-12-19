@@ -49,7 +49,7 @@ it('binds an experimental candidate only to its intended vehicle and protects th
         ->and($service->modelHash(new Booking(['vehicle_id' => $other->id]), false))->toBe(RcDemoInferenceService::MODEL_SHA256);
     expect(fn () => $service->modelHash($booking, false))->toThrow(HttpException::class);
     expect(fn () => $service->assign($this->admin, $other, $model))->toThrow(HttpException::class);
-    $this->actingAs($this->admin, 'web')->postJson('/admin/rc-research/model-versions/activate', ['version_id' => $model->id, 'base_revision' => 0, 'reviewed' => true])->assertUnprocessable();
+    $this->actingAs($this->admin, 'web')->postJson('/api/management/admin/rc-research/model-versions/activate', ['version_id' => $model->id, 'base_revision' => 0, 'reviewed' => true])->assertUnprocessable();
     expect(app(RcModelRegistry::class)->state()['version_id'])->toBeNull();
     $service->assign($this->admin, $vehicle, null);
     expect($service->modelHash($booking, true))->toBe(RcDemoInferenceService::MODEL_SHA256);
@@ -114,13 +114,13 @@ beforeEach(function () {
 });
 it('keeps baseline as default and exposes no selection or artifact paths', function () {
     modelVersionFixture($this->admin);
-    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-versions')->assertOk()->assertJsonPath('data.active.model_sha256', RcDemoInferenceService::MODEL_SHA256)
+    $this->actingAs($this->admin, 'web')->getJson('/api/management/admin/rc-research/model-versions')->assertOk()->assertJsonPath('data.active.model_sha256', RcDemoInferenceService::MODEL_SHA256)
         ->assertJsonMissingPath('data.versions.0.selection')->assertJsonMissingPath('data.versions.0.artifact_path');
 });
 it('activates verified owned versions with revision checks and restores baseline', function () {
     $model = modelVersionFixture($this->admin);
     $this->actingAs($this->admin, 'web');
-    $url = '/admin/rc-research/model-versions/activate';
+    $url = '/api/management/admin/rc-research/model-versions/activate';
     $this->postJson($url, ['version_id' => $model->id, 'base_revision' => 0, 'reviewed' => true])->assertOk()->assertJsonPath('data.model_sha256', $model->model_sha256);
     $this->postJson($url, ['version_id' => $model->id, 'base_revision' => 0, 'reviewed' => true])->assertConflict();
     expect(app(RcRuntimeForestService::class)->predict(['version' => 'rc-demo-inference-v1', 'windows' => [['id' => 'synthetic', 'features' => array_fill(0, 35, 0)]]], $model->model_sha256)['model_sha256'])->toBe($model->model_sha256);
@@ -133,7 +133,7 @@ it('cannot activate another account model, unfinished models, or corrupt files',
     $foreign = modelVersionFixture($other);
     $queued = modelVersionFixture($this->admin, 'queued');
     $this->actingAs($this->admin, 'web');
-    $url = '/admin/rc-research/model-versions/activate';
+    $url = '/api/management/admin/rc-research/model-versions/activate';
     foreach ([$foreign, $queued] as $m) {
         $this->postJson($url, ['version_id' => $m->id, 'base_revision' => 0, 'reviewed' => true])->assertNotFound();
     }
@@ -145,11 +145,11 @@ it('cannot activate another account model, unfinished models, or corrupt files',
 it('keeps versions account bound and restricts model writes to technical Admin', function (string $role) {
     $user = User::factory()->create(['is_active' => true]);
     $user->assignRole($role);
-    $this->actingAs($user, 'web')->getJson('/admin/rc-research/model-versions')->assertForbidden();
-    $this->postJson('/admin/rc-research/model-versions', ['name' => 'Candidate', 'recording_ids' => [], 'approved' => true])->assertForbidden();
+    $this->actingAs($user, 'web')->getJson('/api/management/admin/rc-research/model-versions')->assertForbidden();
+    $this->postJson('/api/management/admin/rc-research/model-versions', ['name' => 'Candidate', 'recording_ids' => [], 'approved' => true])->assertForbidden();
 })->with(['owner', 'staff', 'customer', 'driver']);
 it('requires training confirmation and reviewed source ids before queueing', function () {
-    $this->actingAs($this->admin, 'web')->postJson('/admin/rc-research/model-versions', ['name' => 'Candidate', 'recording_ids' => [], 'approved' => false])
+    $this->actingAs($this->admin, 'web')->postJson('/api/management/admin/rc-research/model-versions', ['name' => 'Candidate', 'recording_ids' => [], 'approved' => false])
         ->assertUnprocessable()->assertJsonValidationErrors(['recording_ids', 'approved']);
     $this->assertDatabaseCount('rc_model_versions', 0);
 });
@@ -308,10 +308,10 @@ it('removes only an owned augmentation experiment while preserving RC models and
         ->and(app(RcModelRegistry::class)->artifact($experiment->model_sha256)['model_sha256'])->toBe($experiment->model_sha256)
         ->and(Storage::disk('local')->allFiles('rc-models'))->toBe($files)
         ->and($service->modelHash(new Booking(['vehicle_id' => $vehicle->id]), true))->toBe(RcDemoInferenceService::MODEL_SHA256);
-    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-versions')
+    $this->actingAs($this->admin, 'web')->getJson('/api/management/admin/rc-research/model-versions')
         ->assertOk()->assertJsonCount(1, 'data.versions')->assertJsonPath('data.versions.0.id', $original->id);
     expect(fn () => $service->assign($this->admin, $vehicle, $experiment))->toThrow(ModelNotFoundException::class);
-    $this->postJson('/admin/rc-research/model-versions/activate', ['version_id' => $experiment->id, 'base_revision' => 0, 'reviewed' => true])->assertNotFound();
+    $this->postJson('/api/management/admin/rc-research/model-versions/activate', ['version_id' => $experiment->id, 'base_revision' => 0, 'reviewed' => true])->assertNotFound();
     $service->removeExperiment($this->admin, $vehicle, $experiment->id);
     expect(app(RcModelRegistry::class)->state())->toBe($before);
 });
@@ -373,7 +373,7 @@ it('lists the original baseline metadata while excluding experimental, removed a
     $removed->delete();
     modelVersionFixture(User::factory()->create());
 
-    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-versions')->assertOk()
+    $this->actingAs($this->admin, 'web')->getJson('/api/management/admin/rc-research/model-versions')->assertOk()
         ->assertJsonPath('data.active.version_id', null)
         ->assertJsonPath('data.baseline.id', 'baseline')
         ->assertJsonPath('data.baseline.model_sha256', RcDemoInferenceService::MODEL_SHA256)
@@ -388,6 +388,6 @@ it('counts only frozen development metadata for the baseline row without loading
             ->andReturn([['partition' => 'development'], ['partition' => 'development'], ['partition' => 'final_evaluation']]);
         $mock->shouldNotReceive('streamFrozenDevelopment');
     });
-    $this->actingAs($this->admin, 'web')->getJson('/admin/rc-research/model-versions')->assertOk()
+    $this->actingAs($this->admin, 'web')->getJson('/api/management/admin/rc-research/model-versions')->assertOk()
         ->assertJsonPath('data.baseline.recording_count', 2)->assertJsonCount(0, 'data.versions');
 });

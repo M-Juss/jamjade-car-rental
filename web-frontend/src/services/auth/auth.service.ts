@@ -28,7 +28,7 @@ export function getDashboardPathForUser(user: AuthenticatedUser) {
 
 export async function login(payload: LoginPayload) {
   setManagementApiUser(null);
-  const response = await apiPost<AuthResponse>("/management/auth/login", payload);
+  const response = await apiPost<AuthResponse>("/api/management/auth/login", payload);
 
   setManagementApiUser(response.data.user);
   return response.data;
@@ -36,7 +36,7 @@ export async function login(payload: LoginPayload) {
 
 export async function getAuthenticatedUser() {
   try {
-    const response = await apiGet<AuthResponse>("/management/auth/me");
+    const response = await apiGet<AuthResponse>("/api/management/auth/me");
     setManagementApiUser(response.data.user);
     return response.data;
   } catch (error) {
@@ -47,7 +47,7 @@ export async function getAuthenticatedUser() {
 
 export async function logout() {
   try {
-    await apiPost<null>("/management/auth/logout");
+    await apiPost<null>("/api/management/auth/logout");
   } finally {
     setManagementApiUser(null);
   }

@@ -6,14 +6,14 @@ import type { ProcessingDetail, ProcessingRun, ReferenceRunOption } from "./proc
 
 const path = (recordingId: string) => {
   z.string().uuid().parse(recordingId);
-  return `/admin/rc-research/native-recordings/${encodeURIComponent(recordingId)}/processing-runs`;
+  return `/api/management/admin/rc-research/native-recordings/${encodeURIComponent(recordingId)}/processing-runs`;
 };
 export async function saveProcessingRun(recordingId: string, values: ProcessingRequestValues) {
   return (await apiPost<ProcessingDetail>(path(recordingId), processingRequestSchema.parse(values))).data;
 }
 export async function getReferenceRuns(recordingId: string, page: number, signal?: AbortSignal) {
   z.string().uuid().parse(recordingId); z.number().int().min(1).parse(page);
-  const response = await apiGet<ReferenceRunOption[]>(`/admin/rc-research/native-recordings/${encodeURIComponent(recordingId)}/reference-runs?page=${page}&per_page=${TABLE_PAGE_SIZE}`, { signal, cache: "no-store" });
+  const response = await apiGet<ReferenceRunOption[]>(`/api/management/admin/rc-research/native-recordings/${encodeURIComponent(recordingId)}/reference-runs?page=${page}&per_page=${TABLE_PAGE_SIZE}`, { signal, cache: "no-store" });
   return { references: response.data, page: Number(response.meta?.current_page ?? 1), lastPage: Number(response.meta?.last_page ?? 1), total: Number(response.meta?.total ?? 0) };
 }
 export async function getProcessingRuns(recordingId: string, page: number, signal?: AbortSignal) {

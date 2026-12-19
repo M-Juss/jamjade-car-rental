@@ -83,7 +83,7 @@ This list is a discovery map, not permission to copy blindly. The closest equiva
 Management portals and backend service prefixes are `/owner`, `/admin`, and
 `/staff`, selected from the authenticated effective role. Reuse
 `src/services/management/portal.ts` for shared domain API paths and
-`/management/auth/{login,me,logout}` for web session authentication. Technical
+`/api/management/auth/{login,me,logout}` for web session authentication. Technical
 research remains under `/admin/rc-research`. Do not restore Owner business pages
 or APIs under `/admin`; see the active route contract in `../docs/user-roles-and-access.md`.
 

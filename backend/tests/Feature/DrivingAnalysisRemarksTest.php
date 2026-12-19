@@ -42,18 +42,18 @@ it('filters rental remarks before pagination with matching summaries and immutab
         $bookings[$score ?? 'null'] = remarkedRental($operator, $score);
     }
     foreach (['great', 'good', 'average', 'poor'] as $remark) {
-        $data = $this->getJson('/admin/driving-analysis?per_page=1&remarks='.$remark)->assertOk()->assertJsonPath('meta.total', 2)->assertJsonCount(1, 'data')->json();
+        $data = $this->getJson('/api/management/admin/driving-analysis?per_page=1&remarks='.$remark)->assertOk()->assertJsonPath('meta.total', 2)->assertJsonCount(1, 'data')->json();
         foreach ($data['meta']['driving_grades'] as $grade) {
             expect($grade['remarks'])->toBe($remark)->and($grade['remark_bands'])->toHaveCount(4);
         }
-        $this->getJson('/admin/driving-analysis?per_page=1&page=2&remarks='.$remark)->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/management/admin/driving-analysis?per_page=1&page=2&remarks='.$remark)->assertOk()->assertJsonCount(1, 'data');
     }
     $booking = $bookings[89];
-    $this->getJson('/admin/bookings/'.$booking->id.'/driving-analysis')->assertOk()->assertJsonPath('data.grading.remarks', 'good')->assertJsonPath('data.grading.display_score', 89)->assertJsonCount(4, 'data.grading.remark_bands');
+    $this->getJson('/api/management/admin/bookings/'.$booking->id.'/driving-analysis')->assertOk()->assertJsonPath('data.grading.remarks', 'good')->assertJsonPath('data.grading.display_score', 89)->assertJsonCount(4, 'data.grading.remark_bands');
     expect(RentalDrivingReport::where('booking_id', $booking->id)->sole()->snapshot['grading'])->not->toHaveKey('remarks');
-    $this->getJson('/admin/driving-analysis?remarks=good&vehicle_id='.$booking->vehicle_id.'&search='.$booking->booking_code)->assertOk()->assertJsonPath('meta.total', 1);
-    $this->getJson('/admin/driving-analysis?remarks=great&search=no-match')->assertOk()->assertJsonPath('meta.total', 0);
-    $this->getJson('/admin/driving-analysis?remarks=great')->assertOk()->assertJsonPath('meta.summary.average_score', 95)->assertJsonPath('meta.summary.remarks', 'great');
+    $this->getJson('/api/management/admin/driving-analysis?remarks=good&vehicle_id='.$booking->vehicle_id.'&search='.$booking->booking_code)->assertOk()->assertJsonPath('meta.total', 1);
+    $this->getJson('/api/management/admin/driving-analysis?remarks=great&search=no-match')->assertOk()->assertJsonPath('meta.total', 0);
+    $this->getJson('/api/management/admin/driving-analysis?remarks=great')->assertOk()->assertJsonPath('meta.summary.average_score', 95)->assertJsonPath('meta.summary.remarks', 'great');
 });
 
 it('filters operator averages after aggregation while keeping all group rentals and ungraded counts', function () {
@@ -62,14 +62,14 @@ it('filters operator averages after aggregation while keeping all group rentals 
     $high = remarkedRental($operator, 100);
     remarkedRental($operator, null);
     remarkedRental(customerUser(['name' => 'Poor Operator']), 59);
-    $this->getJson('/admin/driving-analysis/operators?remarks=good')->assertOk()->assertJsonPath('meta.total', 1)
+    $this->getJson('/api/management/admin/driving-analysis/operators?remarks=good')->assertOk()->assertJsonPath('meta.total', 1)
         ->assertJsonPath('data.0.id', $operator->id)->assertJsonPath('data.0.average_score', 80)->assertJsonPath('data.0.remarks', 'good')
         ->assertJsonPath('data.0.completed_rentals', 3)->assertJsonPath('data.0.monitored_rentals', 2)
         ->assertJsonPath('meta.summary.completed_rentals', 3)->assertJsonPath('meta.summary.average_score', 80)->assertJsonPath('meta.summary.remarks', 'good');
-    $this->getJson('/admin/driving-analysis?operator_id='.$operator->id)->assertOk()->assertJsonPath('meta.total', 3);
-    $this->getJson('/admin/driving-analysis/operators?remarks=good&search=Poor')->assertOk()->assertJsonPath('meta.total', 0);
-    $this->getJson('/admin/driving-analysis/operators?remarks=average&vehicle_id='.$low->vehicle_id)->assertOk()->assertJsonPath('data.0.average_score', 60);
-    $this->getJson('/admin/driving-analysis/operators?remarks=great&vehicle_id='.$high->vehicle_id)->assertOk()->assertJsonPath('data.0.average_score', 100);
+    $this->getJson('/api/management/admin/driving-analysis?operator_id='.$operator->id)->assertOk()->assertJsonPath('meta.total', 3);
+    $this->getJson('/api/management/admin/driving-analysis/operators?remarks=good&search=Poor')->assertOk()->assertJsonPath('meta.total', 0);
+    $this->getJson('/api/management/admin/driving-analysis/operators?remarks=average&vehicle_id='.$low->vehicle_id)->assertOk()->assertJsonPath('data.0.average_score', 60);
+    $this->getJson('/api/management/admin/driving-analysis/operators?remarks=great&vehicle_id='.$high->vehicle_id)->assertOk()->assertJsonPath('data.0.average_score', 100);
 });
 
 it('matches decimal average boundaries and paginates matching operators', function () {
@@ -78,13 +78,13 @@ it('matches decimal average boundaries and paginates matching operators', functi
         foreach (range(1, 20) as $index) {
             remarkedRental($operator, $index === 1 ? $below : $at);
         }
-        $this->getJson('/admin/driving-analysis/operators?remarks='.$remark.'&search=Boundary%20'.$at)->assertOk()
+        $this->getJson('/api/management/admin/driving-analysis/operators?remarks='.$remark.'&search=Boundary%20'.$at)->assertOk()
             ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.average_score', $at)->assertJsonPath('data.0.remarks', $remark);
     }
     foreach (range(1, 11) as $index) {
         remarkedRental(customerUser(['name' => 'Page Operator '.$index]), 90);
     }
-    $this->getJson('/admin/driving-analysis/operators?remarks=great&search=Page%20Operator&per_page=10&page=2')->assertOk()->assertJsonPath('meta.total', 11)->assertJsonCount(1, 'data')->assertJsonPath('meta.last_page', 2);
+    $this->getJson('/api/management/admin/driving-analysis/operators?remarks=great&search=Page%20Operator&per_page=10&page=2')->assertOk()->assertJsonPath('meta.total', 11)->assertJsonCount(1, 'data')->assertJsonPath('meta.last_page', 2);
 });
 
 it('preserves operator types and excludes ungraded unfinished deleted and pending rentals from remark filters', function () {
@@ -98,12 +98,12 @@ it('preserves operator types and excludes ungraded unfinished deleted and pendin
     RentalDrivingReport::where('booking_id', $pending->id)->delete();
     $trip = $pending->telematicsTrips()->first();
     DriveMonitoringSession::create(['user_id' => $trip->operator_user_id, 'telematics_trip_id' => $trip->id, 'client_session_id' => (string) Str::uuid(), 'status' => 'stopped', 'model_sha256' => str_repeat('a', 64), 'consented_at' => now()]);
-    $grades = $this->getJson('/admin/driving-analysis')->assertOk()->json('meta.driving_grades');
+    $grades = $this->getJson('/api/management/admin/driving-analysis')->assertOk()->json('meta.driving_grades');
     expect($grades[(string) $pending->id]['status'])->toBe('pending')->and($grades[(string) $pending->id]['remarks'])->toBeNull();
-    $this->getJson('/admin/driving-analysis/operators?remarks=poor&operator_type=driver')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.operator_type', 'driver');
-    $this->getJson('/admin/driving-analysis/operators?remarks=great&operator_type=customer')->assertOk()->assertJsonPath('meta.total', 1);
+    $this->getJson('/api/management/admin/driving-analysis/operators?remarks=poor&operator_type=driver')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.operator_type', 'driver');
+    $this->getJson('/api/management/admin/driving-analysis/operators?remarks=great&operator_type=customer')->assertOk()->assertJsonPath('meta.total', 1);
     foreach (['bad', 'all', '90', ['great']] as $invalid) {
-        $this->getJson('/admin/driving-analysis?'.http_build_query(['remarks' => $invalid]))->assertUnprocessable()->assertJsonValidationErrors('remarks');
+        $this->getJson('/api/management/admin/driving-analysis?'.http_build_query(['remarks' => $invalid]))->assertUnprocessable()->assertJsonValidationErrors('remarks');
     }
-    $this->actingAs(customerUser())->getJson('/admin/driving-analysis?remarks=great')->assertForbidden();
+    $this->actingAs(customerUser())->getJson('/api/management/admin/driving-analysis?remarks=great')->assertForbidden();
 });

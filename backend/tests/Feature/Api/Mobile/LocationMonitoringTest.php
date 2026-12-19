@@ -381,9 +381,9 @@ it('evaluates frozen default and custom zones from latest GPS and shares named c
     $this->postJson('/api/mobile/notifications/'.$crossings->first()['id'].'/read')->assertOk();
     Sanctum::actingAs(customerUser());
     $this->getJson($path)->assertOk()->assertJsonCount(0, 'data');
-    $this->actingAs(vehicleManagerUser())->getJson("/owner/bookings/{$booking->id}")->assertOk()
+    $this->actingAs(vehicleManagerUser())->getJson("/api/management/owner/bookings/{$booking->id}")->assertOk()
         ->assertJsonCount(6, 'data.geofenceActivity')->assertJsonFragment(['type' => 'geofence_initial_inside', 'zoneName' => 'Garage']);
-    $this->getJson('/owner/fleet-tracker')->assertOk()
+    $this->getJson('/api/management/owner/fleet-tracker')->assertOk()
         ->assertJsonFragment(['type' => 'geofence_initial_inside', 'zoneName' => 'Garage']);
 })->with(['foreground', 'foreground_background']);
 

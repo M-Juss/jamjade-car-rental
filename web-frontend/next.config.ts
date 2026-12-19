@@ -32,24 +32,10 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return {
-      // API calls can share a path with a portal page (for example Personnel).
-      // The existing HTTP client and report downloads both send this header.
-      beforeFiles: [
-        {
-          source: "/:portal(owner|admin|staff)/:path*",
-          has: [{ type: "header", key: "x-requested-with", value: "XMLHttpRequest" }],
-          destination: `${backendUrl}/:portal/:path*`,
-        },
-      ],
+      // Management APIs live under /api/management so hosts that route /api to
+      // Laravel reach them directly; locally this /api rewrite forwards them.
+      beforeFiles: [],
       afterFiles: [
-        {
-          source: "/:portal(owner|admin|staff)/:resource(vehicles|bookings|maintenance|maintenance-plans|customers|reports|payments|document-verification|fleet-tracker)/:path*",
-          destination: `${backendUrl}/:portal/:resource/:path*`,
-        },
-        {
-          source: "/management/auth/:action(login|me|logout)",
-          destination: `${backendUrl}/management/auth/:action`,
-        },
         {
           source: "/sanctum/:path*",
           destination: `${backendUrl}/sanctum/:path*`,

@@ -31,7 +31,7 @@ function combinedCsvBooking(User $customer, int $vehicleId, string $code, array 
 
 function combinedCsvUrl(array $filters = [], string $portal = 'owner'): string
 {
-    return '/'.$portal.'/reports/csv?'.http_build_query(['export_scope' => 'all', 'period' => 'month', 'date' => '2026-11-25', ...$filters]);
+    return '/api/management/'.$portal.'/reports/csv?'.http_build_query(['export_scope' => 'all', 'period' => 'month', 'date' => '2026-11-25', ...$filters]);
 }
 
 function combinedCsvRows(string $csv): array
@@ -125,7 +125,7 @@ it('limits export sections by permissions and validates export-only options', fu
         ->not->toContain(['Overview'], ['Revenue'], ['Fleet Performance'], ['Customer Insights'], ['Operators needing attention (Below 70)']);
     $this->get(combinedCsvUrl(['section' => 'revenue'], 'staff'))->assertForbidden();
     $this->getJson(combinedCsvUrl(['export_scope' => 'invalid'], 'staff'))->assertUnprocessable()->assertJsonValidationErrors('export_scope');
-    $this->getJson('/staff/reports?section=bookings&export_scope=all')->assertUnprocessable()->assertJsonValidationErrors('export_scope');
+    $this->getJson('/api/management/staff/reports?section=bookings&export_scope=all')->assertUnprocessable()->assertJsonValidationErrors('export_scope');
     $this->actingAs(customerUser())->get(combinedCsvUrl(portal: 'staff'))->assertForbidden();
 });
 

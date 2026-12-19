@@ -34,7 +34,7 @@ function protectedActionCode($test, string $method, string $url, array $payload)
 
 it('protects vehicle rate changes while allowing other edits', function () {
     $vehicle = availableVehicle();
-    $url = "/staff/vehicles/{$vehicle->id}";
+    $url = "/api/management/staff/vehicles/{$vehicle->id}";
     $this->putJson($url, ['description' => 'Updated description'])->assertOk();
     $payload = ['price_per_day' => 4200];
     $this->putJson($url, $payload)->assertStatus(428);
@@ -49,14 +49,14 @@ it('requires separate approval for a refund decision and recording money returne
     policyPayment($booking);
     $booking->update(['status' => 'cancelled']);
     $booking->cancellation()->create(['kind' => 'management', 'reason' => 'Customer arrangement']);
-    $url = "/staff/bookings/{$booking->id}/refund-review";
+    $url = "/api/management/staff/bookings/{$booking->id}/refund-review";
     $payload = ['amount' => 250, 'reason' => 'Owner approved cancellation refund'];
     $this->postJson($url, $payload)->assertStatus(428);
     $headers = protectedActionCode($this, 'POST', $url, $payload);
     $this->postJson($url, $payload, $headers)->assertOk();
     expect($booking->fresh()->cancellation->refunded_at)->toBeNull();
 
-    $url = "/staff/bookings/{$booking->id}/record-refund";
+    $url = "/api/management/staff/bookings/{$booking->id}/record-refund";
     $payload = ['confirmed' => true];
     $this->postJson($url, $payload)->assertStatus(428);
     $headers = protectedActionCode($this, 'POST', $url, $payload);
@@ -67,7 +67,7 @@ it('requires separate approval for a refund decision and recording money returne
 it('requires approval for charge edits and deletions', function () {
     [$booking, , $charge, $data] = editableLifecycleCharge();
     $this->actingAs($this->requestingStaff);
-    $url = "/staff/bookings/{$booking->id}/additional-charges/{$charge->id}";
+    $url = "/api/management/staff/bookings/{$booking->id}/additional-charges/{$charge->id}";
     $payload = ['charges' => [[...$data, 'amount' => 275]]];
     $this->putJson($url, $payload)->assertStatus(428);
     $headers = protectedActionCode($this, 'PUT', $url, $payload);
@@ -84,7 +84,7 @@ it('allows the calculated late fee and requires verification for a waiver', func
         $booking = lateReturnBooking();
         app(BookingReturnService::class)->receive($booking, $this->approvalOwner, now()->toISOString());
         incomingForLateReturn($booking);
-        $url = "/staff/bookings/{$booking->id}/review-late-charge";
+        $url = "/api/management/staff/bookings/{$booking->id}/review-late-charge";
         $payload = ['amount' => $waive ? 0 : 400, 'responsibility' => 'customer', 'adjustment_reason' => $waive ? 'Approved waiver' : null];
         if ($waive) {
             $this->postJson($url, $payload)->assertStatus(428);
@@ -101,7 +101,7 @@ it('rolls back consumption when a protected action fails business validation', f
     policyPayment($booking);
     $booking->update(['status' => 'cancelled']);
     $booking->cancellation()->create(['kind' => 'management', 'reason' => 'Arranged cancellation']);
-    $url = "/staff/bookings/{$booking->id}/refund-review";
+    $url = "/api/management/staff/bookings/{$booking->id}/refund-review";
     $payload = ['amount' => 5000, 'reason' => 'Exceeds paid amount'];
     $headers = protectedActionCode($this, 'POST', $url, $payload);
     $this->postJson($url, $payload, $headers)->assertUnprocessable();
@@ -112,7 +112,7 @@ it('rolls back consumption when a protected action fails business validation', f
 it('verifies cancellation and refund approval together before changing the booking', function () {
     $booking = policyBooking();
     policyPayment($booking, 1750);
-    $url = "/staff/bookings/{$booking->id}/cancel";
+    $url = "/api/management/staff/bookings/{$booking->id}/cancel";
     $payload = ['reason' => 'Customer cancellation.', 'refund_mode' => 'custom', 'refund_amount' => '800.50'];
     $this->postJson($url, $payload)->assertStatus(428);
     expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed);

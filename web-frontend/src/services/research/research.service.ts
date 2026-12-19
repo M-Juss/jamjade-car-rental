@@ -9,7 +9,7 @@ export async function getResearchRecordings(filters: ResearchQuery, signal?: Abo
   Object.entries(values).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
   });
-  const response = await apiGet<ResearchTrial[]>(`/admin/rc-research/trials?${query}`, { signal, cache: "no-store" });
+  const response = await apiGet<ResearchTrial[]>(`/api/management/admin/rc-research/trials?${query}`, { signal, cache: "no-store" });
   return {
     recordings: response.data,
     page: Number(response.meta?.current_page ?? 1),
@@ -19,5 +19,5 @@ export async function getResearchRecordings(filters: ResearchQuery, signal?: Abo
 }
 
 export async function getResearchInspection(id: string, signal?: AbortSignal): Promise<ResearchInspection> {
-  return (await apiGet<ResearchInspection>(`/admin/rc-research/trials/${encodeURIComponent(id)}`, { signal, cache: "no-store" })).data;
+  return (await apiGet<ResearchInspection>(`/api/management/admin/rc-research/trials/${encodeURIComponent(id)}`, { signal, cache: "no-store" })).data;
 }

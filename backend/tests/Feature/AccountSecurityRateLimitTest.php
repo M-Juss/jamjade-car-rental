@@ -20,15 +20,15 @@ it('shares failed login limits across web and mobile and normalizes the identifi
     foreach (range(1, 4) as $_) {
         $this->postJson('/api/mobile/login', ['email' => 'limit@example.com', 'password' => 'wrong'])->assertUnprocessable();
     }
-    $this->postJson('/management/auth/login', ['email' => 'LIMIT@example.com', 'password' => 'wrong'])->assertUnprocessable();
+    $this->postJson('/api/management/auth/login', ['email' => 'LIMIT@example.com', 'password' => 'wrong'])->assertUnprocessable();
 
-    foreach (['/management/auth/login', '/api/mobile/login'] as $path) {
+    foreach (['/api/management/auth/login', '/api/mobile/login'] as $path) {
         $this->postJson($path, ['email' => 'limit@example.com', 'password' => 'wrong'])
             ->assertStatus(429)->assertHeader('Retry-After', '60')->assertJsonPath('success', false);
     }
 
     $this->travel(61)->seconds();
-    $this->postJson('/management/auth/login', ['email' => 'limit@example.com', 'password' => 'wrong'])->assertUnprocessable();
+    $this->postJson('/api/management/auth/login', ['email' => 'limit@example.com', 'password' => 'wrong'])->assertUnprocessable();
 });
 
 it('limits an identifier across IP addresses without blocking another identifier', function () {
@@ -43,7 +43,7 @@ it('limits an identifier across IP addresses without blocking another identifier
 
 it('limits password spraying across different identifiers from one IP', function () {
     foreach (range(1, 30) as $index) {
-        $this->postJson('/management/auth/login', ['email' => "spray{$index}@example.com", 'password' => 'wrong'])->assertUnprocessable();
+        $this->postJson('/api/management/auth/login', ['email' => "spray{$index}@example.com", 'password' => 'wrong'])->assertUnprocessable();
     }
     $this->postJson('/api/mobile/login', ['email' => 'spray31@example.com', 'password' => 'wrong'])
         ->assertStatus(429)->assertHeader('Retry-After');
@@ -108,15 +108,15 @@ it('enforces owner email code cooldown and hourly allowance even when the target
     $owner->assignRole(['owner', 'admin']);
     $this->actingAs($owner);
     $payload = ['email' => 'owner-new@example.com', 'current_password' => 'Password123!'];
-    $this->postJson('/owner/owner-profile/email', $payload)->assertOk();
-    $this->postJson('/owner/owner-profile/email', [...$payload, 'email' => 'owner-other@example.com'])
+    $this->postJson('/api/management/owner/owner-profile/email', $payload)->assertOk();
+    $this->postJson('/api/management/owner/owner-profile/email', [...$payload, 'email' => 'owner-other@example.com'])
         ->assertStatus(429)->assertHeader('Retry-After', '60');
     foreach (range(1, 4) as $_) {
         $this->travel(61)->seconds();
-        $this->postJson('/owner/owner-profile/email', $payload)->assertOk();
+        $this->postJson('/api/management/owner/owner-profile/email', $payload)->assertOk();
     }
     $this->travel(61)->seconds();
-    $response = $this->postJson('/owner/owner-profile/email', $payload)->assertStatus(429);
+    $response = $this->postJson('/api/management/owner/owner-profile/email', $payload)->assertStatus(429);
     expect((int) $response->headers->get('Retry-After'))->toBeGreaterThan(3000);
     Mail::assertSent(OwnerVerificationMail::class, 5);
 });

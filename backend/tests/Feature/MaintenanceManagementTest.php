@@ -79,7 +79,7 @@ function blockingBooking(Vehicle $vehicle, User $user, mixed $start, mixed $end)
 }
 
 it('authorizes and validates maintenance plan creation', function () {
-    $this->actingAs($this->actor)->postJson('/owner/maintenance-plans', maintenancePlanData($this->vehicle))
+    $this->actingAs($this->actor)->postJson('/api/management/owner/maintenance-plans', maintenancePlanData($this->vehicle))
         ->assertCreated()
         ->assertJsonPath('data.vehicle.plateNumber', $this->vehicle->plate_number)
         ->assertJsonPath('data.currentOdometer', 10_000)
@@ -88,9 +88,9 @@ it('authorizes and validates maintenance plan creation', function () {
 
     $customer = User::factory()->create();
     $customer->assignRole(UserRole::Customer->value);
-    $this->actingAs($customer)->postJson('/owner/maintenance-plans', maintenancePlanData($this->vehicle))->assertForbidden();
+    $this->actingAs($customer)->postJson('/api/management/owner/maintenance-plans', maintenancePlanData($this->vehicle))->assertForbidden();
 
-    $this->actingAs($this->actor)->postJson('/owner/maintenance-plans', maintenancePlanData($this->vehicle, [
+    $this->actingAs($this->actor)->postJson('/api/management/owner/maintenance-plans', maintenancePlanData($this->vehicle, [
         'trigger_type' => 'both', 'interval_days' => null, 'next_due_date' => null,
     ]))->assertUnprocessable()->assertJsonValidationErrors(['interval_days']);
 });
@@ -101,9 +101,9 @@ it('allows Staff with maintenance permission to load module vehicles without veh
     $coordinator = User::factory()->create();
     $coordinator->assignRole($role);
 
-    $this->actingAs($coordinator)->getJson('/staff/maintenance/vehicles')
+    $this->actingAs($coordinator)->getJson('/api/management/staff/maintenance/vehicles')
         ->assertOk()->assertJsonPath('data.0.id', (string) $this->vehicle->id);
-    $this->actingAs($coordinator)->getJson('/staff/vehicles')->assertForbidden();
+    $this->actingAs($coordinator)->getJson('/api/management/staff/vehicles')->assertForbidden();
 });
 
 it('accepts today for scheduling and rescheduling using the Manila calendar date', function (string $currentTime) {
@@ -111,14 +111,14 @@ it('accepts today for scheduling and rescheduling using the Manila calendar date
     $start = today('Asia/Manila');
     $end = $start->copy()->endOfDay();
 
-    $created = $this->actingAs($this->actor)->postJson('/owner/maintenance', maintenanceScheduleData($this->vehicle, [
+    $created = $this->actingAs($this->actor)->postJson('/api/management/owner/maintenance', maintenanceScheduleData($this->vehicle, [
         'scheduled_start' => $start->toISOString(),
         'scheduled_end' => $end->toISOString(),
     ]))->assertCreated()->assertJsonPath('data.vehicle.plateNumber', $this->vehicle->plate_number);
     $record = VehicleMaintenanceRecord::findOrFail($created->json('data.id'));
     expect($record->scheduled_start->equalTo($start))->toBeTrue();
 
-    $this->actingAs($this->actor)->putJson("/owner/maintenance/{$record->id}/reschedule", [
+    $this->actingAs($this->actor)->putJson("/api/management/owner/maintenance/{$record->id}/reschedule", [
         'scheduled_start' => $start->toISOString(),
         'scheduled_end' => $end->toISOString(),
     ])->assertOk();
@@ -130,22 +130,22 @@ it('rejects dates before today and end times before the start when scheduling or
     $this->travelTo(Carbon::parse('2026-10-18T17:00:00Z'));
     $today = today('Asia/Manila');
     $past = $today->copy()->subDay();
-    $this->actingAs($this->actor)->postJson('/owner/maintenance', maintenanceScheduleData($this->vehicle, [
+    $this->actingAs($this->actor)->postJson('/api/management/owner/maintenance', maintenanceScheduleData($this->vehicle, [
         'scheduled_start' => $past->toISOString(),
         'scheduled_end' => $today->copy()->endOfDay()->toISOString(),
     ]))->assertUnprocessable()->assertJsonValidationErrors(['scheduled_start']);
 
-    $this->actingAs($this->actor)->postJson('/owner/maintenance', maintenanceScheduleData($this->vehicle, [
+    $this->actingAs($this->actor)->postJson('/api/management/owner/maintenance', maintenanceScheduleData($this->vehicle, [
         'scheduled_start' => $today->toISOString(),
         'scheduled_end' => $past->toISOString(),
     ]))->assertUnprocessable()->assertJsonValidationErrors(['scheduled_end']);
 
     $record = app(MaintenanceService::class)->schedule(maintenanceScheduleData($this->vehicle), $this->actor);
-    $this->actingAs($this->actor)->putJson("/owner/maintenance/{$record->id}/reschedule", [
+    $this->actingAs($this->actor)->putJson("/api/management/owner/maintenance/{$record->id}/reschedule", [
         'scheduled_start' => $past->toISOString(),
         'scheduled_end' => $today->copy()->endOfDay()->toISOString(),
     ])->assertUnprocessable()->assertJsonValidationErrors(['scheduled_start']);
-    $this->actingAs($this->actor)->putJson("/owner/maintenance/{$record->id}/reschedule", [
+    $this->actingAs($this->actor)->putJson("/api/management/owner/maintenance/{$record->id}/reschedule", [
         'scheduled_start' => $today->toISOString(),
         'scheduled_end' => $past->toISOString(),
     ])->assertUnprocessable()->assertJsonValidationErrors(['scheduled_end']);
@@ -250,15 +250,15 @@ it('does not leak maintenance internals through the mobile vehicle resource', fu
 it('requires authoritative current condition mileage and calculates every initial plan target', function () {
     $withoutCondition = Vehicle::factory()->create(['status' => VehicleStatus::Available]);
 
-    $this->actingAs($this->actor)->postJson('/owner/maintenance-plans', maintenancePlanData($withoutCondition))
+    $this->actingAs($this->actor)->postJson('/api/management/owner/maintenance-plans', maintenancePlanData($withoutCondition))
         ->assertUnprocessable()->assertJsonValidationErrors('vehicle_id');
 
-    $datePlan = $this->actingAs($this->actor)->postJson('/owner/maintenance-plans', maintenancePlanData($this->vehicle, [
+    $datePlan = $this->actingAs($this->actor)->postJson('/api/management/owner/maintenance-plans', maintenancePlanData($this->vehicle, [
         'trigger_type' => 'date', 'interval_km' => null, 'interval_days' => 30,
     ]))->assertCreated();
     $datePlan->assertJsonPath('data.nextDueDate', today()->addDays(30)->toDateString());
 
-    $bothPlan = $this->actingAs($this->actor)->postJson('/owner/maintenance-plans', maintenancePlanData($this->vehicle, [
+    $bothPlan = $this->actingAs($this->actor)->postJson('/api/management/owner/maintenance-plans', maintenancePlanData($this->vehicle, [
         'name' => 'Combined service', 'trigger_type' => 'both', 'interval_days' => 90,
     ]))->assertCreated();
     $bothPlan->assertJsonPath('data.nextDueOdometer', 15_000)
@@ -430,7 +430,7 @@ it('requires mileage completion odometer but allows it to be omitted for custom 
         'maintenance_plan_id' => $plan->id, 'title' => null, 'category' => null,
     ]), $this->actor);
     $planned = app(MaintenanceService::class)->start($planned, $this->actor);
-    $this->actingAs($this->actor)->postJson("/owner/maintenance/{$planned->id}/complete", [
+    $this->actingAs($this->actor)->postJson("/api/management/owner/maintenance/{$planned->id}/complete", [
         'work_performed' => 'Changed fluids.',
     ])->assertUnprocessable()->assertJsonValidationErrors('odometer_at_completion');
 
@@ -455,9 +455,9 @@ it('requires each completion cost and accepts zero without work performed', func
         'service_provider' => 'Original provider',
     ]), $this->actor);
     $record = app(MaintenanceService::class)->start($record, $this->actor);
-    $this->actingAs($this->actor)->postJson("/owner/maintenance/{$record->id}/complete", [])
+    $this->actingAs($this->actor)->postJson("/api/management/owner/maintenance/{$record->id}/complete", [])
         ->assertUnprocessable()->assertJsonValidationErrors(['labor_cost', 'parts_cost', 'other_cost']);
-    $this->actingAs($this->actor)->postJson("/owner/maintenance/{$record->id}/complete", [
+    $this->actingAs($this->actor)->postJson("/api/management/owner/maintenance/{$record->id}/complete", [
         'labor_cost' => 0, 'parts_cost' => 0, 'other_cost' => 0, 'service_provider' => 'Changed provider',
     ])->assertOk()->assertJsonPath('data.serviceProvider', 'Original provider')
         ->assertJsonPath('data.status', 'completed');
@@ -465,7 +465,7 @@ it('requires each completion cost and accepts zero without work performed', func
 });
 
 it('requires a service provider for scheduling and for older jobs without one', function () {
-    $this->actingAs($this->actor)->postJson('/owner/maintenance', maintenanceScheduleData($this->vehicle, [
+    $this->actingAs($this->actor)->postJson('/api/management/owner/maintenance', maintenanceScheduleData($this->vehicle, [
         'service_provider' => null,
     ]))->assertUnprocessable()->assertJsonValidationErrors('service_provider');
     $record = app(MaintenanceService::class)->schedule(maintenanceScheduleData($this->vehicle, [
@@ -473,9 +473,9 @@ it('requires a service provider for scheduling and for older jobs without one', 
     ]), $this->actor);
     $record = app(MaintenanceService::class)->start($record, $this->actor);
     $costs = ['labor_cost' => 0, 'parts_cost' => 0, 'other_cost' => 0];
-    $this->postJson("/owner/maintenance/{$record->id}/complete", $costs)
+    $this->postJson("/api/management/owner/maintenance/{$record->id}/complete", $costs)
         ->assertUnprocessable()->assertJsonValidationErrors('service_provider');
-    $this->postJson("/owner/maintenance/{$record->id}/complete", [...$costs, 'service_provider' => 'Service shop'])
+    $this->postJson("/api/management/owner/maintenance/{$record->id}/complete", [...$costs, 'service_provider' => 'Service shop'])
         ->assertOk()->assertJsonPath('data.serviceProvider', 'Service shop');
 });
 
@@ -487,7 +487,7 @@ it('gates body repair completion on a new finalized immutable condition update',
     $previousCondition = $this->vehicle->currentCondition;
     $previousUpdatedAt = $previousCondition->updated_at?->toISOString();
 
-    $this->actingAs($this->actor)->postJson("/owner/maintenance/{$record->id}/complete", [
+    $this->actingAs($this->actor)->postJson("/api/management/owner/maintenance/{$record->id}/complete", [
         'work_performed' => 'Repaired and repainted the door.',
         'condition_changed' => false,
     ])->assertUnprocessable()->assertJsonValidationErrors('condition_changed');
@@ -500,7 +500,7 @@ it('gates body repair completion on a new finalized immutable condition update',
         ->and($pending->condition_verification_required)->toBeTrue()
         ->and($this->vehicle->fresh()->status)->toBe(VehicleStatus::Maintenance);
 
-    $response = $this->actingAs($this->actor)->postJson("/owner/maintenance/{$record->id}/completion-condition", [
+    $response = $this->actingAs($this->actor)->postJson("/api/management/owner/maintenance/{$record->id}/completion-condition", [
         'reason' => 'repair_completed',
         'notes' => 'Verified after body repair.',
         'condition' => vehicleConditionPayload(['odometer' => 10_100, 'comments' => 'Door repair verified.']),
@@ -526,10 +526,10 @@ it('updates current odometer only after a matching signed maintenance condition 
     ], $this->actor);
     expect($pending->status)->toBe(MaintenanceRecordStatus::InProgress)
         ->and($this->vehicle->fresh()->current_condition_inspection_id)->toBe($old->id);
-    $this->actingAs($this->actor)->postJson("/owner/maintenance/{$record->id}/completion-condition", [
+    $this->actingAs($this->actor)->postJson("/api/management/owner/maintenance/{$record->id}/completion-condition", [
         'reason' => 'maintenance_completed', 'condition' => vehicleConditionPayload(['odometer' => 10050]),
     ])->assertUnprocessable();
-    $this->postJson("/owner/maintenance/{$record->id}/completion-condition", [
+    $this->postJson("/api/management/owner/maintenance/{$record->id}/completion-condition", [
         'reason' => 'maintenance_completed', 'condition' => vehicleConditionPayload(['odometer' => 10100]),
     ])->assertOk()->assertJsonPath('data.status', 'completed');
     expect($this->vehicle->fresh()->currentCondition->odometer)->toBe(10100)
@@ -560,7 +560,7 @@ it('requires the corrective or other condition decision and follows yes or no co
     ]), $this->actor);
     $record = app(MaintenanceService::class)->start($record, $this->actor);
 
-    $this->actingAs($this->actor)->postJson("/owner/maintenance/{$record->id}/complete", [
+    $this->actingAs($this->actor)->postJson("/api/management/owner/maintenance/{$record->id}/complete", [
         'work_performed' => 'Replaced a faulty relay.',
     ])->assertUnprocessable()->assertJsonValidationErrors('condition_changed');
 

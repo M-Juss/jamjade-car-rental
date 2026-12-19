@@ -50,18 +50,18 @@ it('reads only the signed-in Admin recordings and returns verified original meas
     $otherTrial = inspectionTrial($other);
     $this->actingAs($this->admin, 'web');
 
-    $this->getJson('/admin/rc-research/trials')->assertOk()->assertJsonCount(1, 'data')
+    $this->getJson('/api/management/admin/rc-research/trials')->assertOk()->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $trial->id)->assertJsonMissingPath('data.0.samples')
         ->assertJsonMissingPath('data.0.samples_path')->assertHeader('Cache-Control', 'no-store, private');
-    $this->getJson("/admin/rc-research/trials/$trial->id")->assertOk()
+    $this->getJson("/api/management/admin/rc-research/trials/$trial->id")->assertOk()
         ->assertJsonPath('data.source', 'expo_device_motion_v1')->assertJsonPath('data.coordinate_frame', 'phone')
         ->assertJsonPath('data.units.rotation', 'deg/s')->assertJsonPath('data.processing', null)
         ->assertJsonPath('data.reference', null)->assertJsonPath('data.samples.0.linear_x', 1)
         ->assertJsonPath('data.content_sha256', $trial->content_hash)->assertJsonCount(11, 'data.samples')
         ->assertJsonMissingPath('data.trial.samples_path')->assertHeader('Cache-Control', 'no-store, private');
-    $this->getJson("/admin/rc-research/trials/$otherTrial->id")->assertNotFound();
+    $this->getJson("/api/management/admin/rc-research/trials/$otherTrial->id")->assertNotFound();
     $trial->session->update(['app_version' => 'synthetic-demo']);
-    $this->getJson("/admin/rc-research/trials/$trial->id")->assertOk()
+    $this->getJson("/api/management/admin/rc-research/trials/$trial->id")->assertOk()
         ->assertJsonPath('data.source', 'synthetic_demo_v1');
 });
 
@@ -70,11 +70,11 @@ it('paginates and filters research reads using validated query parameters', func
         inspectionTrial($this->admin, $index === 0 ? 'Special 100% trial' : "Session $index");
     }
     $this->actingAs($this->admin, 'web');
-    $this->getJson('/admin/rc-research/trials')->assertOk()->assertJsonCount(10, 'data')->assertJsonPath('meta.total', 11);
-    $this->getJson('/admin/rc-research/trials?page=2')->assertOk()->assertJsonCount(1, 'data');
-    $this->getJson('/admin/rc-research/trials?search=100%25')->assertOk()->assertJsonCount(1, 'data');
-    $this->getJson('/admin/rc-research/trials?label_status=confirmed')->assertOk()->assertJsonCount(0, 'data');
-    $this->getJson('/admin/rc-research/trials?per_page=11&page=0&label_status=guessed')->assertUnprocessable()
+    $this->getJson('/api/management/admin/rc-research/trials')->assertOk()->assertJsonCount(10, 'data')->assertJsonPath('meta.total', 11);
+    $this->getJson('/api/management/admin/rc-research/trials?page=2')->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson('/api/management/admin/rc-research/trials?search=100%25')->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson('/api/management/admin/rc-research/trials?label_status=confirmed')->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson('/api/management/admin/rc-research/trials?per_page=11&page=0&label_status=guessed')->assertUnprocessable()
         ->assertJsonValidationErrors(['per_page', 'page', 'label_status']);
 });
 
@@ -88,13 +88,13 @@ it('denies research reads to non-Admin, inactive and RC-disabled web sessions', 
         $user->assignRole($kind === 'inactive' ? 'admin' : $kind);
     }
     $this->actingAs($user, 'web');
-    $this->getJson('/admin/rc-research/trials')->assertForbidden();
-    $this->actingAs($user, 'web')->getJson("/admin/rc-research/trials/$trial->id")->assertForbidden();
+    $this->getJson('/api/management/admin/rc-research/trials')->assertForbidden();
+    $this->actingAs($user, 'web')->getJson("/api/management/admin/rc-research/trials/$trial->id")->assertForbidden();
 })->with(['staff', 'driver', 'customer', 'inactive', 'disabled']);
 
 it('does not authorize the web inspector with a mobile research bearer token', function () {
     $this->withToken($this->admin->createToken('research', ['rc-research'])->plainTextToken)
-        ->getJson('/admin/rc-research/trials')->assertUnauthorized();
+        ->getJson('/api/management/admin/rc-research/trials')->assertUnauthorized();
 });
 
 it('does not return deleted, missing or corrupted recording contents', function (string $kind) {
@@ -108,7 +108,7 @@ it('does not return deleted, missing or corrupted recording contents', function 
     } else {
         Storage::disk('local')->put($trial->samples_path, Crypt::encryptString('{"samples":["changed"]}'));
     }
-    $this->actingAs($this->admin, 'web')->getJson("/admin/rc-research/trials/$trial->id")
+    $this->actingAs($this->admin, 'web')->getJson("/api/management/admin/rc-research/trials/$trial->id")
         ->assertStatus($kind === 'deleted' ? 404 : 503)->assertJsonMissingPath('data.samples');
 })->with(['deleted', 'missing', 'encrypted', 'hash']);
 

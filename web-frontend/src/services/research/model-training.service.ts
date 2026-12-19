@@ -28,7 +28,7 @@ export function getRcModelEntries(library: RcModelLibrary): RcModelEntry[] {
       activated: library.active.version_id === version.id, version })),
   ];
 }
-const path = '/admin/rc-research/model-versions';
+const path = '/api/management/admin/rc-research/model-versions';
 export async function getRcModels(signal?: AbortSignal) { return (await apiGet<RcModelLibrary>(path, { signal, cache: 'no-store' })).data; }
 export async function getRcTrainingSources(signal?: AbortSignal) { return (await apiGet<RcTrainingSource[]>(`${path}/training-sources`, { signal, cache: 'no-store' })).data; }
 export async function getRcTrainingRecordings(page: number, source: string, signal?: AbortSignal) {

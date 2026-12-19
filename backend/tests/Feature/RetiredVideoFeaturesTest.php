@@ -44,7 +44,7 @@ it('retires legacy video assignments and dashcam features without granting repla
 
     $this->assertDatabaseHas('users', ['id' => $videoOnlyUser->id, 'is_active' => true]);
     $this->assertDatabaseHas('model_has_roles', ['role_id' => $videoOnlyRole->id, 'model_id' => $videoOnlyUser->id]);
-    $this->postJson('/management/auth/login', [
+    $this->postJson('/api/management/auth/login', [
         'email' => $videoOnlyUser->email,
         'password' => 'Password@123',
     ])->assertUnprocessable()->assertJsonValidationErrors('email');

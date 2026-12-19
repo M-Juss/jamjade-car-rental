@@ -35,7 +35,7 @@ beforeEach(function () {
     $service = app(RcNativeResearchService::class);
     $this->record = $service->begin($this->admin, json_encode($manifest, JSON_THROW_ON_ERROR));
     $this->record = $service->finalize($this->record);
-    $this->base = '/admin/rc-research/native-recordings/'.$this->record->id;
+    $this->base = '/api/management/admin/rc-research/native-recordings/'.$this->record->id;
     $this->url = $this->base.'/annotations';
     $this->interval = ['start_ms' => 0, 'end_ms' => 1000, 'movement' => 'stationary', 'direction' => 'not_applicable',
         'severity' => 'not_applicable', 'certainty' => 'reviewed', 'source' => 'operator_report', 'notes' => 'Synthetic note'];
@@ -53,7 +53,7 @@ it('stores separate encrypted labels with immutable revisions and no training ap
     expect(DB::table('rc_annotation_revisions')->value('intervals'))->not->toContain('Synthetic note');
     $this->postJson($this->url, $this->input)->assertOk()->assertJsonPath('data.id', $first['id']);
     $this->getJson($this->base)->assertOk()->assertJsonPath('data.recording.annotation_state', 'reviewed');
-    $this->getJson('/admin/rc-research/native-recordings')->assertOk()->assertJsonPath('data.0.annotation_state', 'reviewed');
+    $this->getJson('/api/management/admin/rc-research/native-recordings')->assertOk()->assertJsonPath('data.0.annotation_state', 'reviewed');
     $this->postJson($this->url, ['base_revision' => 1, 'intervals' => []])->assertOk()->assertJsonPath('data.revision', 2)->assertJsonPath('data.state', 'unlabeled');
     $this->getJson($this->url.'/'.$first['id'])->assertOk()->assertJsonPath('data.intervals.0.notes', 'Synthetic note');
     $this->getJson($this->url.'/history')->assertOk()->assertJsonCount(2, 'data')->assertJsonMissingPath('data.0.intervals');
@@ -153,7 +153,7 @@ it('limits history pages and binds historical revisions to their recording', fun
     $foreign->save();
     // A genuine revision from another recording cannot be read through this one.
     $this->getJson($this->url.'/'.$foreign->id)->assertNotFound();
-    $this->getJson('/admin/rc-research/native-recordings/'.$second->id.'/annotations/'.$foreign->id)->assertOk();
+    $this->getJson('/api/management/admin/rc-research/native-recordings/'.$second->id.'/annotations/'.$foreign->id)->assertOk();
 });
 
 it('keeps annotation reads and writes behind authentication', function () {

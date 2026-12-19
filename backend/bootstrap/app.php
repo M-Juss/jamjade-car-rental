@@ -50,7 +50,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
             if ($request->expectsJson() && $exception->getStatusCode() === 429
-                && $request->is('management/auth/login', 'owner/owner-profile/*', 'api/mobile/login', 'api/mobile/register*', 'api/mobile/password-reset*')) {
+                && $request->is('api/management/auth/login', 'api/management/owner/owner-profile/*', 'api/mobile/login', 'api/mobile/register*', 'api/mobile/password-reset*')) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Too many attempts. Try again later.',

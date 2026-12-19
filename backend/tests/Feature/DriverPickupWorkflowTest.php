@@ -71,7 +71,7 @@ it('locks driver changes after outgoing including stale clients', function () {
     $booking = pickupWorkflowBooking();
     $driverId = $booking->assignedDriver->id;
     $replacement = createDriverUser();
-    $this->actingAs(vehicleManagerUser())->postJson('/owner/bookings/'.$booking->id.'/assign-driver', ['driver_id' => $replacement->id])
+    $this->actingAs(vehicleManagerUser())->postJson('/api/management/owner/bookings/'.$booking->id.'/assign-driver', ['driver_id' => $replacement->id])
         ->assertUnprocessable()->assertJsonValidationErrors('driver_id');
     expect($booking->fresh()->assignment->driver_id)->toBe($driverId);
 });
@@ -253,7 +253,7 @@ it('assigns before issuing a paid booking PDF and keeps confirmation when no Dri
             ->and($booking->fresh()->assignedDriver->email)->toBe('new-driver@example.test');
     } else {
         $response->assertJsonPath('data.assignedDriver', null);
-        $this->actingAs(vehicleManagerUser())->getJson('/owner/bookings/'.$booking->id)->assertOk()->assertJsonPath('data.driverAssignmentRequired', true);
+        $this->actingAs(vehicleManagerUser())->getJson('/api/management/owner/bookings/'.$booking->id)->assertOk()->assertJsonPath('data.driverAssignmentRequired', true);
     }
 })->with([true, false]);
 

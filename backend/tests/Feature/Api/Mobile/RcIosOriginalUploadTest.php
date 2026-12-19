@@ -79,7 +79,7 @@ it('uploads exact Core Motion originals and journals with idempotent encrypted s
         ->and($original['received_elapsed_ns'])->toBe('10000000')->and($original['values'])->toBe([0.1, 0, -1]);
     $canonical = $service->processingWindow($record, 'accelerometer', 0, 80)['events'][0];
     expect($canonical['values'][0])->toBe(0.980665)->and($canonical['values'][2])->toBe(9.80665);
-    $this->withHeader('Authorization', '')->actingAs($this->admin, 'web')->getJson("/admin/rc-research/native-recordings/$id")->assertOk()->assertJsonPath('data.manifest.source', 'ios_core_motion_v3');
+    $this->withHeader('Authorization', '')->actingAs($this->admin, 'web')->getJson("/api/management/admin/rc-research/native-recordings/$id")->assertOk()->assertJsonPath('data.manifest.source', 'ios_core_motion_v3');
 });
 
 it('rejects mismatched source frames units and inventory hashes', function (string $field, mixed $value) {
@@ -139,7 +139,7 @@ it('shows canonical previews with gap markers but refuses processing across an i
     }
     $this->postJson("$url/$id/finalize")->assertOk();
     $this->withHeader('Authorization', '')->actingAs($this->admin, 'web')
-        ->getJson("/admin/rc-research/native-recordings/$id/window?channel=accelerometer&start_ms=0&end_ms=80&signal_space=canonical")
+        ->getJson("/api/management/admin/rc-research/native-recordings/$id/window?channel=accelerometer&start_ms=0&end_ms=80&signal_space=canonical")
         ->assertOk()->assertJsonPath('data.unit', 'm/s²')->assertJsonPath('data.events.2.flags.0', 'receipt_gap');
     expect(fn () => app(RcNativeResearchService::class)->processingWindow(RcNativeRecording::findOrFail($id), 'accelerometer', 0, 80))
         ->toThrow(HttpException::class);
@@ -192,12 +192,12 @@ it('syncs iPhone collection and observations using the preflight clock separatel
     }
     $this->postJson("$url/$id/context", $input)->assertOk()->assertJsonPath('data.context_synced', true);
     $this->withHeader('Authorization', '')->actingAs($this->admin, 'web');
-    $this->getJson('/admin/rc-research/native-recordings')->assertOk()
+    $this->getJson('/api/management/admin/rc-research/native-recordings')->assertOk()
         ->assertJsonPath('data.0.presentation.recording_number', 1)
         ->assertJsonPath('data.0.presentation.group_name', 'Tiles - Level - Group 01')
         ->assertJsonPath('data.0.presentation.slope', 'level')
         ->assertJsonMissingPath('data.0.manifest')->assertJsonMissingPath('data.0.presentation.preflight');
-    $this->getJson("/admin/rc-research/native-recordings/$id")->assertOk()
+    $this->getJson("/api/management/admin/rc-research/native-recordings/$id")->assertOk()
         ->assertJsonPath('data.recording.presentation.group_name', 'Tiles - Level - Group 01');
     $this->withToken($this->token);
 

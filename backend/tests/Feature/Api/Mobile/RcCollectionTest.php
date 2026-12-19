@@ -104,7 +104,7 @@ it('syncs encrypted collection details idempotently without rewriting originals'
     $this->getJson('/api/mobile/rc-research/native-recordings/status?ids[]='.$this->manifest['recording_id'])
         ->assertOk()->assertJsonPath('data.0.display_code', 'S02-FSS-R038')->assertJsonPath('data.0.annotation_version', 'rc-phase-labels-v1');
     $this->withHeader('Authorization', '')->actingAs($this->admin, 'web')
-        ->getJson('/admin/rc-research/native-recordings?search=S02-FSS-R038')->assertOk()->assertJsonCount(1, 'data')
+        ->getJson('/api/management/admin/rc-research/native-recordings?search=S02-FSS-R038')->assertOk()->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.display_code', 'S02-FSS-R038')->assertJsonPath('data.0.name', 'Synthetic upload fixture');
 
 });
@@ -148,7 +148,7 @@ it('combines native recording search with owner scoped group and session filters
     $foreignSession = $addSessionRecording($otherAdmin->id, $groupId, 2, 'Another owner run');
     $recording->replicate()->fill(['client_recording_id' => (string) Str::uuid(), 'name' => 'Unsynced run'])->save();
     $this->withHeader('Authorization', '')->actingAs($this->admin, 'web');
-    $url = '/admin/rc-research/native-recordings';
+    $url = '/api/management/admin/rc-research/native-recordings';
 
     $list = $this->getJson($url.'?per_page=1')->assertOk()->assertJsonPath('meta.total', 5)->assertJsonCount(1, 'data')
         ->assertJsonCount(4, 'meta.filter_sessions');
@@ -212,17 +212,17 @@ it('syncs lateral observations and distinguishes legacy lane changes from the ne
     $this->postJson("$url/observations", $report)->assertOk()->assertJsonPath('data.observation_revision', 1);
     $this->postJson("$url/observations", [...$report, 'initial_deviation' => 'right'])->assertConflict();
     $this->withHeader('Authorization', '')->actingAs($this->admin, 'web')
-        ->getJson("/admin/rc-research/native-recordings/$id")->assertOk()
+        ->getJson("/api/management/admin/rc-research/native-recordings/$id")->assertOk()
         ->assertJsonPath('data.recording.display_code', "S02-$reviewCode-R039")
         ->assertJsonPath('data.review.collection.protocol_code', $reviewCode)
         ->assertJsonPath('data.review.collection.original_protocol_code', $code)
         ->assertJsonPath('data.manifest.collection_binding.protocol_code', $code)
         ->assertJsonPath('data.review.observation.initial_deviation', 'left');
-    $this->getJson("/admin/rc-research/native-recordings?search=S02-$reviewCode-R039")->assertOk()
+    $this->getJson("/api/management/admin/rc-research/native-recordings?search=S02-$reviewCode-R039")->assertOk()
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.display_code', "S02-$reviewCode-R039");
     expect(RcCollectionContext::findOrFail($id)->payload['course_snapshot']['layout_key'])->toBe($layout);
 
-    $annotations = "/admin/rc-research/native-recordings/$id/annotations";
+    $annotations = "/api/management/admin/rc-research/native-recordings/$id/annotations";
     $interval = ['start_ms' => 0, 'end_ms' => 1, 'movement' => 'swerving', 'direction' => 'forward',
         'severity' => 'unknown', 'certainty' => 'uncertain', 'source' => 'operator_report', 'notes' => '', 'initial_deviation' => 'left'];
     $base = 0;
@@ -278,7 +278,7 @@ it('uploads a v6 mixed drive and reviews different maneuvers in the same recordi
     ])->assertOk();
     $label = ['direction' => 'forward', 'severity' => 'harsh', 'certainty' => 'reviewed', 'source' => 'operator_report', 'notes' => null];
     $this->withHeader('Authorization', '')->actingAs($this->admin, 'web')
-        ->postJson("/admin/rc-research/native-recordings/$id/annotations", ['base_revision' => 0, 'intervals' => [
+        ->postJson("/api/management/admin/rc-research/native-recordings/$id/annotations", ['base_revision' => 0, 'intervals' => [
             [...$label, 'movement' => 'left_turn', 'start_ms' => 0, 'end_ms' => 30],
             [...$label, 'movement' => 'swerving', 'start_ms' => 40, 'end_ms' => 70, 'initial_deviation' => 'right'],
         ]])->assertOk()->assertJsonPath('data.intervals.0.movement', 'left_turn')->assertJsonPath('data.intervals.1.movement', 'swerving');
@@ -290,7 +290,7 @@ it('exposes owner-bound collection review and latest observations without intern
     $this->observation['actual_stop_method'] = 'neutral_release';
     $this->postJson($this->observationUrl, $this->observation)->assertOk();
     $this->withHeader('Authorization', '')->actingAs($this->admin, 'web')
-        ->getJson('/admin/rc-research/native-recordings/'.$this->recordId)->assertOk()
+        ->getJson('/api/management/admin/rc-research/native-recordings/'.$this->recordId)->assertOk()
         ->assertJsonPath('data.review.collection.session_number', 2)
         ->assertJsonPath('data.review.collection.preflight_result', 'inconclusive')
         ->assertJsonPath('data.review.observation.completed_as_planned', false)
@@ -301,12 +301,12 @@ it('exposes owner-bound collection review and latest observations without intern
         ->assertJsonMissingPath('data.review.observation.user_id');
     $other = User::factory()->create(['is_active' => true]);
     $other->assignRole('admin');
-    $this->actingAs($other, 'web')->getJson('/admin/rc-research/native-recordings/'.$this->recordId)->assertOk();
+    $this->actingAs($other, 'web')->getJson('/api/management/admin/rc-research/native-recordings/'.$this->recordId)->assertOk();
 });
 
 it('keeps missing collection and observation evidence explicit in web review', function () {
     $this->withHeader('Authorization', '')->actingAs($this->admin, 'web')
-        ->getJson('/admin/rc-research/native-recordings/'.$this->recordId)->assertOk()
+        ->getJson('/api/management/admin/rc-research/native-recordings/'.$this->recordId)->assertOk()
         ->assertJsonPath('data.review.collection', null)->assertJsonPath('data.review.observation', null)
         ->assertJsonPath('data.review.processing.reference_status', 'missing');
 });

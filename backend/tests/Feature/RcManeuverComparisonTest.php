@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
-const MANEUVER_COMPARISON_PATH = '/admin/rc-research/model-explorer/maneuvers';
+const MANEUVER_COMPARISON_PATH = '/api/management/admin/rc-research/model-explorer/maneuvers';
 
 beforeEach(function () {
     $this->app->detectEnvironment(fn () => 'local');

@@ -65,7 +65,7 @@ it('returns only active driver-role staff from the drivers endpoint', function (
     $regular = User::factory()->create(['is_active' => true]);
     $regular->assignRole('staff');
 
-    $response = $this->actingAs($admin)->getJson('/owner/bookings/drivers');
+    $response = $this->actingAs($admin)->getJson('/api/management/owner/bookings/drivers');
 
     $response->assertOk()
         ->assertJsonPath('success', true)
@@ -84,7 +84,7 @@ it('includes active assignment counts for each driver', function () {
         'status' => BookingStatus::Confirmed,
     ]);
 
-    $response = $this->actingAs($admin)->getJson('/owner/bookings/drivers');
+    $response = $this->actingAs($admin)->getJson('/api/management/owner/bookings/drivers');
 
     $response->assertOk()
         ->assertJsonPath('data.drivers.0.id', $busy->id)
@@ -97,7 +97,7 @@ it('denies the drivers endpoint without the manage bookings permission', functio
     $staff = User::factory()->create();
     $staff->assignRole('customer');
 
-    $this->actingAs($staff)->getJson('/staff/bookings/drivers')->assertForbidden();
+    $this->actingAs($staff)->getJson('/api/management/staff/bookings/drivers')->assertForbidden();
 });
 
 it('assigns a driver to an owners-driver booking and returns the updated resource', function () {
@@ -105,7 +105,7 @@ it('assigns a driver to an owners-driver booking and returns the updated resourc
     $driver = createDriverUser(['name' => 'Handpicked Driver']);
     $booking = assignableBooking();
 
-    $response = $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/assign-driver", [
+    $response = $this->actingAs($admin)->postJson("/api/management/owner/bookings/{$booking->id}/assign-driver", [
         'driver_id' => $driver->id,
     ]);
 
@@ -130,14 +130,14 @@ it('rejects assigning an overlapping or inactive driver with a field error', fun
     ]);
     $booking = assignableBooking();
 
-    $overlap = $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/assign-driver", [
+    $overlap = $this->actingAs($admin)->postJson("/api/management/owner/bookings/{$booking->id}/assign-driver", [
         'driver_id' => $busy->id,
     ]);
 
     $overlap->assertUnprocessable()
         ->assertJsonValidationErrors('driver_id');
 
-    $inactiveResponse = $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/assign-driver", [
+    $inactiveResponse = $this->actingAs($admin)->postJson("/api/management/owner/bookings/{$booking->id}/assign-driver", [
         'driver_id' => $inactive->id,
     ]);
 
@@ -149,11 +149,11 @@ it('validates the driver payload', function () {
     $admin = bookingAdminUser();
     $booking = assignableBooking();
 
-    $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/assign-driver", [])
+    $this->actingAs($admin)->postJson("/api/management/owner/bookings/{$booking->id}/assign-driver", [])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('driver_id');
 
-    $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/assign-driver", [
+    $this->actingAs($admin)->postJson("/api/management/owner/bookings/{$booking->id}/assign-driver", [
         'driver_id' => 999999,
     ])
         ->assertUnprocessable()
@@ -190,7 +190,7 @@ it('rejects assigning a driver to a self-drive booking', function () {
         'terms_accepted_at' => now(),
     ]);
 
-    $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/assign-driver", [
+    $this->actingAs($admin)->postJson("/api/management/owner/bookings/{$booking->id}/assign-driver", [
         'driver_id' => $driver->id,
     ])
         ->assertUnprocessable()
@@ -202,11 +202,11 @@ it('exposes the assigned driver in the booking resource', function () {
     $driver = createDriverUser(['name' => 'Resource Driver']);
     $booking = assignableBooking();
 
-    $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/assign-driver", [
+    $this->actingAs($admin)->postJson("/api/management/owner/bookings/{$booking->id}/assign-driver", [
         'driver_id' => $driver->id,
     ])->assertOk();
 
-    $this->actingAs($admin)->getJson("/owner/bookings/{$booking->id}")
+    $this->actingAs($admin)->getJson("/api/management/owner/bookings/{$booking->id}")
         ->assertOk()
         ->assertJsonPath('data.assignedDriver.id', $driver->id)
         ->assertJsonPath('data.assignedDriver.name', 'Resource Driver');

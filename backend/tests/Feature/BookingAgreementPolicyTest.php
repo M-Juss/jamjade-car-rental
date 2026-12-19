@@ -104,12 +104,12 @@ it('requires explicit confirmation before retaining payments for a no-show', fun
     policyPayment($booking);
     $admin = policyAdmin();
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-20T14:00:00+08:00')->utc());
-    $this->actingAs($admin)->postJson("/owner/bookings/{$booking->id}/no-show", ['reason' => 'No collection recorded'])
+    $this->actingAs($admin)->postJson("/api/management/owner/bookings/{$booking->id}/no-show", ['reason' => 'No collection recorded'])
         ->assertUnprocessable()->assertJsonValidationErrors('confirmed');
-    $this->postJson("/owner/bookings/{$booking->id}/no-show", ['reason' => 'Reserved period ended, no collection or cancellation recorded', 'confirmed' => true])->assertOk()
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/no-show", ['reason' => 'Reserved period ended, no collection or cancellation recorded', 'confirmed' => true])->assertOk()
         ->assertJsonPath('data.statusKey', 'no_show')->assertJsonPath('data.status', 'No-show')
         ->assertJsonPath('data.cancellation.kind', 'no_show')->assertJsonPath('data.cancellation.refundStatus', 'not_eligible');
-    verifiedOwnerWrite($this, 'POST', "/owner/bookings/{$booking->id}/refund-review", ['amount' => 1000, 'reason' => 'Override'])->assertUnprocessable();
+    verifiedOwnerWrite($this, 'POST', "/api/management/owner/bookings/{$booking->id}/refund-review", ['amount' => 1000, 'reason' => 'Override'])->assertUnprocessable();
     expect($booking->successfulCustomerPayments()->sum('amount'))->toBe(3500)
         ->and($booking->fresh()->payment_status)->toBe(PaymentStatus::Paid);
 });
@@ -121,7 +121,7 @@ it('rejects mobile cancellation of paid pending or confirmed bookings', function
     Sanctum::actingAs($booking->user);
     $this->postJson("/api/mobile/bookings/{$booking->booking_code}/cancel", ['reason' => 'Change of plans'])->assertForbidden();
     $this->postJson("/api/mobile/bookings/{$booking->id}/cancel", ['reason' => 'Change of plans'])->assertForbidden();
-    $this->postJson("/owner/bookings/{$booking->id}/cancel", ['reason' => 'Change of plans'])->assertForbidden();
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/cancel", ['reason' => 'Change of plans'])->assertForbidden();
     expect($booking->fresh()->status)->toBe($status)
         ->and($booking->fresh()->cancellation)->toBeNull()
         ->and($booking->successfulCustomerPayments()->sum('amount'))->toBe(3500);
@@ -142,8 +142,8 @@ it('requires a management cancellation reason and never promises a refund automa
     policyPayment($booking);
     $actor = User::factory()->create();
     $actor->assignRole($role);
-    $this->actingAs($actor)->postJson("/{$role}/bookings/{$booking->id}/cancel", [])->assertUnprocessable()->assertJsonValidationErrors('reason');
-    $this->postJson("/{$role}/bookings/{$booking->id}/cancel", ['reason' => 'Documented emergency'])->assertOk()
+    $this->actingAs($actor)->postJson("/api/management/{$role}/bookings/{$booking->id}/cancel", [])->assertUnprocessable()->assertJsonValidationErrors('reason');
+    $this->postJson("/api/management/{$role}/bookings/{$booking->id}/cancel", ['reason' => 'Documented emergency'])->assertOk()
         ->assertJsonPath('data.cancellation.kind', 'management')
         ->assertJsonPath('data.cancellation.refundStatus', 'pending_review')->assertJsonPath('data.cancellation.refundAmount', null);
 })->with(['owner', 'staff']);
@@ -157,7 +157,7 @@ it('keeps historical customer cancellation records eligible for Admin refund rev
     ]);
 
     $this->actingAs(policyAdmin());
-    verifiedOwnerWrite($this, 'POST', "/owner/bookings/{$booking->id}/refund-review", [
+    verifiedOwnerWrite($this, 'POST', "/api/management/owner/bookings/{$booking->id}/refund-review", [
         'amount' => 1000, 'reason' => 'Historical refund approved',
     ])->assertOk()
         ->assertJsonPath('data.cancellation.kind', 'customer')
@@ -170,14 +170,14 @@ it('permits Owner and verified Staff to decide a refund and requires actual-retu
     app(BookingService::class)->transition($booking, BookingStatus::Cancelled, policyAdmin(), 'Emergency');
     $staff = User::factory()->create();
     $staff->assignRole('staff');
-    $this->actingAs($staff)->postJson("/staff/bookings/{$booking->id}/refund-review", ['amount' => 2000, 'reason' => 'Emergency accepted'])->assertStatus(428);
+    $this->actingAs($staff)->postJson("/api/management/staff/bookings/{$booking->id}/refund-review", ['amount' => 2000, 'reason' => 'Emergency accepted'])->assertStatus(428);
     $this->actingAs(policyAdmin());
-    verifiedOwnerWrite($this, 'POST', "/owner/bookings/{$booking->id}/refund-review", ['amount' => 3500.01, 'reason' => 'Too much'])->assertUnprocessable()->assertJsonValidationErrors('amount');
-    verifiedOwnerWrite($this, 'POST', "/owner/bookings/{$booking->id}/refund-review", ['amount' => 2000.50, 'reason' => 'Partial refund approved'])->assertOk()->assertJsonPath('data.cancellation.refundStatus', 'approved');
-    $this->postJson("/owner/bookings/{$booking->id}/record-refund", [])->assertUnprocessable();
+    verifiedOwnerWrite($this, 'POST', "/api/management/owner/bookings/{$booking->id}/refund-review", ['amount' => 3500.01, 'reason' => 'Too much'])->assertUnprocessable()->assertJsonValidationErrors('amount');
+    verifiedOwnerWrite($this, 'POST', "/api/management/owner/bookings/{$booking->id}/refund-review", ['amount' => 2000.50, 'reason' => 'Partial refund approved'])->assertOk()->assertJsonPath('data.cancellation.refundStatus', 'approved');
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/record-refund", [])->assertUnprocessable();
     expect($booking->fresh()->cancellation->refunded_at)->toBeNull();
-    verifiedOwnerWrite($this, 'POST', "/owner/bookings/{$booking->id}/record-refund", ['confirmed' => true])->assertOk()->assertJsonPath('data.cancellation.refundStatus', 'refunded')->assertJsonPath('data.cancellation.refundAmount', 2000.5);
-    verifiedOwnerWrite($this, 'POST', "/owner/bookings/{$booking->id}/record-refund", ['confirmed' => true])->assertOk();
+    verifiedOwnerWrite($this, 'POST', "/api/management/owner/bookings/{$booking->id}/record-refund", ['confirmed' => true])->assertOk()->assertJsonPath('data.cancellation.refundStatus', 'refunded')->assertJsonPath('data.cancellation.refundAmount', 2000.5);
+    verifiedOwnerWrite($this, 'POST', "/api/management/owner/bookings/{$booking->id}/record-refund", ['confirmed' => true])->assertOk();
     expect($booking->events()->where('event_type', 'refund_recorded')->count())->toBe(1)
         ->and($booking->successfulCustomerPayments()->sum('amount'))->toBe(3500);
     $report = app(ReportService::class)->analytics('all_time');
@@ -256,9 +256,9 @@ it('cancels a confirmed booking and approves its full paid amount atomically', f
     $owner->assignRole('owner');
     $booking = policyBooking();
     policyPayment($booking, 1750);
-    $this->actingAs($owner)->getJson('/owner/bookings?search='.$booking->booking_code)
+    $this->actingAs($owner)->getJson('/api/management/owner/bookings?search='.$booking->booking_code)
         ->assertOk()->assertJsonPath('data.0.customerPaidAmount', 1750);
-    $this->actingAs($owner)->postJson("/owner/bookings/{$booking->id}/cancel", [
+    $this->actingAs($owner)->postJson("/api/management/owner/bookings/{$booking->id}/cancel", [
         'reason' => 'Customer requested cancellation.', 'refund_mode' => 'full',
     ])->assertOk()->assertJsonPath('data.cancellation.refundStatus', 'approved');
     expect($booking->fresh()->status)->toBe(BookingStatus::Cancelled);
@@ -272,12 +272,12 @@ it('accepts positive custom refunds and rolls back cancellation when the paid ce
     $owner->assignRole('owner');
     $booking = policyBooking();
     policyPayment($booking, 1750);
-    $this->actingAs($owner)->postJson("/owner/bookings/{$booking->id}/cancel", [
+    $this->actingAs($owner)->postJson("/api/management/owner/bookings/{$booking->id}/cancel", [
         'reason' => 'Customer requested cancellation.', 'refund_mode' => 'custom', 'refund_amount' => '1750.01',
     ])->assertUnprocessable()->assertJsonValidationErrors('refund_amount');
     expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed);
     expect($booking->fresh()->cancellation)->toBeNull();
-    $this->postJson("/owner/bookings/{$booking->id}/cancel", [
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/cancel", [
         'reason' => 'Customer requested cancellation.', 'refund_mode' => 'custom', 'refund_amount' => '500.25',
     ])->assertOk();
     expect((float) $booking->fresh()->cancellation->refund_amount)->toBe(500.25);
@@ -288,7 +288,7 @@ it('rejects zero negative missing or overly precise custom refunds', function ($
     $owner->assignRole('owner');
     $booking = policyBooking();
     policyPayment($booking);
-    $this->actingAs($owner)->postJson("/owner/bookings/{$booking->id}/cancel", [
+    $this->actingAs($owner)->postJson("/api/management/owner/bookings/{$booking->id}/cancel", [
         'reason' => 'Customer cancellation.', 'refund_mode' => 'custom', 'refund_amount' => $amount,
     ])->assertUnprocessable()->assertJsonValidationErrors('refund_amount');
     expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed);
@@ -301,9 +301,9 @@ it('requires Owner verification before a Staff cancellation refund is applied', 
     $staff = User::factory()->create();
     $staff->assignRole('staff');
     $payload = ['reason' => 'Documented cancellation', 'refund_mode' => 'full'];
-    $this->actingAs($staff)->postJson("/staff/bookings/{$booking->id}/cancel", $payload)->assertStatus(428);
+    $this->actingAs($staff)->postJson("/api/management/staff/bookings/{$booking->id}/cancel", $payload)->assertStatus(428);
     expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed);
-    verifiedOwnerWrite($this, 'POST', "/staff/bookings/{$booking->id}/cancel", $payload)->assertOk();
+    verifiedOwnerWrite($this, 'POST', "/api/management/staff/bookings/{$booking->id}/cancel", $payload)->assertOk();
     expect($booking->fresh()->status)->toBe(BookingStatus::Cancelled);
 });
 
@@ -313,13 +313,13 @@ it('does not approve a refund from driver payments or cancel a pending booking t
     $booking = policyBooking();
     $payment = policyPayment($booking);
     $payment->update(['purpose' => 'driver_outstanding']);
-    $this->actingAs($owner)->postJson("/owner/bookings/{$booking->id}/cancel", [
+    $this->actingAs($owner)->postJson("/api/management/owner/bookings/{$booking->id}/cancel", [
         'reason' => 'Cancellation.', 'refund_mode' => 'full',
     ])->assertUnprocessable();
     expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed);
     $booking->update(['status' => BookingStatus::Pending]);
     $payment->update(['purpose' => 'full_payment']);
-    $this->postJson("/owner/bookings/{$booking->id}/cancel", [
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/cancel", [
         'reason' => 'Cancellation.', 'refund_mode' => 'full',
     ])->assertUnprocessable();
     expect($booking->fresh()->status)->toBe(BookingStatus::Pending);
@@ -328,11 +328,11 @@ it('does not approve a refund from driver payments or cancel a pending booking t
 it('rejects a pending management booking instead of cancelling it', function () {
     $booking = policyBooking();
     $booking->update(['status' => BookingStatus::Pending, 'payment_status' => PaymentStatus::Unpaid]);
-    $this->actingAs(policyAdmin())->postJson("/owner/bookings/{$booking->id}/cancel", ['reason' => 'Unavailable'])
+    $this->actingAs(policyAdmin())->postJson("/api/management/owner/bookings/{$booking->id}/cancel", ['reason' => 'Unavailable'])
         ->assertUnprocessable()->assertJsonValidationErrors('status');
-    $this->postJson("/owner/bookings/{$booking->id}/reject", ['reason' => ' '])
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/reject", ['reason' => ' '])
         ->assertUnprocessable()->assertJsonValidationErrors('reason');
-    $this->postJson("/owner/bookings/{$booking->id}/reject", ['reason' => '  Vehicle unavailable  '])
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/reject", ['reason' => '  Vehicle unavailable  '])
         ->assertOk()->assertJsonPath('data.statusKey', 'rejected');
     expect($booking->fresh()->status)->toBe(BookingStatus::Rejected)
         ->and($booking->cancellation()->exists())->toBeFalse()
@@ -342,17 +342,17 @@ it('rejects a pending management booking instead of cancelling it', function () 
 it('does not permit no-show for pending or released bookings', function (BookingStatus $status) {
     $booking = policyBooking();
     $booking->update(['status' => $status]);
-    $this->actingAs(policyAdmin())->postJson("/owner/bookings/{$booking->id}/no-show", ['reason' => 'Not eligible', 'confirmed' => true])
+    $this->actingAs(policyAdmin())->postJson("/api/management/owner/bookings/{$booking->id}/no-show", ['reason' => 'Not eligible', 'confirmed' => true])
         ->assertUnprocessable();
     expect($booking->fresh()->status)->toBe($status)->and($booking->cancellation()->exists())->toBeFalse();
 })->with([BookingStatus::Pending, BookingStatus::Ongoing, BookingStatus::Returned, BookingStatus::Completed, BookingStatus::Cancelled, BookingStatus::Rejected, BookingStatus::NoShow]);
 
 it('keeps no-show authorization and request validation on the server', function () {
     $booking = policyBooking();
-    $this->actingAs($booking->user)->postJson("/owner/bookings/{$booking->id}/no-show", ['reason' => 'Not collecting', 'confirmed' => true])->assertForbidden();
+    $this->actingAs($booking->user)->postJson("/api/management/owner/bookings/{$booking->id}/no-show", ['reason' => 'Not collecting', 'confirmed' => true])->assertForbidden();
     $this->actingAs(policyAdmin());
     foreach ([['reason' => ' ', 'confirmed' => true], ['reason' => str_repeat('a', 1001), 'confirmed' => true], ['reason' => 'Checked', 'confirmed' => false]] as $payload) {
-        $this->postJson("/owner/bookings/{$booking->id}/no-show", $payload)->assertUnprocessable();
+        $this->postJson("/api/management/owner/bookings/{$booking->id}/no-show", $payload)->assertUnprocessable();
     }
     expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed);
 });
@@ -367,7 +367,7 @@ it('does not turn an active vehicle available when another booking ends as no-sh
     ]);
     $booking->vehicle->update(['status' => VehicleStatus::Rented]);
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-20T14:00:00+08:00')->utc());
-    $this->actingAs(policyAdmin())->postJson("/owner/bookings/{$booking->id}/no-show", ['reason' => 'Confirmed non-collection', 'confirmed' => true])->assertOk();
+    $this->actingAs(policyAdmin())->postJson("/api/management/owner/bookings/{$booking->id}/no-show", ['reason' => 'Confirmed non-collection', 'confirmed' => true])->assertOk();
     expect($booking->vehicle->fresh()->status)->toBe(VehicleStatus::Rented)
         ->and($active->fresh()->status)->toBe(BookingStatus::Ongoing);
 });
@@ -376,11 +376,11 @@ it('includes no-show in terminal history and prevents payment or another outcome
     $booking = policyBooking();
     policyPayment($booking);
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-20T14:00:00+08:00')->utc());
-    $this->actingAs(policyAdmin())->postJson("/owner/bookings/{$booking->id}/no-show", ['reason' => 'No collection', 'confirmed' => true])->assertOk();
-    $this->getJson('/owner/bookings?group=history&status=no_show')->assertOk()
+    $this->actingAs(policyAdmin())->postJson("/api/management/owner/bookings/{$booking->id}/no-show", ['reason' => 'No collection', 'confirmed' => true])->assertOk();
+    $this->getJson('/api/management/owner/bookings?group=history&status=no_show')->assertOk()
         ->assertJsonPath('data.0.statusKey', 'no_show')->assertJsonPath('meta.status_counts.no_show', 1);
-    $this->getJson('/owner/bookings?group=booking')->assertOk()->assertJsonCount(0, 'data');
-    $this->postJson("/owner/bookings/{$booking->id}/no-show", ['reason' => 'Again', 'confirmed' => true])->assertUnprocessable();
+    $this->getJson('/api/management/owner/bookings?group=booking')->assertOk()->assertJsonCount(0, 'data');
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/no-show", ['reason' => 'Again', 'confirmed' => true])->assertUnprocessable();
     expect($booking->cancellation()->count())->toBe(1)
         ->and(BookingStatus::NoShow->isTerminal())->toBeTrue()
         ->and(BookingStatus::NoShow->allowedTransitions())->toBe([]);
@@ -392,9 +392,9 @@ it('includes no-show in terminal history and prevents payment or another outcome
 it('keeps no-show disabled before the full rental interval ends', function (string $clock, bool $allowed) {
     $booking = policyBooking();
     CarbonImmutable::setTestNow(CarbonImmutable::parse($clock)->utc());
-    $this->actingAs(policyAdmin())->getJson("/owner/bookings/{$booking->id}")
+    $this->actingAs(policyAdmin())->getJson("/api/management/owner/bookings/{$booking->id}")
         ->assertOk()->assertJsonPath('data.canRecordNoShow', $allowed);
-    $result = $this->postJson("/owner/bookings/{$booking->id}/no-show", ['reason' => 'No collection', 'confirmed' => true]);
+    $result = $this->postJson("/api/management/owner/bookings/{$booking->id}/no-show", ['reason' => 'No collection', 'confirmed' => true]);
     if ($allowed) {
         $result->assertOk()->assertJsonPath('data.statusKey', 'no_show')->assertJsonPath('data.canRecordNoShow', false);
     } else {
@@ -418,7 +418,7 @@ it('blocks no-show while PayPal capture is unresolved', function (string $paymen
         'status' => $paymentState, 'amount' => 100, 'currency' => 'PHP',
     ]);
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-20T14:00:00+08:00')->utc());
-    $this->actingAs(policyAdmin())->postJson("/owner/bookings/{$booking->id}/no-show", ['reason' => 'No collection', 'confirmed' => true])
+    $this->actingAs(policyAdmin())->postJson("/api/management/owner/bookings/{$booking->id}/no-show", ['reason' => 'No collection', 'confirmed' => true])
         ->assertUnprocessable()->assertJsonValidationErrors('status');
     expect($booking->fresh()->status)->toBe(BookingStatus::Confirmed)->and($booking->cancellation()->exists())->toBeFalse();
 })->with(['approved', 'capturing']);
@@ -429,7 +429,7 @@ it('allows authorized Staff to record no-show without refund permissions', funct
     $staff = User::factory()->create();
     $staff->assignRole('staff');
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-20T14:00:00+08:00')->utc());
-    $this->actingAs($staff)->postJson("/staff/bookings/{$booking->id}/no-show", ['reason' => 'No collection verified', 'confirmed' => true])
+    $this->actingAs($staff)->postJson("/api/management/staff/bookings/{$booking->id}/no-show", ['reason' => 'No collection verified', 'confirmed' => true])
         ->assertOk()->assertJsonPath('data.statusKey', 'no_show')->assertJsonPath('data.cancellation.refundAmount', 0);
     expect($booking->cancellation->recorded_by)->toBe($staff->id);
 });
@@ -438,6 +438,6 @@ it('does not classify a previously released rental as no-show even if its summar
     $booking = policyBooking();
     $booking->events()->create(['event_type' => 'status_changed', 'new_status' => 'ongoing']);
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-20T14:00:00+08:00')->utc());
-    $this->actingAs(policyAdmin())->getJson("/owner/bookings/{$booking->id}")->assertOk()->assertJsonPath('data.canRecordNoShow', false);
-    $this->postJson("/owner/bookings/{$booking->id}/no-show", ['reason' => 'Already released', 'confirmed' => true])->assertUnprocessable();
+    $this->actingAs(policyAdmin())->getJson("/api/management/owner/bookings/{$booking->id}")->assertOk()->assertJsonPath('data.canRecordNoShow', false);
+    $this->postJson("/api/management/owner/bookings/{$booking->id}/no-show", ['reason' => 'Already released', 'confirmed' => true])->assertUnprocessable();
 });

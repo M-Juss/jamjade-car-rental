@@ -98,13 +98,13 @@ it('publishes only starred written reviews without a customer permission gate an
     savedFeedback($inactive, ['is_featured' => true]);
     $this->getJson('/api/testimonials')->assertOk()->assertJsonCount(0, 'data');
     $admin = vehicleManagerUser();
-    $this->actingAs($admin)->putJson('/owner/feedback/'.$review->id.'/featured', ['is_featured' => true])->assertOk()->assertJsonPath('data.isFeatured', true);
+    $this->actingAs($admin)->putJson('/api/management/owner/feedback/'.$review->id.'/featured', ['is_featured' => true])->assertOk()->assertJsonPath('data.isFeatured', true);
     $public = $this->getJson('/api/testimonials')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Review C.')->assertJsonPath('data.0.rating', 3)->json('data.0');
     expect(array_keys($public))->toBe(['id', 'name', 'rating', 'comment']);
-    $this->putJson('/owner/feedback/'.$review->id.'/featured', ['is_featured' => false])->assertOk();
+    $this->putJson('/api/management/owner/feedback/'.$review->id.'/featured', ['is_featured' => false])->assertOk();
     $this->getJson('/api/testimonials')->assertOk()->assertJsonCount(0, 'data');
     $unwritten = savedFeedback(feedbackBooking(), ['comment' => null]);
-    $this->putJson('/owner/feedback/'.$unwritten->id.'/featured', ['is_featured' => true])->assertUnprocessable()->assertJsonValidationErrors('is_featured');
+    $this->putJson('/api/management/owner/feedback/'.$unwritten->id.'/featured', ['is_featured' => true])->assertUnprocessable()->assertJsonValidationErrors('is_featured');
 });
 
 it('always masks the public surname and uses saved customer first names', function () {
@@ -125,7 +125,7 @@ it('ignores historical publication permission when starring and retrying reviews
     Sanctum::actingAs($booking->user);
     $this->postJson('/api/mobile/bookings/'.$booking->id.'/feedback', ['rating' => 5, 'comment' => 'Clean and comfortable.'])->assertOk()->assertJsonPath('data.id', $review->id);
     $admin = vehicleManagerUser();
-    $this->actingAs($admin)->putJson('/owner/feedback/'.$review->id.'/featured', ['is_featured' => true])->assertOk();
+    $this->actingAs($admin)->putJson('/api/management/owner/feedback/'.$review->id.'/featured', ['is_featured' => true])->assertOk();
     $this->getJson('/api/testimonials')->assertOk()->assertJsonCount(1, 'data');
 });
 
@@ -134,17 +134,17 @@ it('allows report staff to read lifetime feedback but only admin and owner can c
     $review = savedFeedback(feedbackBooking($customer));
     $staff = User::factory()->create();
     $staff->assignRole('staff');
-    $url = '/staff/reports/customers/'.$customer->id.'/feedback';
+    $url = '/api/management/staff/reports/customers/'.$customer->id.'/feedback';
     $this->actingAs($staff)->getJson($url.'?per_page=1')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('meta.average_rating', 5);
-    $this->putJson('/staff/feedback/'.$review->id.'/featured', ['is_featured' => true])->assertForbidden();
+    $this->putJson('/api/management/staff/feedback/'.$review->id.'/featured', ['is_featured' => true])->assertForbidden();
     $staff->revokePermissionTo('view reports');
     $staff->removeRole('staff');
     $this->getJson($url)->assertForbidden();
     $owner = User::factory()->create();
     $owner->assignRole(['admin', 'owner']);
-    $this->actingAs($owner)->putJson('/owner/feedback/'.$review->id.'/featured', ['is_featured' => true])->assertOk();
-    $this->putJson('/owner/feedback/'.$review->id.'/featured', ['is_featured' => 'invalid'])->assertUnprocessable();
-    $this->getJson(str_replace('/staff/', '/owner/', $url).'?per_page=51')->assertUnprocessable();
+    $this->actingAs($owner)->putJson('/api/management/owner/feedback/'.$review->id.'/featured', ['is_featured' => true])->assertOk();
+    $this->putJson('/api/management/owner/feedback/'.$review->id.'/featured', ['is_featured' => 'invalid'])->assertUnprocessable();
+    $this->getJson(str_replace('/api/management/staff/', '/api/management/owner/', $url).'?per_page=51')->assertUnprocessable();
 });
 
 it('keeps all ratings lifetime regardless of report dates, vehicle filters, stars or sharing', function () {
@@ -159,9 +159,9 @@ it('keeps all ratings lifetime regardless of report dates, vehicle filters, star
     $deleted->delete();
     savedFeedback(feedbackBooking($customer, ['status' => BookingStatus::Cancelled]), ['rating' => 1]);
     $this->actingAs(vehicleManagerUser());
-    $this->getJson('/owner/reports?section=customers&period=day&date=2026-11-20&vehicle_id='.$current->vehicle_id)->assertOk()
+    $this->getJson('/api/management/owner/reports?section=customers&period=day&date=2026-11-20&vehicle_id='.$current->vehicle_id)->assertOk()
         ->assertJsonPath('data.table.rows.0.lifetime_rating', 3)->assertJsonPath('data.table.rows.0.rating_count', 2)->assertJsonPath('data.table.rows.0.customer_id', $customer->id);
-    $this->getJson('/owner/reports/customers/'.$customer->id.'/feedback?per_page=1')->assertOk()->assertJsonCount(1, 'data')
+    $this->getJson('/api/management/owner/reports/customers/'.$customer->id.'/feedback?per_page=1')->assertOk()->assertJsonCount(1, 'data')
         ->assertJsonPath('meta.total', 2)->assertJsonPath('meta.last_page', 2)->assertJsonPath('meta.average_rating', 3);
-    $this->getJson('/owner/reports/customers/'.$customer->id.'/feedback?per_page=1&page=2')->assertOk()->assertJsonPath('data.0.rating', 1);
+    $this->getJson('/api/management/owner/reports/customers/'.$customer->id.'/feedback?per_page=1&page=2')->assertOk()->assertJsonPath('data.0.rating', 1);
 });

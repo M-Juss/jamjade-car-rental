@@ -12,7 +12,7 @@ export type MonitoringSession = {
 };
 
 export function getMonitoringSessions(page: number, signal?: AbortSignal) {
-  return apiGet<MonitoringSession[]>(`/admin/rc-research/drive-monitoring/sessions?page=${page}&per_page=10`, { signal });
+  return apiGet<MonitoringSession[]>(`/api/management/admin/rc-research/drive-monitoring/sessions?page=${page}&per_page=10`, { signal });
 }
 
 export type MonitoringSessionDetail = {
@@ -29,5 +29,5 @@ export type MonitoringSessionDetail = {
 };
 
 export function getMonitoringSession(id: string, signal?: AbortSignal) {
-  return apiGet<MonitoringSessionDetail>(`/admin/rc-research/drive-monitoring/sessions/${encodeURIComponent(id)}`, { signal });
+  return apiGet<MonitoringSessionDetail>(`/api/management/admin/rc-research/drive-monitoring/sessions/${encodeURIComponent(id)}`, { signal });
 }

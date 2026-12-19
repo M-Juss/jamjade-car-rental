@@ -46,7 +46,7 @@ it('tests handover and release without fabricating readiness evidence', function
         'payment_status' => PaymentStatus::Unpaid, 'remaining_balance' => 7000,
     ]);
     $manager = vehicleManagerUser();
-    $this->actingAs($manager)->postJson("/owner/bookings/{$booking->id}/telematics-setup/start")
+    $this->actingAs($manager)->postJson("/api/management/owner/bookings/{$booking->id}/telematics-setup/start")
         ->assertOk()->assertJsonPath('data.telematicsHandover.eligibility.testMode', true)
         ->assertJsonPath('data.telematicsHandover.eligibility.documentsVerified', false)
         ->assertJsonPath('data.telematicsHandover.eligibility.rentalPeriodEligible', true)
@@ -162,7 +162,7 @@ it('retains self-drive confirmation ownership staff permissions and evidence val
     $pending->update(['status' => BookingStatus::Pending]);
     expect(fn () => $service->startHandover($pending, $manager))->toThrow(ValidationException::class);
     $booking = telematicsFoundationBooking();
-    $this->actingAs($booking->user)->postJson("/owner/bookings/{$booking->id}/telematics-setup/start")->assertForbidden();
+    $this->actingAs($booking->user)->postJson("/api/management/owner/bookings/{$booking->id}/telematics-setup/start")->assertForbidden();
     $service->startHandover($booking, $manager);
     expect(fn () => $service->startHandover($booking, $manager))->toThrow(ValidationException::class);
     $url = "/api/mobile/bookings/{$booking->booking_code}/telematics-setup/steps";

@@ -101,12 +101,12 @@ Implemented routes now match the effective management role:
 
 | Effective role | Website landing | Backend namespace |
 | --- | --- | --- |
-| Owner | `/owner` | `/owner/*` |
-| Technical Admin | `/admin/fleet` | `/admin/*` |
-| Staff | `/staff` | `/staff/*` |
+| Owner | `/owner` | `/api/management/owner/*` |
+| Technical Admin | `/admin/fleet` | `/api/management/admin/*` |
+| Staff | `/staff` | `/api/management/staff/*` |
 
-The single `/login` screen uses `POST /management/auth/login`,
-`GET /management/auth/me`, and `POST /management/auth/logout`. These retain
+The single `/login` screen uses `POST /api/management/auth/login`,
+`GET /api/management/auth/me`, and `POST /api/management/auth/logout`. These retain
 Laravel's stateful web session, CSRF, active-account checks and shared account-login
 limits. The authenticated roles select the destination and service prefix; the
 browser URL does not select API authority. Existing Customer/Driver and mobile
